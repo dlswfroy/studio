@@ -53,15 +53,15 @@ const marksEntrySchema = z.object({
 type MarksEntryFormData = z.infer<typeof marksEntrySchema>;
 
 const classOptions = [
-  { value: '৬ষ্ঠ', label: 'ষষ্ঠ' },
-  { value: '৭ম', label: 'সপ্তম' },
-  { value: '৮ম', label: 'অষ্টম' },
-  { value: '৯ম', label: 'নবম' },
-  { value: '১০ম', label: 'দশম' },
+  { value: 'ষষ্ঠ', label: 'ষষ্ঠ' },
+  { value: 'সপ্তম', label: 'সপ্তম' },
+  { value: 'অষ্টম', label: 'অষ্টম' },
+  { value: 'নবম', label: 'নবম' },
+  { value: 'দশম', label: 'দশম' },
 ];
 
-const juniorClasses = ['৬ষ্ঠ', '৭ম', '৮ম'];
-const seniorClasses = ['৯ম', '১০ম'];
+const juniorClasses = ['ষষ্ঠ', 'সপ্তম', 'অষ্টম'];
+const seniorClasses = ['নবম', 'দশম'];
 
 const subjects = {
   junior: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'বাংলাদেশ ও বিশ্ব পরিচয়', 'বিজ্ঞান', 'ধর্ম শিক্ষা', 'কৃষি শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি'],
@@ -120,9 +120,9 @@ function MarksEntryJunior() {
             </SelectContent>
           </Select>
           <Select onValueChange={setSelectedSubject} value={selectedSubject}>
-            <SelectTrigger><SelectValue placeholder="বিষয় انتخاب করুন" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
-              {subjects.junior.map(s => <SelectItem key={s} value={s}>{s.includes('ধর্ম') ? 'ধর্ম শিক্ষা' : s}</SelectItem>)}
+              {subjects.junior.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
           <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
@@ -223,7 +223,7 @@ function MarksEntrySenior() {
           <Select onValueChange={setSelectedSubject} value={selectedSubject} disabled={!selectedGroup}>
             <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
-              {subjectOptions.map(s => <SelectItem key={s} value={s}>{s.includes('ধর্ম') ? 'ধর্ম শিক্ষা' : s}</SelectItem>)}
+              {subjectOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
           <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
