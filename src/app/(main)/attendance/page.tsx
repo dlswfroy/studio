@@ -55,14 +55,14 @@ import {
   UserCheck,
 } from 'lucide-react';
 
-// Mock data structure - In a real app, this would come from a database.
-const MOCK_STUDENTS: Record<string, { id: string; roll: string; name: string }[]> = {
-  '6': Array.from({ length: 5 }, (_, i) => ({ id: `600${i + 1}`, roll: `${i + 1}`, name: `৬ষ্ঠ শ্রেণির ছাত্র ${i + 1}` })),
-  '7': Array.from({ length: 5 }, (_, i) => ({ id: `700${i + 1}`, roll: `${i + 1}`, name: `৭ম শ্রেণির ছাত্র ${i + 1}` })),
-  '8': Array.from({ length: 5 }, (_, i) => ({ id: `800${i + 1}`, roll: `${i + 1}`, name: `৮ম শ্রেণির ছাত্র ${i + 1}` })),
-  '9': Array.from({ length: 5 }, (_, i) => ({ id: `900${i + 1}`, roll: `${i + 1}`, name: `৯ম শ্রেণির ছাত্র ${i + 1}` })),
-  '10': Array.from({ length: 5 }, (_, i) => ({ id: `1000${i + 1}`, roll: `${i + 1}`, name: `১০ম শ্রেণির ছাত্র ${i + 1}` })),
+// NOTE: Student data is no longer mocked here. 
+// In a real app, you would fetch this data from your database.
+type StudentAttendance = {
+  id: string;
+  roll: string;
+  name: string;
 };
+
 
 const attendanceSchema = z.object({
   students: z.array(
@@ -84,7 +84,8 @@ function AttendanceTaking() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const { toast } = useToast();
   
-  const isHoliday = selectedDate.getDay() === 5; // Friday as a holiday example
+  // Set Friday (5) and Saturday (6) as holidays
+  const isHoliday = selectedDate.getDay() === 5 || selectedDate.getDay() === 6; 
 
   const { control, handleSubmit, setValue, reset, watch } = useForm<AttendanceFormData>({
     resolver: zodResolver(attendanceSchema),
@@ -96,7 +97,9 @@ function AttendanceTaking() {
 
   const handleClassChange = (classValue: string) => {
     setSelectedClass(classValue);
-    const studentsForClass = MOCK_STUDENTS[classValue] || [];
+    // In a real app, you would fetch students for the selected class here.
+    // For now, we'll reset to an empty list.
+    const studentsForClass: StudentAttendance[] = []; 
     const formattedStudents = studentsForClass.map(s => ({...s, status: 'present' as 'present' | 'absent'}));
     reset({ students: formattedStudents });
   };
@@ -145,7 +148,7 @@ function AttendanceTaking() {
 
         {isHoliday && (
             <div className="text-center p-6 bg-yellow-50 border border-yellow-200 rounded-md">
-                <p className="font-semibold text-yellow-700">আজ একটি সরকারি ছুটির দিন। হাজিরা গ্রহণ বন্ধ রয়েছে।</p>
+                <p className="font-semibold text-yellow-700">আজ সাপ্তাহিক ছুটির দিন। হাজিরা গ্রহণ বন্ধ রয়েছে।</p>
             </div>
         )}
 
@@ -198,7 +201,7 @@ function AttendanceTaking() {
                   ) : (
                     <TableRow>
                       <TableCell colSpan={3} className="h-24 text-center">
-                        এই শ্রেণির জন্য কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি।
+                        এই শ্রেণির জন্য কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। ডাটাবেজ থেকে তথ্য লোড হবে।
                       </TableCell>
                     </TableRow>
                   )}
@@ -225,12 +228,8 @@ function AttendanceReport() {
     const [startDate, setStartDate] = useState<Date | undefined>();
     const [endDate, setEndDate] = useState<Date | undefined>();
     
-    // This is mock data for demonstration. In a real app, this would be fetched and calculated.
-    const reportData = MOCK_STUDENTS[filterClass as keyof typeof MOCK_STUDENTS] || [];
-    const getMockPercentage = (roll: string) => {
-        const hash = roll.split('').reduce((acc, char) => char.charCodeAt(0) + acc, 0);
-        return 70 + (hash % 30); // Percentage between 70 and 100
-    }
+    // In a real app, this data would be fetched and calculated based on filters.
+    const reportData: { id: string; roll: string; name: string; percentage: number }[] = [];
 
     return (
         <Card>
@@ -280,19 +279,16 @@ function AttendanceReport() {
                         </TableHeader>
                         <TableBody>
                             {filterClass && reportData.length > 0 ? (
-                                reportData.map(student => {
-                                    const percentage = getMockPercentage(student.roll);
-                                    return (
-                                         <TableRow key={student.id}>
-                                            <TableCell>{student.roll}</TableCell>
-                                            <TableCell>{student.name}</TableCell>
-                                            <TableCell>{format(new Date(), 'MMMM', {locale: bn})}</TableCell>
-                                            <TableCell className={cn("text-right font-bold", percentage < 85 ? "text-red-500" : "text-green-600")}>
-                                                {percentage}%
-                                            </TableCell>
-                                        </TableRow>
-                                    )
-                                })
+                                reportData.map(student => (
+                                     <TableRow key={student.id}>
+                                        <TableCell>{student.roll}</TableCell>
+                                        <TableCell>{student.name}</TableCell>
+                                        <TableCell>{format(new Date(), 'MMMM', {locale: bn})}</TableCell>
+                                        <TableCell className={cn("text-right font-bold", student.percentage < 85 ? "text-red-500" : "text-green-600")}>
+                                            {student.percentage}%
+                                        </TableCell>
+                                    </TableRow>
+                                ))
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={4} className="h-24 text-center">রিপোর্ট দেখার জন্য শ্রেণি নির্বাচন করুন।</TableCell>
