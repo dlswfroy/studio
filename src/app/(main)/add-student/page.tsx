@@ -190,11 +190,11 @@ export default function AddStudentPage() {
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                     <FormControl><SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger></FormControl>
                                     <SelectContent>
-                                        <SelectItem value="6">৬ষ্ঠ</SelectItem>
-                                        <SelectItem value="7">৭ম</SelectItem>
-                                        <SelectItem value="8">৮ম</SelectItem>
-                                        <SelectItem value="9">৯ম</SelectItem>
-                                        <SelectItem value="10">১০ম</SelectItem>
+                                        <SelectItem value="6">ষষ্ঠ</SelectItem>
+                                        <SelectItem value="7">সপ্তম</SelectItem>
+                                        <SelectItem value="8">অষ্টম</SelectItem>
+                                        <SelectItem value="9">নবম</SelectItem>
+                                        <SelectItem value="10">দশম</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FormMessage />
@@ -357,11 +357,11 @@ export default function AddStudentPage() {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">সকল শ্রেণি</SelectItem>
-                            <SelectItem value="6">৬ষ্ঠ</SelectItem>
-                            <SelectItem value="7">৭ম</SelectItem>
-                            <SelectItem value="8">৮ম</SelectItem>
-                            <SelectItem value="9">৯ম</SelectItem>
-                            <SelectItem value="10">১০ম</SelectItem>
+                            <SelectItem value="6">ষষ্ঠ</SelectItem>
+                            <SelectItem value="7">সপ্তম</SelectItem>
+                            <SelectItem value="8">অষ্টম</SelectItem>
+                            <SelectItem value="9">নবম</SelectItem>
+                            <SelectItem value="10">দশম</SelectItem>
                         </SelectContent>
                     </Select>
                     <Button variant="outline"><Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড</Button>

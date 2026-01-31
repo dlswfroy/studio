@@ -79,6 +79,14 @@ const attendanceSchema = z.object({
 
 type AttendanceFormData = z.infer<typeof attendanceSchema>;
 
+const classOptions = [
+  { value: '6', label: 'ষষ্ঠ' },
+  { value: '7', label: 'সপ্তম' },
+  { value: '8', label: 'অষ্টম' },
+  { value: '9', label: 'নবম' },
+  { value: '10', label: 'দশম' },
+];
+
 function AttendanceTaking() {
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -132,7 +140,7 @@ function AttendanceTaking() {
           <Select onValueChange={handleClassChange}>
             <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
-              {['6', '7', '8', '9', '10'].map(c => <SelectItem key={c} value={c}>{c}ম</SelectItem>)}
+              {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
             </SelectContent>
           </Select>
           <Popover>
@@ -242,7 +250,7 @@ function AttendanceReport() {
                     <Select onValueChange={setFilterClass}>
                         <SelectTrigger><SelectValue placeholder="শ্রেণি ফিল্টার করুন" /></SelectTrigger>
                         <SelectContent>
-                            {['6', '7', '8', '9', '10'].map(c => <SelectItem key={c} value={c}>{c}ম</SelectItem>)}
+                            {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
                      <Popover>

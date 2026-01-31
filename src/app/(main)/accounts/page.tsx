@@ -58,6 +58,14 @@ const collectionSchema = z.object({
 
 type CollectionFormData = z.infer<typeof collectionSchema>;
 
+const classOptions = [
+  { value: '6', label: 'ষষ্ঠ' },
+  { value: '7', label: 'সপ্তম' },
+  { value: '8', label: 'অষ্টম' },
+  { value: '9', label: 'নবম' },
+  { value: '10', label: 'দশম' },
+];
+
 export default function AccountsPage() {
   const { toast } = useToast();
   const [searchClass, setSearchClass] = useState('');
@@ -172,7 +180,7 @@ export default function AccountsPage() {
                  <Select onValueChange={setSearchClass} value={searchClass}>
                     <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
                     <SelectContent>
-                      {['6', '7', '8', '9', '10'].map(c => <SelectItem key={c} value={c}>{c}ম</SelectItem>)}
+                      {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Input 
@@ -339,7 +347,7 @@ export default function AccountsPage() {
                 </SelectTrigger>
                 <SelectContent>
                     <SelectItem value="all">সকল শ্রেণি</SelectItem>
-                    {['6', '7', '8', '9', '10'].map(c => <SelectItem key={c} value={c}>{c}ম</SelectItem>)}
+                    {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                 </SelectContent>
             </Select>
           </CardHeader>
