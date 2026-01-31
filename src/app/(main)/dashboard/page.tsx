@@ -6,15 +6,22 @@ import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } fro
 import { Fingerprint, Users, Banknote, UserCheck, UserX, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { mockStudents, mockStaff, mockCollections, mockAttendance } from '@/lib/data';
+import type { Student } from '@/lib/types';
 
-// This data would typically come from an API
-const initialAttendanceData: { name: string; 'উপস্থিত': number }[] = [
-    { name: '৬ষ্ঠ', 'উপস্থিত': 0 },
-    { name: '৭ম', 'উপস্থিত': 0 },
-    { name: '৮ম', 'উপস্থিত': 0 },
-    { name: '৯ম', 'উপস্থিত': 0 },
-    { name: '১০ম', 'উপস্থিত': 0 },
+
+const initialAttendanceData: { name: string; 'উপস্থিত': number, 'মোট': number }[] = [
+    { name: '৬ষ্ঠ', 'উপস্থিত': 0, 'মোট': 0 },
+    { name: '৭ম', 'উপস্থিত': 0, 'মোট': 0 },
+    { name: '৮ম', 'উপস্থিত': 0, 'মোট': 0 },
+    { name: '৯ম', 'উপস্থিত': 0, 'মোট': 0 },
+    { name: '১০ম', 'উপস্থিত': 0, 'মোট': 0 },
 ];
+
+function getClassName(classCode: string): string {
+    const classMap: { [key: string]: string } = { '06': '৬ষ্ঠ', '07': '৭ম', '08': '৮ম', '09': 'নবম', '10': '১০ম' };
+    return classMap[classCode] || '';
+}
 
 export default function DashboardPage() {
   const [totalStudents, setTotalStudents] = useState(0);
@@ -27,27 +34,68 @@ export default function DashboardPage() {
 
   const [totalStaff, setTotalStaff] = useState(0);
 
-  // In a real application, you would fetch this data from your backend
-  // useEffect(() => {
-  //   // Fetch total students
-  //   // api.get('/students/count').then(res => setTotalStudents(res.data.count));
-  //
-  //   // Fetch live attendance
-  //   // api.get('/attendance/live').then(res => {
-  //   //   setPresentStudents(res.data.present);
-  //   //   setAbsentStudents(res.data.absent);
-  //   //   setAttendanceByClass(res.data.byClass);
-  //   // });
-  //
-  //   // Fetch collection data
-  //   // api.get('/accounts/summary').then(res => {
-  //   //   setDailyCollection(res.data.daily);
-  //   //   setMonthlyCollection(res.data.monthly);
-  //   // });
-  //
-  //   // Fetch staff count
-  //   // api.get('/staff/count').then(res => setTotalStaff(res.data.count));
-  // }, []);
+  useEffect(() => {
+    // Student and Attendance data processing
+    const todayStr = new Date().toISOString().split('T')[0];
+    const studentCount = mockStudents.length;
+    setTotalStudents(studentCount);
+
+    const todayAttendanceKeys = Object.keys(mockAttendance).filter(key => key.startsWith(todayStr));
+    let presentCount = 0;
+    
+    const newAttendanceByClass = initialAttendanceData.map(classData => ({...classData, 'উপস্থিত': 0, 'মোট': 0}));
+
+    mockStudents.forEach(student => {
+        const studentClass = getClassName(student.class);
+        const classIndex = newAttendanceByClass.findIndex(c => c.name === studentClass);
+        if(classIndex !== -1) {
+            newAttendanceByClass[classIndex]['মোট']++;
+        }
+    });
+
+    todayAttendanceKeys.forEach(key => {
+        const log = mockAttendance[key];
+        const classCode = key.split('_')[1];
+        const studentClass = getClassName(classCode);
+        const classIndex = newAttendanceByClass.findIndex(c => c.name === studentClass);
+
+        Object.values(log).forEach(status => {
+            if (status === 'P') {
+                presentCount++;
+                if(classIndex !== -1) {
+                   newAttendanceByClass[classIndex]['উপস্থিত']++;
+                }
+            }
+        });
+    });
+
+    setPresentStudents(presentCount);
+    setAbsentStudents(studentCount > 0 ? studentCount - presentCount : 0);
+    setAttendanceByClass(newAttendanceByClass);
+
+    // Collection data processing
+    const today = new Date();
+    const todayDateStr = today.toISOString().split('T')[0];
+    const currentMonth = today.getMonth() + 1;
+    const currentYear = today.getFullYear();
+
+    const daily = mockCollections
+        .filter(c => c.date === todayDateStr)
+        .reduce((sum, c) => sum + c.total, 0);
+    setDailyCollection(daily);
+
+    const monthly = mockCollections
+        .filter(c => {
+            const [year, month] = c.date.split('-').map(Number);
+            return year === currentYear && month === currentMonth;
+        })
+        .reduce((sum, c) => sum + c.total, 0);
+    setMonthlyCollection(monthly);
+
+    // Staff data processing
+    setTotalStaff(mockStaff.length);
+
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -101,6 +149,7 @@ export default function DashboardPage() {
                       tickLine={false}
                       axisLine={false}
                       allowDecimals={false}
+                      domain={[0, 'dataMax']}
                     />
                     <Tooltip
                         contentStyle={{
