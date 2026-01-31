@@ -80,26 +80,34 @@ export default function StaffPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {staffList.map((staff) => (
-                                            <TableRow key={staff.id}>
-                                                <TableCell>
-                                                    <Image src={staff.photo} alt={staff.name} width={40} height={40} className="h-10 w-10 rounded-md object-cover" data-ai-hint="professional portrait" />
-                                                </TableCell>
-                                                <TableCell>
-                                                    <p className="font-semibold">{staff.name}</p>
-                                                    <p className="text-xs text-muted-foreground">{staff.desig}</p>
-                                                </TableCell>
-                                                 <TableCell>
-                                                    <p className="font-semibold">{staff.edu}</p>
-                                                    <p className="text-xs text-muted-foreground">{staff.sub}</p>
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button variant="ghost" size="icon">
-                                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                                    </Button>
+                                        {staffList.length > 0 ? (
+                                            staffList.map((staff) => (
+                                                <TableRow key={staff.id}>
+                                                    <TableCell>
+                                                        <Image src={staff.photo} alt={staff.name} width={40} height={40} className="h-10 w-10 rounded-md object-cover" data-ai-hint="professional portrait" />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <p className="font-semibold">{staff.name}</p>
+                                                        <p className="text-xs text-muted-foreground">{staff.desig}</p>
+                                                    </TableCell>
+                                                     <TableCell>
+                                                        <p className="font-semibold">{staff.edu}</p>
+                                                        <p className="text-xs text-muted-foreground">{staff.sub}</p>
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Button variant="ghost" size="icon">
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                                                    কোনো জনবল পাওয়া যায়নি।
                                                 </TableCell>
                                             </TableRow>
-                                        ))}
+                                        )}
                                     </TableBody>
                                 </Table>
                             </div>

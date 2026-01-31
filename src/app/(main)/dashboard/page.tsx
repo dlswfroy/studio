@@ -6,21 +6,14 @@ import { Fingerprint, Users, Banknote, UserCheck, UserX } from 'lucide-react';
 import { mockStudents, mockStaff } from '@/lib/data';
 
 export default function DashboardPage() {
-  // Mock data calculations
   const totalStudents = mockStudents.length;
-  const totalPresent = mockStudents.filter(s => s.present > s.absent).length;
-  const totalAbsent = totalStudents - totalPresent;
+  const totalPresent = 0;
+  const totalAbsent = 0;
   const totalStaff = mockStaff.length;
-  const dailyCash = 35400; // Mock data
-  const monthlyCash = 875000; // Mock data
+  const dailyCash = 0; 
+  const monthlyCash = 0;
 
-  const attendanceData = [
-    { name: '৬ষ্ঠ', উপস্থিত: 45 },
-    { name: '৭ম', উপস্থিত: 52 },
-    { name: '৮ম', উপস্থিত: 48 },
-    { name: '৯ম', উপস্থিত: 42 },
-    { name: '১০ম', উপস্থিত: 39 },
-  ];
+  const attendanceData: { name: string; উপস্থিত: number }[] = [];
 
   return (
     <div className="space-y-6">

@@ -28,9 +28,6 @@ export type Student = {
   cur_addr: Address;
   per_addr: Address;
   photo: string;
-  present: number;
-  absent: number;
-  totalPaid: number;
 };
 
 export type Address = {

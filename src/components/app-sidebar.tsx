@@ -19,7 +19,7 @@ import {
   Users,
   Calculator,
   BarChart3,
-  Contact2,
+  IdCard,
   Send,
   FileText,
   Shield,
@@ -36,7 +36,7 @@ const navItems = [
   { href: '/staff', icon: Users, label: 'জনবল' },
   { href: '/accounts', icon: Calculator, label: 'হিসাব' },
   { href: '/results', icon: BarChart3, label: 'ফলাফল' },
-  { href: '/id-card', icon: Contact2, label: 'আইডি কার্ড' },
+  { href: '/id-card', icon: IdCard, label: 'আইডি কার্ড' },
   { href: '/sms', icon: Send, label: 'মেসেজ' },
   { href: '/report', icon: FileText, label: 'রিপোর্ট' },
 ];
@@ -55,7 +55,7 @@ export function AppSidebar() {
         <div className="flex items-center gap-2">
             <Image src={schoolConfig.logo} alt="Logo" width={32} height={32} className="rounded-md" />
             <span className="text-sm font-semibold font-headline text-card-foreground group-data-[collapsible=icon]:hidden">
-                BVC High School
+                স্কুল ম্যানেজমেন্ট
             </span>
         </div>
       </SidebarHeader>

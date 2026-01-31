@@ -98,19 +98,27 @@ function PermissionsTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {mockStaff.map(staff => (
-              <TableRow key={staff.id}>
-                <TableCell className="font-semibold">{staff.name}</TableCell>
-                <TableCell><Input defaultValue={staff.userId} className="h-8" /></TableCell>
-                <TableCell><Input type="password" defaultValue={staff.userPass} className="h-8" /></TableCell>
-                {permissions.map(p => (
-                  <TableCell key={p} className="text-center">
-                    <Checkbox defaultChecked={staff.permissions.includes(p)} />
-                  </TableCell>
-                ))}
-                <TableCell className="text-center"><Button size="icon" variant="ghost"><FilePenLine className="h-4 w-4" /></Button></TableCell>
-              </TableRow>
-            ))}
+            {mockStaff.length > 0 ? (
+                mockStaff.map(staff => (
+                  <TableRow key={staff.id}>
+                    <TableCell className="font-semibold">{staff.name}</TableCell>
+                    <TableCell><Input defaultValue={staff.userId} className="h-8" /></TableCell>
+                    <TableCell><Input type="password" defaultValue={staff.userPass} className="h-8" /></TableCell>
+                    {permissions.map(p => (
+                      <TableCell key={p} className="text-center">
+                        <Checkbox defaultChecked={staff.permissions.includes(p)} />
+                      </TableCell>
+                    ))}
+                    <TableCell className="text-center"><Button size="icon" variant="ghost"><FilePenLine className="h-4 w-4" /></Button></TableCell>
+                  </TableRow>
+                ))
+            ) : (
+                <TableRow>
+                    <TableCell colSpan={permissions.length + 4} className="h-24 text-center text-muted-foreground">
+                        কোনো স্টাফ পাওয়া যায়নি।
+                    </TableCell>
+                </TableRow>
+            )}
           </TableBody>
         </Table>
       </div>
@@ -174,7 +182,7 @@ function AutomatedSecurity() {
                     <div>
                         <Label>স্টাফ নির্বাচন করুন</Label>
                         <Select onValueChange={(id) => setSelectedStaff(mockStaff.find(s => s.id === id) || null)}>
-                            <SelectTrigger><SelectValue placeholder="একজন স্টাফ নির্বাচন করুন..." /></SelectTrigger>
+                            <SelectTrigger><SelectValue placeholder=" একজন স্টাফ নির্বাচন করুন..." /></SelectTrigger>
                             <SelectContent>
                                 {mockStaff.map(staff => (
                                     <SelectItem key={staff.id} value={staff.id}>{staff.name} - {staff.desig}</SelectItem>

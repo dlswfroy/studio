@@ -124,20 +124,28 @@ export default function AccountsPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {mockCollections.map(col => {
-                                            const student = mockStudents.find(s => s.id === col.stdId);
-                                            return (
-                                                <TableRow key={col.txId}>
-                                                    <TableCell>{student?.roll}</TableCell>
-                                                    <TableCell className="font-semibold">{student?.name_bn}</TableCell>
-                                                    <TableCell className="text-right font-semibold text-green-600">৳{col.total.toLocaleString('bn-BD')}</TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Button variant="ghost" size="icon"><Printer className="h-4 w-4 text-primary" /></Button>
-                                                        <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                                    </TableCell>
-                                                </TableRow>
-                                            )
-                                        })}
+                                        {mockCollections.length > 0 ? (
+                                            mockCollections.map(col => {
+                                                const student = mockStudents.find(s => s.id === col.stdId);
+                                                return (
+                                                    <TableRow key={col.txId}>
+                                                        <TableCell>{student?.roll}</TableCell>
+                                                        <TableCell className="font-semibold">{student?.name_bn}</TableCell>
+                                                        <TableCell className="text-right font-semibold text-green-600">৳{col.total.toLocaleString('bn-BD')}</TableCell>
+                                                        <TableCell className="text-right">
+                                                            <Button variant="ghost" size="icon"><Printer className="h-4 w-4 text-primary" /></Button>
+                                                            <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )
+                                            })
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                                                    কোনো আদায়কৃত তথ্য নেই।
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
                                     </TableBody>
                                 </Table>
                              </div>

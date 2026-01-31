@@ -11,6 +11,7 @@ import { mockStudents } from '@/lib/data';
 import type { Student } from '@/lib/types';
 import { CalendarCheck, Save, Send, Coffee, Umbrella } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Label } from '@/components/ui/label';
 
 const govtHolidays = ["2024-12-16", "2025-02-21", "2025-03-26", "2025-05-01"];
 
@@ -92,18 +93,26 @@ export default function AttendancePage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {students.map(student => (
-                                                <TableRow key={student.id}>
-                                                    <TableCell className="font-medium">{student.roll}</TableCell>
-                                                    <TableCell className="font-semibold">{student.name_bn}</TableCell>
-                                                    <TableCell className="text-center">
-                                                        <Checkbox defaultChecked className="h-5 w-5" />
-                                                    </TableCell>
-                                                    <TableCell className="text-right font-mono font-semibold">
-                                                        {student.present + student.absent > 0 ? Math.round((student.present / (student.present + student.absent)) * 100) : 0}%
+                                            {students.length > 0 ? (
+                                                students.map(student => (
+                                                    <TableRow key={student.id}>
+                                                        <TableCell className="font-medium">{student.roll}</TableCell>
+                                                        <TableCell className="font-semibold">{student.name_bn}</TableCell>
+                                                        <TableCell className="text-center">
+                                                            <Checkbox defaultChecked className="h-5 w-5" />
+                                                        </TableCell>
+                                                        <TableCell className="text-right font-mono font-semibold">
+                                                           N/A
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                                                        এই শ্রেণিতে কোনো শিক্ষার্থী নেই।
                                                     </TableCell>
                                                 </TableRow>
-                                            ))}
+                                            )}
                                         </TableBody>
                                     </Table>
                                     </div>
