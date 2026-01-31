@@ -142,7 +142,7 @@ function AttendanceTaking() {
                 {selectedDate ? format(selectedDate, 'PPP', { locale: bn }) : <span>তারিখ বাছাই করুন</span>}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={selectedDate} onSelect={(d) => setSelectedDate(d || new Date())} initialFocus /></PopoverContent>
+            <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={selectedDate} onSelect={(d) => setSelectedDate(d || new Date())} initialFocus /></PopoverContent>
           </Popover>
         </div>
 
@@ -252,7 +252,7 @@ function AttendanceReport() {
                             {startDate ? format(startDate, 'PPP', { locale: bn }) : <span>শুরুর তারিখ</span>}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={startDate} onSelect={setStartDate} /></PopoverContent>
+                        <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={startDate} onSelect={setStartDate} /></PopoverContent>
                       </Popover>
                       <Popover>
                         <PopoverTrigger asChild>
@@ -261,7 +261,7 @@ function AttendanceReport() {
                             {endDate ? format(endDate, 'PPP', { locale: bn }) : <span>শেষ তারিখ</span>}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={endDate} onSelect={setEndDate} /></PopoverContent>
+                        <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={endDate} onSelect={setEndDate} /></PopoverContent>
                       </Popover>
                       <Button disabled={!filterClass || !startDate || !endDate}>
                         <Printer className="mr-2 h-4 w-4" /> রিপোর্ট প্রিন্ট করুন
@@ -340,7 +340,7 @@ function AddHoliday() {
                                 {holidayDate ? format(holidayDate, 'PPP', { locale: bn }) : <span>ছুটির তারিখ বাছাই করুন</span>}
                             </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={holidayDate} onSelect={setHolidayDate} /></PopoverContent>
+                        <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={holidayDate} onSelect={setHolidayDate} /></PopoverContent>
                     </Popover>
                     <Input placeholder="ছুটির কারণ" value={holidayReason} onChange={(e) => setHolidayReason(e.target.value)} />
                  </div>
