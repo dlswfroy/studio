@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { schoolConfig as initialSchoolConfig } from '@/lib/data';
 import type { SchoolConfig } from '@/lib/types';
 
@@ -15,10 +15,31 @@ const SchoolConfigContext = createContext<SchoolConfigContextType | undefined>(u
 export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     const [config, setConfig] = useState<SchoolConfig>(initialSchoolConfig);
     
-    // In a real app, you might persist this to localStorage and rehydrate
+    useEffect(() => {
+        // On initial client-side load, try to read from localStorage.
+        try {
+            const savedConfig = localStorage.getItem('schoolConfig');
+            if (savedConfig) {
+                setConfig(JSON.parse(savedConfig));
+            }
+        } catch (error) {
+            console.error('Could not load school config from localStorage', error);
+        }
+    }, []);
+
+    const updateAndPersistConfig = (newConfig: SchoolConfig) => {
+        // Update state
+        setConfig(newConfig);
+        // Persist to localStorage
+        try {
+            localStorage.setItem('schoolConfig', JSON.stringify(newConfig));
+        } catch (error) {
+            console.error('Could not save school config to localStorage', error);
+        }
+    };
     
     return (
-        <SchoolConfigContext.Provider value={{ config, setConfig }}>
+        <SchoolConfigContext.Provider value={{ config, setConfig: updateAndPersistConfig }}>
             {children}
         </SchoolConfigContext.Provider>
     );
