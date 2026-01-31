@@ -30,13 +30,13 @@ import { schoolConfig } from '@/lib/data';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutGrid, label: 'ড্যাসবোর্ড' },
-  { href: '/students', icon: GraduationCap, label: 'শিক্ষার্থী' },
-  { href: '/add-student', icon: UserPlus, label: 'ভর্তি' },
-  { href: '/attendance', icon: Clock, label: 'হাজিরা' },
-  { href: '/staff', icon: Users, label: 'জনবল' },
+  { href: '/students', icon: GraduationCap, label: 'শিক্ষার্থীর তথ্য' },
+  { href: '/add-student', icon: UserPlus, label: 'নতুন শিক্ষার্থী যোগ' },
+  { href: '/attendance', icon: Clock, label: 'ডিজিটাল হাজিরা' },
+  { href: '/staff', icon: Users, label: 'শিক্ষক ও কর্মচারী' },
   { href: '/accounts', icon: Calculator, label: 'হিসাব' },
   { href: '/results', icon: BarChart3, label: 'ফলাফল' },
-  { href: '/id-card', icon: IdCard, label: 'আইডি কার্ড' },
+  { href: '/id-card', icon: IdCard, label: 'আইডি কার্ড তৈরি' },
   { href: '/sms', icon: Send, label: 'মেসেজ' },
   { href: '/report', icon: FileText, label: 'রিপোর্ট' },
 ];

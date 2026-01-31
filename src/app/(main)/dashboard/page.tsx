@@ -1,58 +1,93 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
-import { Fingerprint, Users, Banknote, UserCheck, UserX } from 'lucide-react';
-import { mockStudents, mockStaff } from '@/lib/data';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } from 'recharts';
+import { Fingerprint, Users, Banknote, UserCheck, UserX, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
-// Helper function to get class name
-function getClassName(classCode: string): string {
-    const classMap: { [key: string]: string } = {
-        "06": "৬ষ্ঠ", "07": "৭ম", "08": "৮ম", "09": "৯ম", "10": "১০ম"
-    };
-    // @ts-ignore
-    return classMap[classCode] || classCode;
-}
+// This data would typically come from an API
+const initialAttendanceData: { name: string; 'উপস্থিত': number }[] = [
+    { name: '৬ষ্ঠ', 'উপস্থিত': 0 },
+    { name: '৭ম', 'উপস্থিত': 0 },
+    { name: '৮ম', 'উপস্থিত': 0 },
+    { name: '৯ম', 'উপস্থিত': 0 },
+    { name: '১০ম', 'উপস্থিত': 0 },
+];
 
 export default function DashboardPage() {
-  const totalStudents = mockStudents.length;
-  const totalStaff = mockStaff.length;
-  const liveAttendance = { present: 0, absent: 0 };
-  const cash = { daily: 0, monthly: 0 };
-  const attendanceData: { name: string; 'উপস্থিত': number }[] = [];
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [presentStudents, setPresentStudents] = useState(0);
+  const [absentStudents, setAbsentStudents] = useState(0);
+  const [attendanceByClass, setAttendanceByClass] = useState(initialAttendanceData);
+  
+  const [dailyCollection, setDailyCollection] = useState(0);
+  const [monthlyCollection, setMonthlyCollection] = useState(0);
+
+  const [totalStaff, setTotalStaff] = useState(0);
+
+  // In a real application, you would fetch this data from your backend
+  // useEffect(() => {
+  //   // Fetch total students
+  //   // api.get('/students/count').then(res => setTotalStudents(res.data.count));
+  //
+  //   // Fetch live attendance
+  //   // api.get('/attendance/live').then(res => {
+  //   //   setPresentStudents(res.data.present);
+  //   //   setAbsentStudents(res.data.absent);
+  //   //   setAttendanceByClass(res.data.byClass);
+  //   // });
+  //
+  //   // Fetch collection data
+  //   // api.get('/accounts/summary').then(res => {
+  //   //   setDailyCollection(res.data.daily);
+  //   //   setMonthlyCollection(res.data.monthly);
+  //   // });
+  //
+  //   // Fetch staff count
+  //   // api.get('/staff/count').then(res => setTotalStaff(res.data.count));
+  // }, []);
 
   return (
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">
         প্রশাসনিক ড্যাসবোর্ড
       </h2>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
+        
         {/* Attendance Card */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-3">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium uppercase text-primary">
-              হাজিরা (লাইভ)
+              হাজিরা (লাইভ ট্র্যাকিং)
             </CardTitle>
             <Fingerprint className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="sm:col-span-1">
-                <p className="text-sm font-bold text-muted-foreground">মোট শিক্ষার্থী: <span className="text-foreground">{totalStudents}</span></p>
-                <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+              <div className="sm:col-span-1 space-y-3">
+                 <div className="rounded-lg bg-muted p-3">
+                    <p className="text-[10px] font-bold text-muted-foreground">সর্বমোট শিক্ষার্থী</p>
+                    <p className="font-headline text-3xl font-bold text-foreground">{totalStudents}</p>
+                  </div>
+                <div className="grid grid-cols-2 gap-2 text-center">
                     <div className="rounded-lg bg-green-100 p-2 dark:bg-green-900/50">
                         <p className="flex items-center justify-center gap-1 text-[10px] font-bold text-green-600 dark:text-green-400"><UserCheck className="h-3 w-3" />উপস্থিত</p>
-                        <p className="text-xl font-black">{liveAttendance.present}</p>
+                        <p className="text-xl font-black">{presentStudents}</p>
                     </div>
                     <div className="rounded-lg bg-red-100 p-2 dark:bg-red-900/50">
                         <p className="flex items-center justify-center gap-1 text-[10px] font-bold text-red-600 dark:text-red-400"><UserX className="h-3 w-3"/>অনুপস্থিত</p>
-                        <p className="text-xl font-black">{liveAttendance.absent}</p>
+                        <p className="text-xl font-black">{absentStudents}</p>
                     </div>
                 </div>
+                <Button variant="outline" size="sm" className="w-full" asChild>
+                    <Link href="/attendance">হাজিরা নিন <ArrowRight className="ml-2 h-4 w-4"/></Link>
+                </Button>
               </div>
-              <div className="h-40 sm:col-span-2">
+              <div className="h-48 sm:col-span-2">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={attendanceData}>
+                  <BarChart data={attendanceByClass} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
                     <XAxis
                       dataKey="name"
                       stroke="#888888"
@@ -67,6 +102,13 @@ export default function DashboardPage() {
                       axisLine={false}
                       allowDecimals={false}
                     />
+                    <Tooltip
+                        contentStyle={{
+                            backgroundColor: 'hsl(var(--background))',
+                            borderColor: 'hsl(var(--border))'
+                        }}
+                    />
+                    <Legend wrapperStyle={{fontSize: "12px"}}/>
                     <Bar dataKey="উপস্থিত" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -75,42 +117,51 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
         
-        {/* Cash Collection Card */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium uppercase text-green-600">
-              আদায়ের চিত্র (লাইভ)
-            </CardTitle>
-            <Banknote className="h-5 w-5 text-muted-foreground" />
-          </CardHeader>
-          <CardContent className="space-y-4">
-              <div className="rounded-lg bg-muted p-3">
-                <p className="text-[10px] font-bold text-muted-foreground">আজকের আদায়</p>
-                <p className="font-headline text-2xl font-bold text-foreground">৳ {cash.daily.toLocaleString('bn-BD')}</p>
-              </div>
-              <div className="rounded-lg bg-green-600 p-3 text-white dark:bg-green-700">
-                <p className="text-[10px] font-bold opacity-80">মাসিক মোট আদায়</p>
-                <p className="font-headline text-2xl font-bold">৳ {cash.monthly.toLocaleString('bn-BD')}</p>
-              </div>
-          </CardContent>
-        </Card>
-        
-        {/* Total Staff Card */}
-        <Card>
-           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium uppercase text-purple-600">
-              মোট জনবল
-            </CardTitle>
-            <Users className="h-5 w-5 text-muted-foreground" />
-          </CardHeader>
-          <CardContent className="flex h-full flex-col items-center justify-center text-center">
-            <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/50">
-                <Users className="h-8 w-8 text-purple-600 dark:text-purple-400" />
-            </div>
-            <p className="font-headline text-5xl font-bold text-foreground">{totalStaff}</p>
-            <p className="mt-1 rounded-full bg-purple-100 px-3 py-1 text-xs font-bold text-purple-600 dark:bg-purple-900/50 dark:text-purple-400">শিক্ষক ও কর্মচারী</p>
-          </CardContent>
-        </Card>
+        {/* Cash & Staff Cards */}
+        <div className="lg:col-span-2 space-y-6">
+            {/* Cash Collection Card */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium uppercase text-green-600">
+                  আদায়ের চিত্র (লাইভ)
+                </CardTitle>
+                <Banknote className="h-5 w-5 text-muted-foreground" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                  <div className="rounded-lg bg-muted p-3">
+                    <p className="text-[10px] font-bold text-muted-foreground">আজকের আদায়</p>
+                    <p className="font-headline text-2xl font-bold text-foreground">৳ {dailyCollection.toLocaleString('bn-BD')}</p>
+                  </div>
+                  <div className="rounded-lg bg-green-600 p-3 text-white dark:bg-green-700">
+                    <p className="text-[10px] font-bold opacity-80">মাসিক মোট আদায়</p>
+                    <p className="font-headline text-2xl font-bold">৳ {monthlyCollection.toLocaleString('bn-BD')}</p>
+                  </div>
+                  <Button variant="outline" size="sm" className="w-full" asChild>
+                    <Link href="/accounts">হিসাব দেখুন <ArrowRight className="ml-2 h-4 w-4"/></Link>
+                </Button>
+              </CardContent>
+            </Card>
+            
+            {/* Total Staff Card */}
+            <Card>
+               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium uppercase text-purple-600">
+                  মোট জনবল
+                </CardTitle>
+                <Users className="h-5 w-5 text-muted-foreground" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                 <div className="text-center">
+                    <p className="font-headline text-5xl font-bold text-foreground">{totalStaff}</p>
+                    <p className="mt-1 text-xs font-medium text-muted-foreground">শিক্ষক ও কর্মচারী</p>
+                 </div>
+                 <Button variant="outline" size="sm" className="w-full" asChild>
+                    <Link href="/staff">জনবল দেখুন <ArrowRight className="ml-2 h-4 w-4"/></Link>
+                </Button>
+              </CardContent>
+            </Card>
+        </div>
+
       </div>
     </div>
   );

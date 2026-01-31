@@ -83,7 +83,7 @@ function AdminControl() {
 }
 
 function PermissionsTable() {
-  const permissions = ['ছাত্র তথ্য', 'নতুন ছাত্র', 'হাজিরা', 'শিক্ষক তথ্য', 'হিসাব', 'ফলাফল', 'আইডি কার্ড', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
+  const permissions = ['শিক্ষার্থী তথ্য', 'নতুন শিক্ষার্থী', 'ডিজিটাল হাজিরা', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
   
   return (
     <CardContent>
@@ -91,7 +91,7 @@ function PermissionsTable() {
         <Table className="min-w-[1200px]">
           <TableHeader>
             <TableRow>
-              <TableHead>শিক্ষক নাম</TableHead>
+              <TableHead>শিক্ষক/কর্মচারী নাম</TableHead>
               <TableHead>ইউজার আইডি</TableHead>
               <TableHead>পাসওয়ার্ড</TableHead>
               {permissions.map(p => <TableHead key={p} className="text-center">{p}</TableHead>)}
@@ -116,7 +116,7 @@ function PermissionsTable() {
             ) : (
                 <TableRow>
                     <TableCell colSpan={permissions.length + 4} className="h-24 text-center text-muted-foreground">
-                        কোনো স্টাফ পাওয়া যায়নি।
+                        কোনো স্টাফ পাওয়া যায়নি। প্রথমে স্টাফ যোগ করুন।
                     </TableCell>
                 </TableRow>
             )}
@@ -124,7 +124,7 @@ function PermissionsTable() {
         </Table>
       </div>
       <div className="mt-6 flex justify-end">
-        <Button>সকল পারমিশন সেভ করুন</Button>
+        <Button disabled={mockStaff.length === 0}>সকল পারমিশন সেভ করুন</Button>
       </div>
     </CardContent>
   );
@@ -250,15 +250,15 @@ export default function SecurityPage() {
         </TabsContent>
         <TabsContent value="admin">
           <Card>
-            <CardHeader><CardTitle>প্রধান শিক্ষক নিয়ন্ত্রণ ও লক</CardTitle></CardHeader>
+            <CardHeader><CardTitle>প্রধান অ্যাডমিন নিয়ন্ত্রণ ও লক</CardTitle></CardHeader>
             <AdminControl />
           </Card>
         </TabsContent>
         <TabsContent value="permissions">
           <Card>
             <CardHeader>
-              <CardTitle>শিক্ষক ও জনবল পারমিশন টেবিল</CardTitle>
-              <CardDescription>প্রতিটি মডিউলের জন্য অ্যাক্সেস নিয়ন্ত্রণ করুন।</CardDescription>
+              <CardTitle>ব্যবহারকারী পারমিশন টেবিল</CardTitle>
+              <CardDescription>প্রতিটি মডিউলের জন্য ব্যবহারকারীর অ্যাক্সেস নিয়ন্ত্রণ করুন।</CardDescription>
             </CardHeader>
             <PermissionsTable />
           </Card>

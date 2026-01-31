@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'BVC High School Management',
+  title: 'বীরগঞ্জ পৌর উচ্চ বিদ্যালয় ম্যানেজমেন্ট',
   description: 'বীরগঞ্জ পৌর উচ্চ বিদ্যালয় ম্যানেজমেন্ট সিস্টেম',
 };
 
