@@ -65,32 +65,28 @@ const seniorClasses = ['নবম', 'দশম'];
 
 const subjects = {
   junior: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'বাংলাদেশ ও বিশ্ব পরিচয়', 'বিজ্ঞান', 'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'কৃষি শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি'],
-  allSenior: [
+  commonSenior: [
     'বাংলা প্রথম',
     'বাংলা দ্বিতীয়',
     'ইংরেজি প্রথম',
     'ইংরেজি দ্বিতীয়',
     'গণিত',
     'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
-    'কৃষি শিক্ষা',
-    'উচ্চতর গণিত',
     'তথ্য ও যোগাযোগ প্রযুক্তি',
-    'বাংলাদেশ ও বিশ্ব পরিচয়',
-    'বিজ্ঞান',
-    'ইতিহাস ও বিশ্ব সভ্যতা',
-    'ভূগোল ও পরিবেশ',
   ],
   science: [
     'বাংলাদেশ ও বিশ্ব পরিচয়',
     'পদার্থ',
     'রসায়ন',
     'জীব বিজ্ঞান',
+    'উচ্চতর গণিত',
   ],
   humanities: [
     'বিজ্ঞান',
     'ইতিহাস ও বিশ্ব সভ্যতা',
     'ভূগোল ও পরিবেশ',
     'পৌরনীতি ও নাগরিকতা',
+    'কৃষি শিক্ষা',
   ],
 };
 
@@ -200,7 +196,7 @@ function MarksEntrySenior() {
   const { fields, replace } = useFieldArray({ control, name: 'students' });
   
   const subjectOptions = useMemo(() => {
-    if (!selectedGroup) return subjects.allSenior;
+    if (!selectedGroup) return [];
     
     let groupSpecificSubjects: string[] = [];
 
@@ -210,7 +206,7 @@ function MarksEntrySenior() {
         groupSpecificSubjects = subjects.humanities;
     }
     
-    return [...new Set([...subjects.allSenior, ...groupSpecificSubjects])];
+    return [...new Set([...subjects.commonSenior, ...groupSpecificSubjects])];
   }, [selectedGroup]);
 
   const handleLoadStudents = () => {
