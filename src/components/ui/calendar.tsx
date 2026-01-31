@@ -2,10 +2,19 @@
 
 import * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { DayPicker } from "react-day-picker"
+import { DayPicker, useDayPicker, useNavigation } from "react-day-picker"
+import { format } from "date-fns"
+import { bn } from "date-fns/locale"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>
 
@@ -23,14 +32,6 @@ function Calendar({
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
         month: "space-y-4",
         caption: "flex justify-center pt-1 relative items-center",
-        caption_label: "text-sm font-medium",
-        nav: "space-x-1 flex items-center",
-        nav_button: cn(
-          buttonVariants({ variant: "outline" }),
-          "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"
-        ),
-        nav_button_previous: "absolute left-1",
-        nav_button_next: "absolute right-1",
         table: "w-full border-collapse space-y-1",
         head_row: "flex",
         head_cell:
@@ -56,6 +57,85 @@ function Calendar({
       components={{
         IconLeft: () => <ChevronLeft className="h-4 w-4" />,
         IconRight: () => <ChevronRight className="h-4 w-4" />,
+        Caption: ({ displayMonth }) => {
+          const { fromYear, toYear } = useDayPicker()
+          const { goToMonth, nextMonth, previousMonth } = useNavigation()
+          
+          const from = props.fromYear || fromYear || new Date().getFullYear() - 100;
+          const to = props.toYear || toYear || new Date().getFullYear();
+
+          const years: number[] = []
+          for(let i = from; i <= to; i++) {
+              years.push(i);
+          }
+
+          const handleYearChange = (value: string) => {
+            const newDate = new Date(displayMonth);
+            newDate.setFullYear(parseInt(value));
+            goToMonth(newDate);
+          }
+          
+          const handleMonthChange = (value: string) => {
+            const newDate = new Date(displayMonth);
+            newDate.setMonth(parseInt(value));
+            goToMonth(newDate);
+          }
+
+          return (
+            <div className="flex justify-between items-center">
+               <div className="flex items-center gap-1">
+                 <Select
+                    onValueChange={handleMonthChange}
+                    value={String(displayMonth.getMonth())}
+                  >
+                    <SelectTrigger className="w-auto focus:ring-0">
+                      <SelectValue>{format(displayMonth, "MMMM", { locale: bn })}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({length: 12}, (_, i) => (
+                        <SelectItem key={i} value={String(i)}>
+                          {format(new Date(2024, i), "MMMM", { locale: bn })}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    onValueChange={handleYearChange}
+                    value={String(displayMonth.getFullYear())}
+                  >
+                    <SelectTrigger className="w-[100px] focus:ring-0">
+                      <SelectValue>{new Intl.NumberFormat('bn-BD').format(displayMonth.getFullYear())}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                        {years.map((year) => (
+                           <SelectItem key={year} value={String(year)}>
+                                {new Intl.NumberFormat('bn-BD').format(year)}
+                           </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+               </div>
+               <div className="flex items-center gap-1">
+                <Button
+                    variant="outline"
+                    className="h-8 w-8 px-2"
+                    disabled={!previousMonth}
+                    onClick={() => previousMonth && goToMonth(previousMonth)}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-8 w-8 px-2"
+                    disabled={!nextMonth}
+                    onClick={() => nextMonth && goToMonth(nextMonth)}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+               </div>
+            </div>
+          )
+        },
       }}
       {...props}
     />

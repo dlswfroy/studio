@@ -143,7 +143,6 @@ export default function StaffPage() {
                                         onSelect={field.onChange}
                                         disabled={(date) => date > new Date() || date < new Date("1950-01-01")}
                                         initialFocus
-                                        captionLayout="dropdown-buttons"
                                         fromYear={1950}
                                         toYear={new Date().getFullYear()}
                                        />
@@ -172,7 +171,6 @@ export default function StaffPage() {
                                         onSelect={field.onChange}
                                         disabled={(date) => date > new Date()}
                                         initialFocus
-                                        captionLayout="dropdown-buttons"
                                         fromYear={2000}
                                         toYear={new Date().getFullYear() + 1}
                                        />
