@@ -34,6 +34,8 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { CalendarIcon, UserPlus, FileUp, Download, Save, List, Edit, Trash2 } from 'lucide-react';
+import type { Student } from '@/lib/types';
+
 
 // Zod schema for validation
 const addressSchema = z.object({
@@ -362,53 +364,71 @@ export default function AddStudentPage() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>ছবি</TableHead>
-                            <TableHead>ছাত্র আইডি</TableHead>
-                            <TableHead>রোল</TableHead>
-                            <TableHead>শ্রেণি</TableHead>
-                            <TableHead>নাম (বাংলা)</TableHead>
-                            <TableHead>নাম (ইংরেজি)</TableHead>
-                            <TableHead>পিতার নাম (বাংলা)</TableHead>
-                            <TableHead>মাতার নাম (বাংলা)</TableHead>
-                            <TableHead>জন্ম তারিখ</TableHead>
-                            <TableHead>মোবাইল</TableHead>
-                            <TableHead>বর্তমান ঠিকানা</TableHead>
-                            <TableHead>স্থায়ী ঠিকানা</TableHead>
-                            <TableHead className="text-right">অ্যাকশন</TableHead>
+                            <TableHead className="whitespace-nowrap">ছবি</TableHead>
+                            <TableHead className="whitespace-nowrap">ছাত্র আইডি</TableHead>
+                            <TableHead className="whitespace-nowrap">রোল</TableHead>
+                            <TableHead className="whitespace-nowrap">শ্রেণি</TableHead>
+                            <TableHead className="whitespace-nowrap">নাম (বাংলা)</TableHead>
+                            <TableHead className="whitespace-nowrap">নাম (ইংরেজি)</TableHead>
+                            <TableHead className="whitespace-nowrap">পিতার নাম (বাংলা)</TableHead>
+                            <TableHead className="whitespace-nowrap">পিতার নাম (ইংরেজি)</TableHead>
+                            <TableHead className="whitespace-nowrap">মাতার নাম (বাংলা)</TableHead>
+                            <TableHead className="whitespace-nowrap">মাতার নাম (ইংরেজি)</TableHead>
+                            <TableHead className="whitespace-nowrap">জন্ম তারিখ</TableHead>
+                            <TableHead className="whitespace-nowrap">জন্ম নিবন্ধন</TableHead>
+                            <TableHead className="whitespace-nowrap">মোবাইল</TableHead>
+                            <TableHead className="whitespace-nowrap">পিতার NID</TableHead>
+                            <TableHead className="whitespace-nowrap">মাতার NID</TableHead>
+                            <TableHead className="whitespace-nowrap">লিঙ্গ</TableHead>
+                            <TableHead className="whitespace-nowrap">ধর্ম</TableHead>
+                            <TableHead className="whitespace-nowrap">গ্রুপ</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান ঠিকানা</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী ঠিকানা</TableHead>
+                            <TableHead className="text-right whitespace-nowrap">অ্যাকশন</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         <TableRow>
-                            <TableCell colSpan={13} className="h-24 text-center text-muted-foreground">
+                            <TableCell colSpan={21} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
                         </TableRow>
                         {/* 
                           When database is connected, student data will be mapped here like this:
-                          students.map((student) => (
+                          students.map((student: Student) => (
                             <TableRow key={student.id}>
-                              <TableCell>
+                                <TableCell>
                                 <Image src={student.photo || '/default-avatar.png'} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" />
-                              </TableCell>
-                              <TableCell>{student.id}</TableCell>
-                              <TableCell>{student.roll}</TableCell>
-                              <TableCell>{student.class}</TableCell>
-                              <TableCell>{student.name_bn}</TableCell>
-                              <TableCell>{student.name_en}</TableCell>
-                              <TableCell>{student.f_name_bn}</TableCell>
-                              <TableCell>{student.m_name_bn}</TableCell>
-                              <TableCell>{format(student.dob, 'P', { locale: bn })}</TableCell>
-                              <TableCell>{student.mobile}</TableCell>
-                              <TableCell>{`${student.cur_addr.vill}, ${student.cur_addr.upz}, ${student.cur_addr.dist}`}</TableCell>
-                              <TableCell>{`${student.per_addr.vill}, ${student.per_addr.upz}, ${student.per_addr.dist}`}</TableCell>
-                              <TableCell className="text-right">
-                                <Button variant="ghost" size="icon">
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button variant="ghost" size="icon" className="text-destructive">
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </TableCell>
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap">{student.id}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.roll}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.class}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.name_bn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.name_en}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.f_name_bn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.f_name_en}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.m_name_bn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.m_name_en}</TableCell>
+                                <TableCell className="whitespace-nowrap">{format(new Date(student.dob), 'P', { locale: bn })}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.brn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.f_nid}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.m_nid}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.gender}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.religion}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.group}</TableCell>
+                                <TableCell className="whitespace-nowrap">{`${student.cur_addr.vill}, ${student.cur_addr.uni}, ${student.cur_addr.post}, ${student.cur_addr.upz}, ${student.cur_addr.dist}`}</TableCell>
+                                <TableCell className="whitespace-nowrap">{`${student.per_addr.vill}, ${student.per_addr.uni}, ${student.per_addr.post}, ${student.per_addr.upz}, ${student.per_addr.dist}`}</TableCell>
+                                <TableCell className="text-right">
+                                <div className="flex justify-end gap-2">
+                                    <Button variant="ghost" size="icon">
+                                        <Edit className="h-4 w-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" className="text-destructive">
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                                </TableCell>
                             </TableRow>
                           ))
                         */}
