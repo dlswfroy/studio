@@ -64,14 +64,14 @@ const juniorClasses = ['ষষ্ঠ', 'সপ্তম', 'অষ্টম'];
 const seniorClasses = ['নবম', 'দশম'];
 
 const subjects = {
-  junior: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'বাংলাদেশ ও বিশ্ব পরিচয়', 'বিজ্ঞান', 'ধর্ম শিক্ষা', 'কৃষি শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি'],
+  junior: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'বাংলাদেশ ও বিশ্ব পরিচয়', 'বিজ্ঞান', 'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'কৃষি শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি'],
   allSenior: [
     'বাংলা প্রথম',
     'বাংলা দ্বিতীয়',
     'ইংরেজি প্রথম',
     'ইংরেজি দ্বিতীয়',
     'গণিত',
-    'ধর্ম শিক্ষা',
+    'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
     'কৃষি শিক্ষা',
     'উচ্চতর গণিত',
     'তথ্য ও যোগাযোগ প্রযুক্তি',
@@ -200,18 +200,17 @@ function MarksEntrySenior() {
   const { fields, replace } = useFieldArray({ control, name: 'students' });
   
   const subjectOptions = useMemo(() => {
-    if (!selectedGroup) return [];
+    if (!selectedGroup) return subjects.allSenior;
     
-    let combinedSubjects: string[] = [...subjects.allSenior];
+    let groupSpecificSubjects: string[] = [];
 
     if (selectedGroup === 'বিজ্ঞান') {
-        combinedSubjects.push(...subjects.science);
+        groupSpecificSubjects = subjects.science;
     } else if (selectedGroup === 'মানবিক') {
-        combinedSubjects.push(...subjects.humanities);
+        groupSpecificSubjects = subjects.humanities;
     }
     
-    // Remove duplicates
-    return [...new Set(combinedSubjects)];
+    return [...new Set([...subjects.allSenior, ...groupSpecificSubjects])];
   }, [selectedGroup]);
 
   const handleLoadStudents = () => {
