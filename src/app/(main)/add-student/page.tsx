@@ -250,7 +250,7 @@ export default function AddStudentPage() {
                             <FormItem><FormLabel>মাতার NID</FormLabel><FormControl><Input placeholder="মাতার জাতীয় পরিচয়পত্র নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
                         <FormField control={form.control} name="gender" render={({ field }) => (
-                          <FormItem className="space-y-3"><FormLabel>লিঙ্গ</FormLabel><FormControl><RadioGroup onValuechange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
+                          <FormItem className="space-y-3"><FormLabel>লিঙ্গ</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
                             <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="পুরুষ" /></FormControl><FormLabel className="font-normal">পুরুষ</FormLabel></FormItem>
                             <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="মহিলা" /></FormControl><FormLabel className="font-normal">মহিলা</FormLabel></FormItem>
                           </RadioGroup></FormControl><FormMessage /></FormItem>
