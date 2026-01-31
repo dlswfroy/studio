@@ -5,7 +5,8 @@ import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, Cart
 import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
-const attendanceData = [
+// This data is for structure and will be replaced by live data.
+const chartData = [
   { name: '৬ষ্ঠ', উপস্থিত: 0, অনুপস্থিত: 0 },
   { name: '৭ম', উপস্থিত: 0, অনুপস্থিত: 0 },
   { name: '৮ম', উপস্থিত: 0, অনুপস্থিত: 0 },
@@ -77,7 +78,7 @@ export default function DashboardPage() {
           <CardContent>
              <div className="text-2xl font-bold">0</div>
             <p className="text-xs text-muted-foreground">শিক্ষক ও কর্মচারী</p>
-            <Link href="/staff" className="text-sm text-primary hover:underline mt-4 flex items-center">
+            <Link href="/staff" className="mt-4 flex items-center text-sm text-primary hover:underline">
                 সকল জনবল দেখুন <ArrowRight className="ml-1 h-4 w-4"/>
             </Link>
           </CardContent>
@@ -90,7 +91,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="h-80">
                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={attendanceData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                  <BarChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
                     <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />

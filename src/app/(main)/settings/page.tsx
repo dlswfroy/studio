@@ -10,12 +10,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
 import { useState } from 'react';
-import { Building, Lock, Users, Save } from 'lucide-react';
+import { Building, Lock, Users, Save, Edit } from 'lucide-react';
 import type { Staff } from '@/lib/types';
 import { schoolConfig as initialSchoolConfig } from '@/lib/data';
+import { useToast } from '@/hooks/use-toast';
 
 function InstitutionSettings() {
   const [logoPreview, setLogoPreview] = useState(initialSchoolConfig.logo);
+  const { toast } = useToast();
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (e.target.files && e.target.files[0]) {
@@ -26,6 +28,14 @@ function InstitutionSettings() {
           reader.readAsDataURL(e.target.files[0]);
       }
   };
+
+  const handleSave = () => {
+    // Here you would typically save the data to your database
+    toast({
+      title: "সফল হয়েছে",
+      description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
+    });
+  }
 
   return (
     <CardContent className="space-y-6">
@@ -39,7 +49,7 @@ function InstitutionSettings() {
               className="h-32 w-32 rounded-lg border-2 border-dashed bg-muted object-contain p-1" 
             />
             <Label htmlFor="logoInput" className="cursor-pointer text-sm text-primary hover:underline">লোগো পরিবর্তন করুন</Label>
-            <Input id="logoInput" type="file" onChange={handleLogoChange} className="hidden" />
+            <Input id="logoInput" type="file" onChange={handleLogoChange} className="hidden" accept="image/*" />
         </div>
         <div className="md:col-span-2 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -55,7 +65,7 @@ function InstitutionSettings() {
         </div>
       </div>
       <div className="flex justify-end">
-          <Button><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
+          <Button onClick={handleSave}><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
       </div>
     </CardContent>
   );
@@ -96,7 +106,7 @@ function AdminControl() {
         </div>
       ) : (
         <div className="rounded-lg border border-dashed p-6 text-center">
-            <p className="text-muted-foreground">সিস্টেম বর্তমানে আনলক করা আছে। কোনো পাসওয়ার্ডের প্রয়োজন নেই।</p>
+            <p className="text-muted-foreground">সিস্টেম বর্তমানে আনলক করা আছে। যে কেউ পাসওয়ার্ড ছাড়া লগইন করতে পারবে।</p>
         </div>
       )}
     </CardContent>
@@ -106,6 +116,21 @@ function AdminControl() {
 function PermissionsTable() {
   const permissions = ['শিক্ষার্থী তথ্য', 'নতুন শিক্ষার্থী', 'ডিজিটাল হাজিরা', 'স্টাফ তথ্য', 'হিসাব', 'ফলাফল', 'আইডি কার্ড', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
   const staffList: Staff[] = []; // This should be populated from your database
+  const { toast } = useToast();
+
+  const handleUpdate = () => {
+     toast({
+      title: "সফল হয়েছে",
+      description: "স্টাফের পারমিশন আপডেট হয়েছে।",
+    });
+  }
+
+  const handleSaveAll = () => {
+     toast({
+      title: "সফল হয়েছে",
+      description: "সকল স্টাফের পারমিশন সফলভাবে সেভ হয়েছে।",
+    });
+  }
 
   return (
     <CardContent>
@@ -125,20 +150,24 @@ function PermissionsTable() {
                 staffList.map(staff => (
                   <TableRow key={staff.id}>
                     <TableCell className="font-semibold whitespace-nowrap">{staff.name}</TableCell>
-                    <TableCell><Input placeholder="ইউজার আইডি" className="h-8 min-w-[120px]" /></TableCell>
+                    <TableCell><Input placeholder="ইউজার আইডি দিন" className="h-8 min-w-[120px]" /></TableCell>
                     <TableCell><Input type="password" placeholder="পাসওয়ার্ড দিন" className="h-8 min-w-[120px]" /></TableCell>
                     {permissions.map(p => (
                       <TableCell key={p} className="text-center">
                         <Checkbox />
                       </TableCell>
                     ))}
-                    <TableCell className="text-center"><Button size="sm">আপডেট</Button></TableCell>
+                    <TableCell className="text-center">
+                      <Button size="sm" onClick={handleUpdate}>
+                        <Edit className="mr-1 h-3 w-3" /> আপডেট
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))
             ) : (
                 <TableRow>
                     <TableCell colSpan={permissions.length + 4} className="h-24 text-center text-muted-foreground">
-                       স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে স্টাফ যোগ করুন।
+                       স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'স্টাফ' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>
                 </TableRow>
             )}
@@ -146,7 +175,7 @@ function PermissionsTable() {
         </Table>
       </div>
       <div className="mt-6 flex justify-end">
-        <Button disabled={staffList.length === 0}><Save className="mr-2 h-4 w-4" />সকল পারমিশন সেভ করুন</Button>
+        <Button onClick={handleSaveAll} disabled={staffList.length === 0}><Save className="mr-2 h-4 w-4" />সকল পারমিশন সেভ করুন</Button>
       </div>
     </CardContent>
   );

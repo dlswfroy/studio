@@ -10,9 +10,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['"Noto Sans Bengali"', 'sans-serif'],
-        headline: ['"Space Grotesk"', 'sans-serif'],
-        code: ['monospace'],
+        body: ['var(--font-noto-bengali)', 'sans-serif'],
+        headline: ['var(--font-grotesk)', 'sans-serif'],
       },
       colors: {
         background: 'hsl(var(--background))',

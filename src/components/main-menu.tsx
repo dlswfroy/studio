@@ -35,7 +35,7 @@ export function MainMenu() {
     <div className="fixed bottom-4 left-4 z-50">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="primary" size="icon" className="h-14 w-14 rounded-full shadow-lg">
+          <Button size="icon" className="h-14 w-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 text-primary-foreground">
             <MoreVertical className="h-6 w-6" />
           </Button>
         </DropdownMenuTrigger>
