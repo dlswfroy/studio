@@ -1,14 +1,13 @@
 import type { Student, Staff, SchoolConfig, Collection, AttendanceRecord } from '@/lib/types';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-
-const schoolLogo = PlaceHolderImages.find(img => img.id === 'school_logo')?.imageUrl || '';
 
 export const schoolConfig: SchoolConfig = {
   name: 'বীরগঞ্জ পৌর উচ্চ বিদ্যালয়',
+  established: '২০১৯',
   eiin: '123456',
   code: '7890',
   addr: 'বীরগঞ্জ, দিনাজপুর',
-  logo: schoolLogo,
+  mobile: '01234567890',
+  logo: '/school-logo.png',
 };
 
 export const mockStudents: Student[] = [];

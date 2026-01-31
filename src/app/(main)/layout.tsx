@@ -1,6 +1,4 @@
-import { AppHeader } from '@/components/app-header';
-import { AppSidebar } from '@/components/app-sidebar';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { MainMenu } from '@/components/main-menu';
 
 export default function MainLayout({
   children,
@@ -8,16 +6,9 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider>
-      <div className="flex min-h-screen flex-col">
-        <AppHeader />
-        <div className="flex flex-1">
-          <AppSidebar />
-          <SidebarInset>
-            <main className="flex-1 p-4 md:p-6">{children}</main>
-          </SidebarInset>
-        </div>
-      </div>
-    </SidebarProvider>
+    <div className="flex min-h-screen flex-col bg-background">
+      <main className="flex-1 p-4 md:p-6">{children}</main>
+      <MainMenu />
+    </div>
   );
 }

@@ -1,20 +1,194 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Settings } from "lucide-react";
+'use client';
+
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import Image from 'next/image';
+import { useState } from 'react';
+import { Building, Lock, Users, Save } from 'lucide-react';
+import type { Staff } from '@/lib/types';
+import { schoolConfig as initialSchoolConfig } from '@/lib/data';
+
+function InstitutionSettings() {
+  const [logoPreview, setLogoPreview] = useState(initialSchoolConfig.logo);
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (e.target.files && e.target.files[0]) {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            setLogoPreview(reader.result as string);
+          };
+          reader.readAsDataURL(e.target.files[0]);
+      }
+  };
+
+  return (
+    <CardContent className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="md:col-span-1 flex flex-col items-center gap-4">
+            <Image 
+              src={logoPreview} 
+              alt="Logo" 
+              width={128} 
+              height={128} 
+              className="h-32 w-32 rounded-lg border-2 border-dashed bg-muted object-contain p-1" 
+            />
+            <Label htmlFor="logoInput" className="cursor-pointer text-sm text-primary hover:underline">লোগো পরিবর্তন করুন</Label>
+            <Input id="logoInput" type="file" onChange={handleLogoChange} className="hidden" />
+        </div>
+        <div className="md:col-span-2 space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div><Label>প্রতিষ্ঠানের নাম</Label><Input defaultValue={initialSchoolConfig.name} /></div>
+            <div><Label>স্থাপিত</Label><Input defaultValue={initialSchoolConfig.established} /></div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div><Label>EIIN নম্বর</Label><Input defaultValue={initialSchoolConfig.eiin} /></div>
+            <div><Label>প্রতিষ্ঠান কোড</Label><Input defaultValue={initialSchoolConfig.code} /></div>
+          </div>
+           <div><Label>ঠিকানা</Label><Input defaultValue={initialSchoolConfig.addr} /></div>
+           <div><Label>মোবাইল নং</Label><Input defaultValue={initialSchoolConfig.mobile} /></div>
+        </div>
+      </div>
+      <div className="flex justify-end">
+          <Button><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
+      </div>
+    </CardContent>
+  );
+}
+
+function AdminControl() {
+  const [isLocked, setIsLocked] = useState(false);
+
+  return (
+    <CardContent className="space-y-6">
+      <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-4">
+        <div className="space-y-0.5">
+          <Label htmlFor="software-lock" className="text-base font-medium">প্রধান শিক্ষকের জন্য সিস্টেম লক</Label>
+          <p className="text-sm text-muted-foreground">সক্ষম করা হলে, শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।</p>
+        </div>
+        <Switch id="software-lock" checked={isLocked} onCheckedChange={setIsLocked} />
+      </div>
+      
+      {isLocked ? (
+        <div className="space-y-4 rounded-lg border border-primary/20 bg-primary/5 p-4">
+          <h3 className="font-semibold text-primary">প্রধান লগইন সেটআপ</h3>
+          <div className="space-y-2">
+            <Label>ইউজার আইডি</Label>
+            <Input placeholder="প্রধান অ্যাডমিনের ইউজার আইডি" />
+          </div>
+          <div className="space-y-2">
+            <Label>পাসওয়ার্ড</Label>
+            <Input type="password" placeholder="নতুন পাসওয়ার্ড" />
+          </div>
+          <div className="space-y-2">
+            <Label>ভেরিফিকেশন ইমেল</Label>
+            <Input type="email" placeholder="পাসওয়ার্ড পুনরুদ্ধারের জন্য ইমেল" />
+          </div>
+           <div className="flex flex-col sm:flex-row gap-2">
+             <Button className="flex-1">আইডি ও পাসওয়ার্ড সেট করুন</Button>
+             <Button variant="link" className="flex-1">পাসওয়ার্ড ভুলে গেছেন?</Button>
+           </div>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-dashed p-6 text-center">
+            <p className="text-muted-foreground">সিস্টেম বর্তমানে আনলক করা আছে। কোনো পাসওয়ার্ডের প্রয়োজন নেই।</p>
+        </div>
+      )}
+    </CardContent>
+  );
+}
+
+function PermissionsTable() {
+  const permissions = ['শিক্ষার্থী তথ্য', 'নতুন শিক্ষার্থী', 'ডিজিটাল হাজিরা', 'স্টাফ তথ্য', 'হিসাব', 'ফলাফল', 'আইডি কার্ড', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
+  const staffList: Staff[] = []; // This should be populated from your database
+
+  return (
+    <CardContent>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>শিক্ষক/কর্মচারী</TableHead>
+              <TableHead>ইউজার আইডি</TableHead>
+              <TableHead>পাসওয়ার্ড</TableHead>
+              {permissions.map(p => <TableHead key={p} className="text-center whitespace-nowrap">{p}</TableHead>)}
+              <TableHead className="text-center">অ্যাকশন</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {staffList.length > 0 ? (
+                staffList.map(staff => (
+                  <TableRow key={staff.id}>
+                    <TableCell className="font-semibold whitespace-nowrap">{staff.name}</TableCell>
+                    <TableCell><Input placeholder="ইউজার আইডি" className="h-8 min-w-[120px]" /></TableCell>
+                    <TableCell><Input type="password" placeholder="পাসওয়ার্ড দিন" className="h-8 min-w-[120px]" /></TableCell>
+                    {permissions.map(p => (
+                      <TableCell key={p} className="text-center">
+                        <Checkbox />
+                      </TableCell>
+                    ))}
+                    <TableCell className="text-center"><Button size="sm">আপডেট</Button></TableCell>
+                  </TableRow>
+                ))
+            ) : (
+                <TableRow>
+                    <TableCell colSpan={permissions.length + 4} className="h-24 text-center text-muted-foreground">
+                       স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে স্টাফ যোগ করুন।
+                    </TableCell>
+                </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="mt-6 flex justify-end">
+        <Button disabled={staffList.length === 0}><Save className="mr-2 h-4 w-4" />সকল পারমিশন সেভ করুন</Button>
+      </div>
+    </CardContent>
+  );
+}
+
 
 export default function SettingsPage() {
   return (
-    <div className="flex h-full items-center justify-center">
-      <Card className="w-full max-w-md">
-        <CardContent className="p-10 text-center">
-          <Settings className="mx-auto h-16 w-16 text-muted-foreground/50" />
-          <h2 className="mt-4 font-headline text-2xl font-bold text-primary">
-            সফটওয়্যার সেটিং
-          </h2>
-          <p className="mt-2 text-muted-foreground">
-            এই ফিচারটি শীঘ্রই আসছে। এখানে সফটওয়্যারের বিভিন্ন বিষয় কনফিগার করা যাবে।
-          </p>
-        </CardContent>
-      </Card>
+    <div className="space-y-6">
+      <h2 className="font-headline text-3xl font-bold text-primary">সফটওয়্যার সেটিং ও নিয়ন্ত্রণ</h2>
+      <Tabs defaultValue="institution" className="w-full">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-3">
+          <TabsTrigger value="institution"><Building className="mr-2 h-4 w-4" />প্রতিষ্ঠান</TabsTrigger>
+          <TabsTrigger value="admin"><Lock className="mr-2 h-4 w-4" />অ্যাডমিন নিয়ন্ত্রণ</TabsTrigger>
+          <TabsTrigger value="permissions"><Users className="mr-2 h-4 w-4" />স্টাফ পারমিশন</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="institution">
+          <Card>
+            <CardHeader><CardTitle>প্রাতিষ্ঠানিক তথ্য</CardTitle><CardDescription>এখান থেকে আপনার প্রতিষ্ঠানের নাম, লোগো এবং অন্যান্য তথ্য পরিবর্তন করুন।</CardDescription></CardHeader>
+            <InstitutionSettings />
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="admin">
+          <Card>
+            <CardHeader><CardTitle>প্রধান অ্যাডমিন নিয়ন্ত্রণ</CardTitle><CardDescription>সফটওয়্যারটি একজন প্রধান অ্যাডমিনের জন্য লক অথবা আনলক করে রাখুন।</CardDescription></CardHeader>
+            <AdminControl />
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="permissions">
+          <Card>
+            <CardHeader>
+              <CardTitle>ব্যবহারকারী পারমিশন টেবিল</CardTitle>
+              <CardDescription>আপনার স্টাফদের সফটওয়্যারের বিভিন্ন অংশে অ্যাক্সেস দিন বা সীমাবদ্ধ করুন।</CardDescription>
+            </CardHeader>
+            <PermissionsTable />
+          </Card>
+        </TabsContent>
+
+      </Tabs>
     </div>
   );
 }

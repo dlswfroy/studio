@@ -1,10 +1,11 @@
 export type SchoolConfig = {
   name: string;
+  established: string;
   eiin: string;
   code: string;
   addr: string;
+  mobile: string;
   logo: string;
-  otherInfo?: string;
 };
 
 export type Student = {
