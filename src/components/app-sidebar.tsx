@@ -50,18 +50,17 @@ function NavLinks() {
   return (
     <>
       {navItems.map((item) => (
-        <Link href={item.href} key={item.href} passHref legacyBehavior>
-          <Button
-            asChild
-            variant={pathname === item.href ? 'secondary' : 'ghost'}
-            className="w-full justify-start gap-3"
-          >
-            <a>
-              <item.icon className="h-5 w-5" />
-              <span>{item.label}</span>
-            </a>
-          </Button>
-        </Link>
+        <Button
+          key={item.href}
+          asChild
+          variant={pathname === item.href ? 'secondary' : 'ghost'}
+          className="w-full justify-start gap-3"
+        >
+          <Link href={item.href}>
+            <item.icon className="h-5 w-5" />
+            <span>{item.label}</span>
+          </Link>
+        </Button>
       ))}
     </>
   );
@@ -141,14 +140,12 @@ export function AppSidebar() {
         <NavLinks />
       </nav>
       <div className="p-2 border-t">
-        <Link href="/login" passHref legacyBehavior>
-            <Button asChild variant="ghost" className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10">
-              <a>
-                <LogOut className="h-5 w-5" />
-                <span>লগআউট</span>
-              </a>
-            </Button>
-        </Link>
+        <Button asChild variant="ghost" className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10">
+          <Link href="/login">
+            <LogOut className="h-5 w-5" />
+            <span>লগআউট</span>
+          </Link>
+        </Button>
       </div>
     </aside>
   );
