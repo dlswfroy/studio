@@ -1,21 +1,432 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { BarChart3 } from "lucide-react";
+'use client';
+
+import { useState } from 'react';
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { format } from 'date-fns';
+import { bn } from 'date-fns/locale';
+
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { Save, Edit, Trash2, Printer, FileDown, Search, Award, PencilLine } from 'lucide-react';
+import type { Student } from '@/lib/types';
+
+
+// Schemas and Constants
+const marksEntrySchema = z.object({
+  students: z.array(z.object({
+    id: z.string(),
+    roll: z.string(),
+    name: z.string(),
+    written: z.coerce.number().optional(),
+    mcq: z.coerce.number().optional(),
+    practical: z.coerce.number().optional(),
+  }))
+});
+
+type MarksEntryFormData = z.infer<typeof marksEntrySchema>;
+
+const classOptions = [
+  { value: '৬ষ্ঠ', label: 'ষষ্ঠ' },
+  { value: '৭ম', label: 'সপ্তম' },
+  { value: '৮ম', label: 'অষ্টম' },
+  { value: '৯ম', label: 'নবম' },
+  { value: '১০ম', label: 'দশম' },
+];
+
+const juniorClasses = ['৬ষ্ঠ', '৭ম', '৮ম'];
+const seniorClasses = ['৯ম', '১০ম'];
+
+const subjects = {
+  junior: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'বাংলাদেশ ও বিশ্ব পরিচয়', 'বিজ্ঞান', 'ধর্ম শিক্ষা', 'কৃষি শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি'],
+  common: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'ধর্ম শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি'],
+  science: ['বাংলাদেশ ও বিশ্ব পরিচয়', 'পদার্থ', 'রসায়ন', 'জীব বিজ্ঞান', 'উচ্চতর গণিত'],
+  humanities: ['বিজ্ঞান', 'ইতিহাস ও বিশ্ব সভ্যতা', 'ভূগোল ও পরিবেশ', 'পৌরনীতি ও নাগরিকতা'],
+};
+
+// Mock student data - this will be replaced by API calls
+const allStudents: (Student & {id: string})[] = []; 
+
+// Sub-components for each tab
+
+function MarksEntryJunior() {
+  const { toast } = useToast();
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState('');
+
+  const { control, handleSubmit, reset } = useForm<MarksEntryFormData>({
+    resolver: zodResolver(marksEntrySchema),
+    defaultValues: { students: [] },
+  });
+  const { fields, replace } = useFieldArray({ control, name: 'students' });
+
+  const handleLoadStudents = () => {
+    if (!selectedClass || !selectedSubject) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও বিষয় নির্বাচন করুন।' });
+      return;
+    }
+    // REAL APP: Fetch students for the class
+    const students = allStudents.filter(s => s.class === selectedClass);
+    const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: 0, mcq: 0 }));
+    replace(studentsForForm);
+    if(students.length === 0) {
+       toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণির জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
+    }
+  };
+
+  const onSubmit = (data: MarksEntryFormData) => {
+    console.log({ class: selectedClass, subject: selectedSubject, marks: data.students });
+    toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>নম্বর ইনপুট (ষষ্ঠ - অষ্টম)</CardTitle>
+        <CardDescription>শ্রেণি ও বিষয় নির্বাচন করে শিক্ষার্থীদের নম্বর ইনপুট দিন।</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Select onValueChange={setSelectedClass} value={selectedClass}>
+            <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
+            <SelectContent>
+              {juniorClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select onValueChange={setSelectedSubject} value={selectedSubject}>
+            <SelectTrigger><SelectValue placeholder="বিষয় انتخاب করুন" /></SelectTrigger>
+            <SelectContent>
+              {subjects.junior.map(s => <SelectItem key={s} value={s}>{s.includes('ধর্ম') ? 'ধর্ম শিক্ষা' : s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
+        </div>
+        
+        {fields.length > 0 && (
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+             <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>রোল</TableHead>
+                      <TableHead>শিক্ষার্থীর নাম</TableHead>
+                      <TableHead>লিখিত</TableHead>
+                      <TableHead>বহুনির্বাচনী</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {fields.map((field, index) => (
+                      <TableRow key={field.id}>
+                        <TableCell>{field.roll}</TableCell>
+                        <TableCell>{field.name}</TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.written`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.mcq`} control={control} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+             </div>
+             <div className="flex justify-end">
+                <Button type="submit"><Save className="mr-2" /> ফলাফল সেভ করুন</Button>
+             </div>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function MarksEntrySenior() {
+  const { toast } = useToast();
+  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedGroup, setSelectedGroup] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState('');
+  
+  const { control, handleSubmit, reset } = useForm<MarksEntryFormData>({
+    resolver: zodResolver(marksEntrySchema),
+    defaultValues: { students: [] },
+  });
+  const { fields, replace } = useFieldArray({ control, name: 'students' });
+  
+  const subjectOptions = selectedGroup === 'বিজ্ঞান' 
+    ? [...subjects.common, ...subjects.science] 
+    : selectedGroup === 'মানবিক'
+    ? [...subjects.common, ...subjects.humanities]
+    : [];
+
+  const handleLoadStudents = () => {
+    if (!selectedClass || !selectedGroup || !selectedSubject) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, শাখা ও বিষয় নির্বাচন করুন।' });
+      return;
+    }
+    // REAL APP: Fetch students for the class and group
+    const students = allStudents.filter(s => s.class === selectedClass && s.group === selectedGroup);
+    const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: 0, mcq: 0, practical: 0 }));
+    replace(studentsForForm);
+     if(students.length === 0) {
+       toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণি বা শাখার জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
+    }
+  };
+
+  const onSubmit = (data: MarksEntryFormData) => {
+    console.log({ class: selectedClass, group: selectedGroup, subject: selectedSubject, marks: data.students });
+    toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
+  };
+  
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>নম্বর ইনপুট (নবম - দশম)</CardTitle>
+        <CardDescription>শ্রেণি, শাখা ও বিষয় নির্বাচন করে শিক্ষার্থীদের নম্বর ইনপুট দিন।</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          <Select onValueChange={setSelectedClass} value={selectedClass}>
+            <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
+            <SelectContent>
+              {seniorClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+           <Select onValueChange={(val) => {setSelectedGroup(val); setSelectedSubject('');}} value={selectedGroup}>
+            <SelectTrigger><SelectValue placeholder="শাখা নির্বাচন করুন" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="বিজ্ঞান">বিজ্ঞান</SelectItem>
+              <SelectItem value="মানবিক">মানবিক</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select onValueChange={setSelectedSubject} value={selectedSubject} disabled={!selectedGroup}>
+            <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
+            <SelectContent>
+              {subjectOptions.map(s => <SelectItem key={s} value={s}>{s.includes('ধর্ম') ? 'ধর্ম শিক্ষা' : s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
+        </div>
+        
+        {fields.length > 0 && (
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+             <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>রোল</TableHead>
+                      <TableHead>শিক্ষার্থীর নাম</TableHead>
+                      <TableHead>লিখিত</TableHead>
+                      <TableHead>বহুনির্বাচনী</TableHead>
+                      <TableHead>ব্যাবহারিক</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {fields.map((field, index) => (
+                      <TableRow key={field.id}>
+                        <TableCell>{field.roll}</TableCell>
+                        <TableCell>{field.name}</TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.written`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.mcq`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.practical`} control={control} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+             </div>
+             <div className="flex justify-end">
+                <Button type="submit"><Save className="mr-2" /> ফলাফল সেভ করুন</Button>
+             </div>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ResultsView() {
+    const [selectedClass, setSelectedClass] = useState('');
+    // REAL APP: this would be fetched from the database
+    const results: any[] = []; 
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>সবার ফলাফল দেখুন</CardTitle>
+                <CardDescription>শ্রেণি নির্বাচন করে সকল শিক্ষার্থীর চূড়ান্ত ফলাফল দেখুন। ফলাফল বাংলাদেশের সর্বশেষ শিক্ষা কারিকুলাম অনুযায়ী তৈরি হয়েছে।</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                   <div className="md:col-span-1">
+                     <Select onValueChange={setSelectedClass} value={selectedClass}>
+                        <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
+                        <SelectContent>
+                        {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                   </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-lg border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>রোল</TableHead>
+                                <TableHead>নাম</TableHead>
+                                {/* Subjects would be dynamically added here */}
+                                <TableHead>মোট নম্বর</TableHead>
+                                <TableHead>মোট পয়েন্ট (GPA)</TableHead>
+                                <TableHead>গ্রেড</TableHead>
+                                <TableHead>ফলাফল</TableHead>
+                                <TableHead>মেধাক্রম</TableHead>
+                                <TableHead className="text-right">অ্যাকশন</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                             {results.length > 0 ? (
+                                results.map(res => (
+                                    <TableRow key={res.id}>
+                                        <TableCell>{res.roll}</TableCell>
+                                        <TableCell>{res.name}</TableCell>
+                                        {/* Dynamic subject cells */}
+                                        <TableCell>{res.totalMarks}</TableCell>
+                                        <TableCell>{res.gpa}</TableCell>
+                                        <TableCell>{res.grade}</TableCell>
+                                        <TableCell className={cn(res.status === 'পাস' ? 'text-green-600' : 'text-red-600 font-bold')}>
+                                            {res.status}
+                                            {res.status === 'ফেল' && ` (${res.failedSubjects}টি)`}
+                                        </TableCell>
+                                        <TableCell>{res.meritPosition}</TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
+                                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                                <Button variant="outline" size="sm"><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                             ) : (
+                                <TableRow>
+                                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                                        ফলাফল দেখার জন্য শ্রেণি নির্বাচন করুন।
+                                    </TableCell>
+                                </TableRow>
+                             )}
+                        </TableBody>
+                    </Table>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function MarksheetPrint() {
+    const { toast } = useToast();
+    const [selectedClass, setSelectedClass] = useState('');
+    const [rollNumber, setRollNumber] = useState('');
+    const [marksheetData, setMarksheetData] = useState<any>(null);
+
+    const handleSearchMarksheet = () => {
+        if (!selectedClass || !rollNumber) {
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও রোল নম্বর দিন।' });
+            return;
+        }
+        // REAL APP: Fetch marksheet data for the student
+        // setMarksheetData(fetchedData);
+        toast({ title: 'মার্কশিট পাওয়া যায়নি', description: 'এই শিক্ষার্থীর জন্য কোনো ডেটা নেই।', variant: 'destructive' });
+    }
+
+    return (
+         <Card>
+            <CardHeader>
+                <CardTitle>মার্কশিট প্রিন্ট করুন</CardTitle>
+                <CardDescription>শ্রেণি ও রোল নম্বর দিয়ে নির্দিষ্ট শিক্ষার্থীর মার্কশিট দেখুন ও প্রিন্ট করুন।</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                     <Select onValueChange={setSelectedClass} value={selectedClass}>
+                        <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
+                        <SelectContent>
+                            {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    <Input placeholder="রোল নম্বর দিন" value={rollNumber} onChange={e => setRollNumber(e.target.value)} />
+                    <Button onClick={handleSearchMarksheet} className="md:col-span-1"><Search className="mr-2"/> মার্কশিট খুঁজুন</Button>
+                </div>
+                
+                {marksheetData ? (
+                    <div className="rounded-lg border p-6 space-y-6">
+                        {/* Marksheet design will go here, styled like a board marksheet */}
+                        <div className="text-center">
+                            <h3 className="font-bold text-lg">মার্কশিট</h3>
+                        </div>
+                        {/* Student Details */}
+                        {/* Results Table */}
+                        <div className="flex justify-end">
+                            <Button><Printer className="mr-2" /> প্রিন্ট করুন</Button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
+                        <p>শিক্ষার্থীর মার্কশিট এখানে প্রদর্শিত হবে।</p>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
 
 export default function ResultsPage() {
   return (
     <div className="space-y-6">
-        <h2 className="font-headline text-3xl font-bold text-primary">ফলাফল</h2>
-        <Card>
-            <CardContent className="p-10 text-center">
-            <BarChart3 className="mx-auto h-16 w-16 text-muted-foreground/50" />
-            <h2 className="mt-4 font-headline text-2xl font-bold text-primary">
-                ফলাফল ও মার্কশিট প্যানেল
-            </h2>
-            <p className="mt-2 text-muted-foreground">
-                এই ফিচারটি ডেটাবেস সংযোগের জন্য প্রস্তুত। এখানে পরীক্ষার ফলাফল ইনপুট, প্রসেস এবং মার্কশিট তৈরি করা যাবে।
-            </p>
-            </CardContent>
-        </Card>
+      <h2 className="font-headline text-3xl font-bold text-primary">ফলাফল ম্যানেজমেন্ট</h2>
+      <Tabs defaultValue="entry-junior" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+          <TabsTrigger value="entry-junior"><PencilLine className="mr-2" />নম্বর ইনপুট (৬ষ্ঠ-৮ম)</TabsTrigger>
+          <TabsTrigger value="entry-senior"><PencilLine className="mr-2" />নম্বর ইনপুট (৯ম-১০ম)</TabsTrigger>
+          <TabsTrigger value="view-results"><Award className="mr-2" />ফলাফল দেখুন</TabsTrigger>
+          <TabsTrigger value="print-marksheet"><Printer className="mr-2" />মার্কশিট প্রিন্ট</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="entry-junior">
+          <MarksEntryJunior />
+        </TabsContent>
+        
+        <TabsContent value="entry-senior">
+          <MarksEntrySenior />
+        </TabsContent>
+
+        <TabsContent value="view-results">
+            <ResultsView />
+        </TabsContent>
+
+        <TabsContent value="print-marksheet">
+            <MarksheetPrint />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
