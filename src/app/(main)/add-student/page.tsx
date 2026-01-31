@@ -382,14 +382,22 @@ export default function AddStudentPage() {
                             <TableHead className="whitespace-nowrap">লিঙ্গ</TableHead>
                             <TableHead className="whitespace-nowrap">ধর্ম</TableHead>
                             <TableHead className="whitespace-nowrap">গ্রুপ</TableHead>
-                            <TableHead className="whitespace-nowrap">বর্তমান ঠিকানা</TableHead>
-                            <TableHead className="whitespace-nowrap">স্থায়ী ঠিকানা</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান: গ্রাম/ওয়ার্ড</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান: ইউনিয়ন/পৌরসভা</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান: ডাকঘর</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান: উপজেলা</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান: জেলা</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী: গ্রাম/ওয়ার্ড</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী: ইউনিয়ন/পৌরসভা</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী: ডাকঘর</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী: উপজেলা</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী: জেলা</TableHead>
                             <TableHead className="text-right whitespace-nowrap">অ্যাকশন</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         <TableRow>
-                            <TableCell colSpan={21} className="h-24 text-center text-muted-foreground">
+                            <TableCell colSpan={29} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
                         </TableRow>
@@ -417,8 +425,16 @@ export default function AddStudentPage() {
                                 <TableCell className="whitespace-nowrap">{student.gender}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.religion}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.group}</TableCell>
-                                <TableCell className="whitespace-nowrap">{`${student.cur_addr.vill}, ${student.cur_addr.uni}, ${student.cur_addr.post}, ${student.cur_addr.upz}, ${student.cur_addr.dist}`}</TableCell>
-                                <TableCell className="whitespace-nowrap">{`${student.per_addr.vill}, ${student.per_addr.uni}, ${student.per_addr.post}, ${student.per_addr.upz}, ${student.per_addr.dist}`}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.vill}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.uni}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.post}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.upz}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.dist}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.vill}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.uni}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.post}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.upz}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.dist}</TableCell>
                                 <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
                                     <Button variant="ghost" size="icon">
