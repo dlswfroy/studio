@@ -44,7 +44,7 @@ function InstitutionSettings() {
         <div className="md:col-span-2 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><Label>প্রতিষ্ঠানের নাম</Label><Input defaultValue={initialSchoolConfig.name} /></div>
-            <div><Label>স্থাপিত</Label><Input defaultValue={initialSchoolConfig.established} /></div>
+            <div><Label> স্থাপিত</Label><Input defaultValue={initialSchoolConfig.established} /></div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><Label>EIIN নম্বর</Label><Input defaultValue={initialSchoolConfig.eiin} /></div>
