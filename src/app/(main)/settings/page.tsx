@@ -9,28 +9,40 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Building, Lock, Users, Save, Edit } from 'lucide-react';
-import type { Staff } from '@/lib/types';
-import { schoolConfig as initialSchoolConfig } from '@/lib/data';
+import type { Staff, SchoolConfig } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { useSchoolConfig } from '@/context/school-config-context';
 
 function InstitutionSettings() {
-  const [logoPreview, setLogoPreview] = useState(initialSchoolConfig.logo);
+  const { config, setConfig } = useSchoolConfig();
+  const [formData, setFormData] = useState<SchoolConfig>(config);
   const { toast } = useToast();
+
+  useEffect(() => {
+    setFormData(config);
+  }, [config]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (e.target.files && e.target.files[0]) {
           const reader = new FileReader();
           reader.onloadend = () => {
-            setLogoPreview(reader.result as string);
+            setFormData(prev => ({...prev, logo: reader.result as string}));
           };
           reader.readAsDataURL(e.target.files[0]);
       }
   };
 
   const handleSave = () => {
-    // Here you would typically save the data to your database
+    // In a real app, you would persist this data to your database.
+    // Here, we're updating the global context to reflect the change across the app.
+    setConfig(formData);
     toast({
       title: "সফল হয়েছে",
       description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
@@ -42,7 +54,7 @@ function InstitutionSettings() {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <div className="md:col-span-1 flex flex-col items-center gap-4">
             <Image 
-              src={logoPreview} 
+              src={formData.logo} 
               alt="Logo" 
               width={128} 
               height={128} 
@@ -53,15 +65,15 @@ function InstitutionSettings() {
         </div>
         <div className="md:col-span-2 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><Label>প্রতিষ্ঠানের নাম</Label><Input defaultValue={initialSchoolConfig.name} /></div>
-            <div><Label> স্থাপিত</Label><Input defaultValue={initialSchoolConfig.established} /></div>
+            <div><Label>প্রতিষ্ঠানের নাম</Label><Input name="name" value={formData.name} onChange={handleInputChange} /></div>
+            <div><Label> স্থাপিত</Label><Input name="established" value={formData.established} onChange={handleInputChange} /></div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><Label>EIIN নম্বর</Label><Input defaultValue={initialSchoolConfig.eiin} /></div>
-            <div><Label>প্রতিষ্ঠান কোড</Label><Input defaultValue={initialSchoolConfig.code} /></div>
+            <div><Label>EIIN নম্বর</Label><Input name="eiin" value={formData.eiin} onChange={handleInputChange} /></div>
+            <div><Label>প্রতিষ্ঠান কোড</Label><Input name="code" value={formData.code} onChange={handleInputChange} /></div>
           </div>
-           <div><Label>ঠিকানা</Label><Input defaultValue={initialSchoolConfig.addr} /></div>
-           <div><Label>মোবাইল নং</Label><Input defaultValue={initialSchoolConfig.mobile} /></div>
+           <div><Label>ঠিকানা</Label><Input name="addr" value={formData.addr} onChange={handleInputChange} /></div>
+           <div><Label>মোবাইল নং</Label><Input name="mobile" value={formData.mobile} onChange={handleInputChange} /></div>
         </div>
       </div>
       <div className="flex justify-end">

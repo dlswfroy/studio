@@ -21,7 +21,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 
-import { schoolConfig } from '@/lib/data';
+import { useSchoolConfig } from '@/context/school-config-context';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,6 +57,7 @@ const secondaryNavItems = navItems.slice(5);
 
 export function AppHeader() {
   const pathname = usePathname();
+  const { config } = useSchoolConfig();
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -104,14 +105,14 @@ export function AppHeader() {
         {/* Logo and Name */}
         <Link href="/dashboard" className="flex items-center gap-3 mr-6">
           <Image
-            src={schoolConfig.logo}
+            src={config.logo}
             alt="School Logo"
             width={40}
             height={40}
             className="rounded-lg object-contain"
           />
           <span className="hidden font-headline text-lg font-bold text-primary sm:block">
-            {schoolConfig.name}
+            {config.name}
           </span>
         </Link>
         
