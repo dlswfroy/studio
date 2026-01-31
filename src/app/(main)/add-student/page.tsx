@@ -131,8 +131,7 @@ export default function AddStudentPage() {
       title: 'সফল হয়েছে',
       description: `শিক্ষার্থী ${data.name_bn} এর তথ্য সফলভাবে সেভ হয়েছে।`,
     });
-    // form.reset();
-    // setPhotoPreview(null);
+    // In a real app, you would fetch the students list again here
   };
   
   return (
@@ -249,7 +248,7 @@ export default function AddStudentPage() {
                             <FormItem><FormLabel>মাতার NID</FormLabel><FormControl><Input placeholder="মাতার জাতীয় পরিচয়পত্র নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
                         <FormField control={form.control} name="gender" render={({ field }) => (
-                          <FormItem className="space-y-3"><FormLabel>লিঙ্গ</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
+                          <FormItem className="space-y-3"><FormLabel>লিঙ্গ</FormLabel><FormControl><RadioGroup onValuechange={field.onChange} defaultValue={field.value} className="flex items-center space-x-4">
                             <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="পুরুষ" /></FormControl><FormLabel className="font-normal">পুরুষ</FormLabel></FormItem>
                             <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="মহিলা" /></FormControl><FormLabel className="font-normal">মহিলা</FormLabel></FormItem>
                           </RadioGroup></FormControl><FormMessage /></FormItem>
@@ -328,7 +327,7 @@ export default function AddStudentPage() {
             </Card>
 
             <div className="flex justify-end">
-                <Button type="submit"><Save className="mr-2" /> তথ্য সেভ করুন</Button>
+                <Button type="submit"><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
             </div>
         </form>
       </Form>
@@ -354,8 +353,8 @@ export default function AddStudentPage() {
                             <SelectItem value="10">১০ম</SelectItem>
                         </SelectContent>
                     </Select>
-                    <Button variant="outline"><Download className="mr-2"/> PDF ডাউনলোড</Button>
-                    <Button variant="outline"><FileUp className="mr-2"/> Excel আপলোড</Button>
+                    <Button variant="outline"><Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড</Button>
+                    <Button variant="outline"><FileUp className="mr-2 h-4 w-4"/> Excel আপলোড</Button>
                 </div>
             </CardHeader>
             <CardContent>
@@ -369,20 +368,50 @@ export default function AddStudentPage() {
                             <TableHead>শ্রেণি</TableHead>
                             <TableHead>নাম (বাংলা)</TableHead>
                             <TableHead>নাম (ইংরেজি)</TableHead>
-                            <TableHead>পিতার নাম</TableHead>
-                            <TableHead>মাতার নাম</TableHead>
+                            <TableHead>পিতার নাম (বাংলা)</TableHead>
+                            <TableHead>মাতার নাম (বাংলা)</TableHead>
+                            <TableHead>জন্ম তারিখ</TableHead>
                             <TableHead>মোবাইল</TableHead>
-                            <TableHead>ঠিকানা</TableHead>
+                            <TableHead>বর্তমান ঠিকানা</TableHead>
+                            <TableHead>স্থায়ী ঠিকানা</TableHead>
                             <TableHead className="text-right">অ্যাকশন</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         <TableRow>
-                            <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
+                            <TableCell colSpan={13} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
                         </TableRow>
-                        {/* Student data will be mapped here from database */}
+                        {/* 
+                          When database is connected, student data will be mapped here like this:
+                          students.map((student) => (
+                            <TableRow key={student.id}>
+                              <TableCell>
+                                <Image src={student.photo || '/default-avatar.png'} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" />
+                              </TableCell>
+                              <TableCell>{student.id}</TableCell>
+                              <TableCell>{student.roll}</TableCell>
+                              <TableCell>{student.class}</TableCell>
+                              <TableCell>{student.name_bn}</TableCell>
+                              <TableCell>{student.name_en}</TableCell>
+                              <TableCell>{student.f_name_bn}</TableCell>
+                              <TableCell>{student.m_name_bn}</TableCell>
+                              <TableCell>{format(student.dob, 'P', { locale: bn })}</TableCell>
+                              <TableCell>{student.mobile}</TableCell>
+                              <TableCell>{`${student.cur_addr.vill}, ${student.cur_addr.upz}, ${student.cur_addr.dist}`}</TableCell>
+                              <TableCell>{`${student.per_addr.vill}, ${student.per_addr.upz}, ${student.per_addr.dist}`}</TableCell>
+                              <TableCell className="text-right">
+                                <Button variant="ghost" size="icon">
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" className="text-destructive">
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        */}
                     </TableBody>
                 </Table>
                 </div>
@@ -393,5 +422,3 @@ export default function AddStudentPage() {
     </div>
   );
 }
-
-    
