@@ -11,8 +11,39 @@ import type { Student, Collection } from '@/lib/types';
 import { Save, User, Printer, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
+import Link from 'next/link';
 
 export default function AccountsPage() {
+    if (mockStudents.length === 0 || mockStaff.length === 0) {
+        return (
+            <div className="space-y-6">
+                <h2 className="font-headline text-3xl font-bold text-primary">ফিস ও অ্যাকাউন্টস ম্যানেজমেন্ট</h2>
+                <Card>
+                    <CardContent className="p-6 text-center space-y-4">
+                        <Alert variant="destructive">
+                            <AlertTitle>প্রয়োজনীয় ডেটা নেই!</AlertTitle>
+                            <AlertDescription>
+                                অ্যাকাউন্টস পরিচালনা করার জন্য সিস্টেমে শিক্ষার্থী এবং স্টাফ উভয়ের তথ্য থাকা আবশ্যক।
+                            </AlertDescription>
+                        </Alert>
+                        <div className="flex gap-4 justify-center">
+                            {mockStudents.length === 0 && (
+                                <Link href="/add-student" passHref>
+                                    <Button>শিক্ষার্থী যোগ করুন</Button>
+                                </Link>
+                            )}
+                            {mockStaff.length === 0 && (
+                                 <Link href="/staff" passHref>
+                                    <Button>স্টাফ যোগ করুন</Button>
+                                </Link>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        )
+    }
+
     const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
     const [total, setTotal] = useState(0);
 

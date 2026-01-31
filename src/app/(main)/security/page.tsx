@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { Camera, FilePenLine, Lock, School, Shield, Bot } from 'lucide-react';
 import type { Staff } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import Link from 'next/link';
 
 function InstitutionSettings() {
   return (
@@ -134,6 +135,29 @@ function AutomatedSecurity() {
     const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
     const [reason, setReason] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+
+    if (mockStaff.length === 0) {
+        return (
+            <CardContent className="space-y-6">
+                <Alert>
+                    <Bot className="h-4 w-4" />
+                    <AlertTitle>স্বয়ংক্রিয় পারমিশন নিরীক্ষা</AlertTitle>
+                    <AlertDescription>
+                       সন্দেহজনক কার্যকলাপের জন্য একজন স্টাফ সদস্যের পারমিশন স্বয়ংক্রিয়ভাবে নিরীক্ষা এবং প্রত্যাহার করতে GenAI ব্যবহার করুন।
+                    </AlertDescription>
+                </Alert>
+                <Alert variant="destructive" className="mt-4">
+                    <AlertTitle>কোনো স্টাফ পাওয়া যায়নি!</AlertTitle>
+                    <AlertDescription>
+                        এই ফিচারটি ব্যবহার করার জন্য সিস্টেমে স্টাফ যুক্ত করতে হবে। অনুগ্রহ করে প্রথমে স্টাফ যোগ করুন।
+                    </AlertDescription>
+                </Alert>
+                <Link href="/staff" passHref>
+                    <Button className="mt-4 w-full">স্টাফ যোগ করুন</Button>
+                </Link>
+            </CardContent>
+        );
+    }
 
     const handleSecurityCheck = async () => {
         if (!selectedStaff || !reason) {
