@@ -15,9 +15,6 @@ export default function LoginPage() {
           <div className="flex items-center gap-4">
             <div>
                 <div className="flex items-center gap-4">
-                  <h1 className="font-headline text-xl font-bold uppercase tracking-wide md:text-3xl">
-                    {schoolConfig.name}
-                  </h1>
                   <Image
                       src={schoolConfig.logo}
                       alt="School Logo"
@@ -25,6 +22,9 @@ export default function LoginPage() {
                       height={56}
                       className="h-14 w-14 rounded-lg border-2 border-white bg-white object-contain"
                     />
+                  <h1 className="font-headline text-xl font-bold uppercase tracking-wide md:text-3xl">
+                    {schoolConfig.name}
+                  </h1>
                 </div>
                 <div className="flex flex-wrap gap-x-3 text-[10px] font-medium opacity-90 md:text-xs">
                   <span>স্থাপিত: {schoolConfig.established}</span>

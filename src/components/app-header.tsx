@@ -103,9 +103,6 @@ export function AppHeader() {
 
         {/* Logo and Name */}
         <Link href="/dashboard" className="flex items-center gap-3 mr-6">
-          <span className="hidden font-headline text-lg font-bold text-primary sm:block">
-            {schoolConfig.name}
-          </span>
           <Image
             src={schoolConfig.logo}
             alt="School Logo"
@@ -113,6 +110,9 @@ export function AppHeader() {
             height={40}
             className="rounded-lg object-contain"
           />
+          <span className="hidden font-headline text-lg font-bold text-primary sm:block">
+            {schoolConfig.name}
+          </span>
         </Link>
         
         {/* Desktop Navigation */}
