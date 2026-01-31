@@ -202,12 +202,12 @@ function MarksEntrySenior() {
   const subjectOptions = useMemo(() => {
     if (!selectedGroup) return [];
     
-    let combinedSubjects: string[] = [];
+    let combinedSubjects: string[] = [...subjects.allSenior];
 
     if (selectedGroup === 'বিজ্ঞান') {
-        combinedSubjects = [...subjects.allSenior, ...subjects.science];
+        combinedSubjects.push(...subjects.science);
     } else if (selectedGroup === 'মানবিক') {
-        combinedSubjects = [...subjects.allSenior, ...subjects.humanities];
+        combinedSubjects.push(...subjects.humanities);
     }
     
     // Remove duplicates
