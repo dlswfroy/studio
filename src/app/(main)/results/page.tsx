@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -65,10 +65,35 @@ const seniorClasses = ['নবম', 'দশম'];
 
 const subjects = {
   junior: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'বাংলাদেশ ও বিশ্ব পরিচয়', 'বিজ্ঞান', 'ধর্ম শিক্ষা', 'কৃষি শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি'],
-  common: ['বাংলা প্রথম', 'বাংলা দ্বিতীয়', 'ইংরেজি প্রথম', 'ইংরেজি দ্বিতীয়', 'গণিত', 'ধর্ম শিক্ষা', 'তথ্য ও যোগাযোগ প্রযুক্তি', 'কৃষি শিক্ষা', 'বাংলাদেশ ও বিশ্ব পরিচয়'],
-  science: ['পদার্থ', 'রসায়ন', 'জীব বিজ্ঞান', 'উচ্চতর গণিত'],
-  humanities: ['বিজ্ঞান', 'ইতিহাস ও বিশ্ব সভ্যতা', 'ভূগোল ও পরিবেশ', 'পৌরনীতি ও নাগরিকতা'],
+  allSenior: [
+    'বাংলা প্রথম', 
+    'বাংলা দ্বিতীয়', 
+    'ইংরেজি প্রথম', 
+    'ইংরেজি দ্বিতীয়', 
+    'গণিত', 
+    'ধর্ম শিক্ষা',
+    'কৃষি শিক্ষা',
+    'উচ্চতর গণিত', 
+    'তথ্য ও যোগাযোগ প্রযুক্তি', 
+    'বাংলাদেশ ও বিশ্ব পরিচয়', 
+    'বিজ্ঞান', 
+    'ইতিহাস ও বিশ্ব সভ্যতা', 
+    'ভূগোল ও পরিবেশ'
+  ],
+  science: [
+    'বাংলাদেশ ও বিশ্ব পরিচয়', 
+    'পদার্থ', 
+    'রসায়ন', 
+    'জীব বিজ্ঞান'
+  ],
+  humanities: [
+    'বিজ্ঞান', 
+    'ইতিহাস ও বিশ্ব সভ্যতা', 
+    'ভূগোল ও পরিবেশ', 
+    'পৌরনীতি ও নাগরিকতা'
+  ]
 };
+
 
 // Mock student data - this will be replaced by API calls
 const allStudents: (Student & {id: string})[] = []; 
@@ -174,11 +199,20 @@ function MarksEntrySenior() {
   });
   const { fields, replace } = useFieldArray({ control, name: 'students' });
   
-  const subjectOptions = selectedGroup === 'বিজ্ঞান' 
-    ? [...subjects.common, ...subjects.science] 
-    : selectedGroup === 'মানবিক'
-    ? [...subjects.common, ...subjects.humanities]
-    : [];
+  const subjectOptions = useMemo(() => {
+    if (!selectedGroup) return [];
+    
+    let combinedSubjects: string[] = [];
+
+    if (selectedGroup === 'বিজ্ঞান') {
+        combinedSubjects = [...subjects.allSenior, ...subjects.science];
+    } else if (selectedGroup === 'মানবিক') {
+        combinedSubjects = [...subjects.allSenior, ...subjects.humanities];
+    }
+    
+    // Remove duplicates
+    return [...new Set(combinedSubjects)];
+  }, [selectedGroup]);
 
   const handleLoadStudents = () => {
     if (!selectedClass || !selectedGroup || !selectedSubject) {
