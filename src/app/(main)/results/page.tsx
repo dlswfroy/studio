@@ -34,8 +34,10 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { Save, Edit, Trash2, Printer, FileDown, Search, Award, PencilLine } from 'lucide-react';
+import { Save, Edit, Trash2, Printer, FileDown, Search, Award, PencilLine, ChevronDown } from 'lucide-react';
 import type { Student } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 
 // Schemas and Constants
@@ -105,6 +107,48 @@ const subjects = {
 // Mock student data - this will be replaced by API calls
 const allStudents: (Student & {id: string})[] = []; 
 
+// Custom subject selector component to handle long lists
+function SubjectSelector({ value, onValueChange, subjects, placeholder, disabled = false }: { value: string; onValueChange: (value: string) => void; subjects: string[]; placeholder: string; disabled?: boolean; }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="w-full justify-between"
+          disabled={disabled}
+        >
+          {value ? subjects.find((s) => s === value) || placeholder : placeholder}
+          <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+        <ScrollArea className="h-72">
+           <div className="p-1">
+            {subjects.map((subject) => (
+                <Button
+                    key={subject}
+                    variant="ghost"
+                    className="w-full justify-start text-left h-auto py-2"
+                    onClick={() => {
+                        onValueChange(subject);
+                        setOpen(false);
+                    }}
+                >
+                    {subject}
+                </Button>
+            ))}
+           </div>
+        </ScrollArea>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+
 // Sub-components for each tab
 
 function MarksEntryJunior() {
@@ -151,12 +195,12 @@ function MarksEntryJunior() {
               {juniorClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Select onValueChange={setSelectedSubject} value={selectedSubject}>
-            <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
-            <SelectContent>
-              {subjects.junior.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SubjectSelector
+            value={selectedSubject}
+            onValueChange={setSelectedSubject}
+            subjects={subjects.junior}
+            placeholder="বিষয় নির্বাচন করুন"
+          />
           <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
         </div>
         
@@ -208,29 +252,9 @@ function MarksEntrySenior() {
   
   const subjectOptions = useMemo(() => {
     if (!selectedGroup) return [];
-
-    let groupSubjects: string[] = [];
-
-    if (selectedGroup === 'বিজ্ঞান') {
-        groupSubjects = subjects.science;
-    } else if (selectedGroup === 'মানবিক') {
-        groupSubjects = subjects.humanities;
-    }
     
-    // As per user's last detailed instruction, `commonSenior` is not a separate list but part of a larger one.
-    // The main list is "সকল শাখার জন্য" which seems to be all subjects combined. Then filter by group.
-    
-    const allPossibleSubjects = [
-        ...subjects.commonSenior,
-        ...subjects.science,
-        ...subjects.humanities
-    ];
-    // Remove duplicates
-    const uniqueSubjects = [...new Set(allPossibleSubjects)];
-    
-    // A more accurate interpretation based on the prompt structure:
-    // There's a list of subjects for ALL groups. Then specific subjects for each group.
-    
+    // As per instruction: "সকল শাখার জন্য" subject list is separate and should be combined with group specific subjects.
+    // The main list seems to be a superset and then filtered by group.
     const commonSubjects = [
         'বাংলা প্রথম',
         'বাংলা দ্বিতীয়',
@@ -242,12 +266,12 @@ function MarksEntrySenior() {
     ];
 
     if (selectedGroup === 'বিজ্ঞান') {
+        // বিজ্ঞান শাখার বিষয়ঃ বাংলাদেশ ও বিশ্ব পরিচয়, পদার্থ, রসায়ন, জীব বিজ্ঞান, উচ্চতর গণিত (optional) + কৃষি
         return [...commonSubjects, ...subjects.science, 'কৃষি শিক্ষা'];
     }
     if (selectedGroup === 'মানবিক') {
-        // From prompt: মানবিক শাখার বিষয়ঃ বিজ্ঞান, ইতিহাস ও বিশ্ব সভ্যতা, ভূগোল ও পরিবেশ, পৌরনীতি ও নাগরিকতা।
-        // From prompt "সকল শাখার জন্য": ...কৃষি শিক্ষা...
-        return [...commonSubjects, ...subjects.humanities];
+        // মানবিক শাখার বিষয়ঃ বিজ্ঞান, ইতিহাস ও বিশ্ব সভ্যতা, ভূগোল ও পরিবেশ, পৌরনীতি ও নাগরিকতা + বাংলাদেশ ও বিশ্ব পরিচয়
+        return [...commonSubjects, ...subjects.humanities, 'বাংলাদেশ ও বিশ্ব পরিচয়'];
     }
     
     return [];
@@ -293,12 +317,13 @@ function MarksEntrySenior() {
               <SelectItem value="মানবিক">মানবিক</SelectItem>
             </SelectContent>
           </Select>
-          <Select onValueChange={setSelectedSubject} value={selectedSubject} disabled={!selectedGroup}>
-            <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
-            <SelectContent>
-              {subjectOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SubjectSelector
+            value={selectedSubject}
+            onValueChange={setSelectedSubject}
+            subjects={subjectOptions}
+            placeholder="বিষয় নির্বাচন করুন"
+            disabled={!selectedGroup}
+          />
           <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
         </div>
         
