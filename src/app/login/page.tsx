@@ -4,13 +4,67 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSchoolConfig } from "@/context/school-config-context";
 import Image from "next/image";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogIn } from "lucide-react";
+import { LogIn, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
+
 
 export default function LoginPage() {
   const { config } = useSchoolConfig();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const [userId, setUserId] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLockActive, setIsLockActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    try {
+      const lockStatus = localStorage.getItem('systemLock');
+      setIsLockActive(lockStatus ? JSON.parse(lockStatus) : false);
+    } catch (error) {
+      console.error("Could not read system lock status from localStorage", error);
+      // Keep lock active as a safe default if reading fails
+      setIsLockActive(true); 
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleLogin = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    
+    if (isLockActive) {
+      const savedAdminId = localStorage.getItem('adminId');
+      const savedAdminPass = localStorage.getItem('adminPass');
+
+      if (!savedAdminId || !savedAdminPass) {
+        toast({ variant: 'destructive', title: 'লগইন ত্রুটি', description: 'প্রধান অ্যাডমিনের আইডি ও পাসওয়ার্ড সেট করা হয়নি।' });
+        return;
+      }
+
+      if (userId === savedAdminId && password === savedAdminPass) {
+           toast({ title: "লগইন সফল হয়েছে!" });
+           router.push('/dashboard');
+      } else {
+           toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+      }
+    } else {
+      router.push('/dashboard');
+    }
+  };
+
+  if (isLoading) {
+    return (
+        <div className="flex min-h-screen items-center justify-center">
+            <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -47,25 +101,31 @@ export default function LoginPage() {
         <Card className="w-full max-w-sm">
             <CardHeader>
                 <CardTitle className="text-2xl font-headline text-center">সিস্টেম লগইন</CardTitle>
-                <CardDescription className="text-center">আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।</CardDescription>
+                <CardDescription className="text-center">
+                  {isLockActive ? "আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।" : "সিস্টেম আনলক করা আছে। প্রবেশ করতে বাটনে ক্লিক করুন।"}
+                </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                <div className="space-y-2">
-                    <Label htmlFor="userId">ইউজার আইডি</Label>
-                    <Input id="userId" placeholder="আপনার ইউজার আইডি লিখুন" required />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="password">পাসওয়ার্ড</Label>
-                    <Input id="password" type="password" placeholder="আপনার পাসওয়ার্ড লিখুন" required />
-                </div>
-                <Link href="/dashboard" passHref>
-                    <Button className="w-full">
-                        <LogIn className="mr-2 h-4 w-4" /> প্রবেশ করুন
-                    </Button>
-                </Link>
+              {isLockActive && (
+                <>
+                  <div className="space-y-2">
+                      <Label htmlFor="userId">ইউজার আইডি</Label>
+                      <Input id="userId" placeholder="আপনার ইউজার আইডি লিখুন" required value={userId} onChange={(e) => setUserId(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                      <Label htmlFor="password">পাসওয়ার্ড</Label>
+                      <Input id="password" type="password" placeholder="আপনার পাসওয়ার্ড লিখুন" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                  </div>
+                </>
+              )}
+              <Button className="w-full" onClick={handleLogin}>
+                  <LogIn className="mr-2 h-4 w-4" /> প্রবেশ করুন
+              </Button>
+              {isLockActive && (
                 <div className="text-center">
                     <Button variant="link" className="text-xs px-0">পাসওয়ার্ড ভুলে গেছেন?</Button>
                 </div>
+              )}
             </CardContent>
         </Card>
       </main>

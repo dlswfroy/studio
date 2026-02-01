@@ -88,14 +88,79 @@ function InstitutionSettings() {
 }
 
 function AdminControl() {
-  const [isLocked, setIsLocked] = useState(false);
   const { toast } = useToast();
+  const [isLocked, setIsLocked] = useState(false);
+  const [adminId, setAdminId] = useState('');
+  const [adminPass, setAdminPass] = useState('');
+  const [verificationEmail, setVerificationEmail] = useState(''); // Not used, for UI only
 
-  const showPlaceholderToast = (featureName: string) => {
-    toast({
-        title: 'শীঘ্রই আসছে!',
-        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
-    });
+  useEffect(() => {
+    try {
+      const savedLockStatus = localStorage.getItem('systemLock');
+      const savedAdminId = localStorage.getItem('adminId');
+      
+      if (savedLockStatus) {
+          setIsLocked(JSON.parse(savedLockStatus));
+      }
+      if (savedAdminId) {
+          setAdminId(savedAdminId);
+      }
+    } catch (error) {
+      console.error("Failed to read from localStorage", error);
+      toast({
+        variant: "destructive",
+        title: "ত্রুটি",
+        description: "লোকাল স্টোরেজ থেকে সেটিংস লোড করা যায়নি।",
+      });
+    }
+  }, [toast]);
+
+  const handleLockChange = (checked: boolean) => {
+    try {
+      setIsLocked(checked);
+      localStorage.setItem('systemLock', JSON.stringify(checked));
+      toast({
+          title: checked ? "সিস্টেম লক করা হয়েছে" : "সিস্টেম আনলক করা হয়েছে",
+          description: checked ? "এখন শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।" : "এখন যে কেউ পাসওয়ার্ড ছাড়া লগইন করতে পারবে।"
+      });
+    } catch (error) {
+       console.error("Failed to write to localStorage", error);
+       toast({
+        variant: "destructive",
+        title: "সেভ করা যায়নি",
+        description: "সিস্টেম লকের অবস্থা সেভ করা যায়নি।",
+      });
+    }
+  };
+
+  const handleSaveAdminCredentials = () => {
+    if (!adminId || !adminPass) {
+        toast({
+            variant: 'destructive',
+            title: 'ত্রুটি',
+            description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড উভয়ই দিন।'
+        });
+        return;
+    }
+    try {
+      localStorage.setItem('adminId', adminId);
+      // In a real production app, this should be sent to a backend to be hashed and stored securely.
+      // Storing plaintext passwords in localStorage is not secure.
+      localStorage.setItem('adminPass', adminPass); 
+      toast({
+          title: 'সফল হয়েছে',
+          description: 'প্রধান অ্যাডমিনের তথ্য সফলভাবে সেভ হয়েছে।'
+      });
+      // Clear password field after saving for security
+      setAdminPass('');
+    } catch (error) {
+       console.error("Failed to write to localStorage", error);
+       toast({
+        variant: "destructive",
+        title: "সেভ করা যায়নি",
+        description: "অ্যাডমিনের তথ্য সেভ করা যায়নি।",
+      });
+    }
   };
 
   return (
@@ -105,27 +170,27 @@ function AdminControl() {
           <Label htmlFor="software-lock" className="text-base font-medium">প্রধান শিক্ষকের জন্য সিস্টেম লক</Label>
           <p className="text-sm text-muted-foreground">সক্ষম করা হলে, শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।</p>
         </div>
-        <Switch id="software-lock" checked={isLocked} onCheckedChange={setIsLocked} />
+        <Switch id="software-lock" checked={isLocked} onCheckedChange={handleLockChange} />
       </div>
       
       {isLocked ? (
         <div className="space-y-4 rounded-lg border border-primary/20 bg-primary/5 p-4">
           <h3 className="font-semibold text-primary">প্রধান লগইন সেটআপ</h3>
           <div className="space-y-2">
-            <Label>ইউজার আইডি</Label>
-            <Input placeholder="প্রধান অ্যাডমিনের ইউজার আইডি" />
+            <Label htmlFor="adminId">ইউজার আইডি</Label>
+            <Input id="adminId" placeholder="প্রধান অ্যাডমিনের ইউজার আইডি" value={adminId} onChange={(e) => setAdminId(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <Label>পাসওয়ার্ড</Label>
-            <Input type="password" placeholder="নতুন পাসওয়ার্ড" />
+            <Label htmlFor="adminPass">পাসওয়ার্ড</Label>
+            <Input id="adminPass" type="password" placeholder="নতুন পাসওয়ার্ড দিন" value={adminPass} onChange={(e) => setAdminPass(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <Label>ভেরিফিকেশন ইমেল</Label>
-            <Input type="email" placeholder="পাসওয়ার্ড পুনরুদ্ধারের জন্য ইমেল" />
+            <Label htmlFor="adminEmail">ভেরিফিকেশন ইমেল</Label>
+            <Input id="adminEmail" type="email" placeholder="পাসওয়ার্ড পুনরুদ্ধারের জন্য ইমেল (ঐচ্ছিক)" value={verificationEmail} onChange={(e) => setVerificationEmail(e.target.value)} />
           </div>
            <div className="flex flex-col sm:flex-row gap-2">
-             <Button className="flex-1" onClick={() => showPlaceholderToast('প্রধান লগইন সেটআপ')}>আইডি ও পাসওয়ার্ড সেট করুন</Button>
-             <Button variant="link" className="flex-1" onClick={() => showPlaceholderToast('পাসওয়ার্ড পুনরুদ্ধার')}>পাসওয়ার্ড ভুলে গেছেন?</Button>
+             <Button className="flex-1" onClick={handleSaveAdminCredentials}>আইডি ও পাসওয়ার্ড সেট করুন</Button>
+             <Button variant="link" className="flex-1">পাসওয়ার্ড ভুলে গেছেন?</Button>
            </div>
         </div>
       ) : (
