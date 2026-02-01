@@ -306,40 +306,55 @@ export default function AddStudentPage() {
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
                 const json = XLSX.utils.sheet_to_json(worksheet);
+
+                const religionMap: { [key: string]: 'ইসলাম' | 'হিন্দু' | 'খ্রিষ্টান' } = {
+                    'islam': 'ইসলাম',
+                    'hindu': 'হিন্দু',
+                    'christian': 'খ্রিষ্টান',
+                };
+                const genderMap: { [key: string]: 'পুরুষ' | 'মহিলা' } = {
+                    'male': 'পুরুষ',
+                    'female': 'মহিলা',
+                };
                 
-                const studentsToUpload = json.map((row: any): Partial<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>> => ({
-                    roll: String(row['রোল'] || ''),
-                    class: String(row['শ্রেণি'] || ''),
-                    name_bn: String(row['নাম (বাংলা)'] || ''),
-                    name_en: String(row['নাম (ইংরেজি)'] || ''),
-                    f_name_bn: String(row['পিতার নাম (বাংলা)'] || ''),
-                    f_name_en: String(row['পিতার নাম (ইংরেজি)'] || ''),
-                    m_name_bn: String(row['মাতার নাম (বাংলা)'] || ''),
-                    m_name_en: String(row['মাতার নাম (ইংরেজি)'] || ''),
-                    dob: row['জন্ম তারিখ'] instanceof Date ? format(row['জন্ম তারিখ'], 'MM/dd/yyyy') : String(row['জন্ম তারিখ'] || ''),
-                    brn: String(row['জন্ম নিবন্ধন নম্বর'] || ''),
-                    mobile: String(row['মোবাইল'] || ''),
-                    f_nid: String(row['পিতার NID'] || ''),
-                    m_nid: String(row['মাতার NID'] || ''),
-                    gender: row['লিঙ্গ'],
-                    religion: row['ধর্ম'],
-                    group: row['গ্রুপ'] || 'প্রযোজ্য নয়',
-                    cur_addr: {
-                        vill: String(row['বর্তমান গ্রাম'] || ''),
-                        uni: String(row['বর্তমান ইউনিয়ন'] || ''),
-                        post: String(row['বর্তমান ডাকঘর'] || ''),
-                        upz: String(row['বর্তমান উপজেলা'] || ''),
-                        dist: String(row['বর্তমান জেলা'] || ''),
-                    },
-                    per_addr: {
-                        vill: String(row['স্থায়ী গ্রাম'] || row['বর্তমান গ্রাম'] || ''),
-                        uni: String(row['স্থায়ী ইউনিয়ন'] || row['বর্তমান ইউনিয়ন'] || ''),
-                        post: String(row['স্থায়ী ডাকঘর'] || row['বর্তমান ডাকঘর'] || ''),
-                        upz: String(row['স্থায়ী উপজেলা'] || row['বর্তমান উপজেলা'] || ''),
-                        dist: String(row['স্থায়ী জেলা'] || row['বর্তমান জেলা'] || ''),
-                    },
-                    photo: studentPhotoPlaceholder,
-                }));
+                const studentsToUpload = json.map((row: any): Partial<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>> => {
+                    const religionExcel = String(row['ধর্ম'] || '').trim().toLowerCase();
+                    const genderExcel = String(row['লিঙ্গ'] || '').trim().toLowerCase();
+                    
+                    return {
+                        roll: String(row['রোল'] || ''),
+                        class: String(row['শ্রেণি'] || ''),
+                        name_bn: String(row['নাম (বাংলা)'] || ''),
+                        name_en: String(row['নাম (ইংরেজি)'] || ''),
+                        f_name_bn: String(row['পিতার নাম (বাংলা)'] || ''),
+                        f_name_en: String(row['পিতার নাম (ইংরেজি)'] || ''),
+                        m_name_bn: String(row['মাতার নাম (বাংলা)'] || ''),
+                        m_name_en: String(row['মাতার নাম (ইংরেজি)'] || ''),
+                        dob: row['জন্ম তারিখ'] instanceof Date ? format(row['জন্ম তারিখ'], 'MM/dd/yyyy') : String(row['জন্ম তারিখ'] || ''),
+                        brn: String(row['জন্ম নিবন্ধন নম্বর'] || ''),
+                        mobile: String(row['মোবাইল'] || ''),
+                        f_nid: String(row['পিতার NID'] || ''),
+                        m_nid: String(row['মাতার NID'] || ''),
+                        gender: genderMap[genderExcel] || row['লিঙ্গ'],
+                        religion: religionMap[religionExcel] || row['ধর্ম'],
+                        group: row['গ্রুপ'] || 'প্রযোজ্য নয়',
+                        cur_addr: {
+                            vill: String(row['বর্তমান গ্রাম'] || ''),
+                            uni: String(row['বর্তমান ইউনিয়ন'] || ''),
+                            post: String(row['বর্তমান ডাকঘর'] || ''),
+                            upz: String(row['বর্তমান উপজেলা'] || ''),
+                            dist: String(row['বর্তমান জেলা'] || ''),
+                        },
+                        per_addr: {
+                            vill: String(row['স্থায়ী গ্রাম'] || row['বর্তমান গ্রাম'] || ''),
+                            uni: String(row['স্থায়ী ইউনিয়ন'] || row['বর্তমান ইউনিয়ন'] || ''),
+                            post: String(row['স্থায়ী ডাকঘর'] || row['বর্তমান ডাকঘর'] || ''),
+                            upz: String(row['স্থায়ী উপজেলা'] || row['বর্তমান উপজেলা'] || ''),
+                            dist: String(row['স্থায়ী জেলা'] || row['বর্তমান জেলা'] || ''),
+                        },
+                        photo: studentPhotoPlaceholder,
+                    }
+                });
 
                 const validatedStudents: Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[] = [];
                 const errors: string[] = [];
