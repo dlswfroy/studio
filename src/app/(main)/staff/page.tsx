@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { format } from 'date-fns';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -26,10 +27,21 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { UserPlus, Save, List, Edit, Trash2 } from 'lucide-react';
+import { UserPlus, Save, List, Edit, Trash2, Loader2 } from 'lucide-react';
 import type { Staff } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { DatePicker } from '@/components/ui/datepicker';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 
 // Zod schema for validation
@@ -48,6 +60,11 @@ export default function StaffPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_placeholder')?.imageUrl || '';
 
+  const firestore = useFirestore();
+  const staffCollection = firestore ? collection(firestore, 'staff') : null;
+  const staffQuery = staffCollection ? query(staffCollection, orderBy('createdAt', 'desc')) : null;
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+
   const form = useForm<z.infer<typeof staffSchema>>({
     resolver: zodResolver(staffSchema),
     defaultValues: {},
@@ -61,20 +78,57 @@ export default function StaffPage() {
     }
   };
 
-  const onSubmit = (data: z.infer<typeof staffSchema>) => {
-    // Database submission logic will go here
-    console.log(data);
-    toast({
-      title: 'সফল হয়েছে',
-      description: `স্টাফ ${data.name} এর তথ্য সফলভাবে সেভ হয়েছে।`,
-    });
-    // In a real app, you would reset the form and refetch the staff list here
-    form.reset();
-    setPhotoPreview(null);
+  const onSubmit = async (data: z.infer<typeof staffSchema>) => {
+    if (!staffCollection) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
+      return;
+    }
+    
+    try {
+      const { photo, ...staffData } = data;
+      await addDoc(staffCollection, {
+        ...staffData,
+        photo: staffPhotoPlaceholder, // Replace with actual photo URL after upload
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        // Default empty values for fields managed in settings
+        userId: '',
+        userPass: '',
+        isVerified: false,
+        permissions: []
+      });
+      toast({
+        title: 'সফল হয়েছে',
+        description: `স্টাফ ${data.name} এর তথ্য সফলভাবে সেভ হয়েছে।`,
+      });
+      form.reset();
+      setPhotoPreview(null);
+    } catch (error: any) {
+       toast({
+        variant: 'destructive',
+        title: 'তথ্য সেভ করা যায়নি',
+        description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+      });
+    }
   };
   
-  // This is a placeholder for where the staff list would be fetched from a database.
-  const staffList: Staff[] = [];
+  const handleDeleteStaff = async (staffId: string) => {
+     if (!firestore) return;
+     try {
+        await deleteDoc(doc(firestore, 'staff', staffId));
+        toast({
+            title: 'সফলভাবে মুছে ফেলা হয়েছে',
+            description: 'স্টাফের তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে।',
+            variant: 'destructive'
+        });
+     } catch(error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'মুছে ফেলা যায়নি',
+            description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+        });
+     }
+  }
 
   return (
     <div className="space-y-6">
@@ -93,7 +147,7 @@ export default function StaffPage() {
                         <div className="md:col-span-1 flex flex-col items-center gap-4">
                            <div className="relative w-32 h-40 rounded-lg border-2 border-dashed bg-muted flex items-center justify-center">
                                 {photoPreview ? (
-                                    <Image src={photoPreview} alt="Staff" layout="fill" objectFit="cover" className="rounded-lg" />
+                                    <Image src={photoPreview || staffPhotoPlaceholder} alt="Staff" layout="fill" objectFit="cover" className="rounded-lg" />
                                 ) : (
                                     <span className="text-xs text-muted-foreground p-2 text-center">ছবি প্রিভিউ</span>
                                 )}
@@ -160,7 +214,10 @@ export default function StaffPage() {
             </Card>
 
             <div className="flex justify-end">
-                <Button type="submit"><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                    {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    তথ্য সেভ করুন
+                </Button>
             </div>
         </form>
       </Form>
@@ -187,14 +244,21 @@ export default function StaffPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                         {staffList.length === 0 ? (
+                         {loadingStaff && (
+                            <TableRow>
+                                <TableCell colSpan={8} className="h-24 text-center">
+                                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                                </TableCell>
+                            </TableRow>
+                         )}
+                         {!loadingStaff && staffList?.length === 0 && (
                              <TableRow>
                                 <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                                     কোনো স্টাফের তথ্য পাওয়া যায়নি। নতুন স্টাফ যোগ করুন।
                                 </TableCell>
                             </TableRow>
-                         ) : (
-                            staffList.map((staff) => (
+                         )}
+                         {!loadingStaff && staffList && staffList.map((staff) => (
                                 <TableRow key={staff.id}>
                                     <TableCell>
                                         <Image 
@@ -213,17 +277,35 @@ export default function StaffPage() {
                                     <TableCell className="whitespace-nowrap">{staff.doj}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
-                                            <Button variant="ghost" size="icon">
+                                            <Button variant="ghost" size="icon" disabled>
                                                 <Edit className="h-4 w-4" />
                                             </Button>
-                                            <Button variant="ghost" size="icon" className="text-destructive">
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
+                                            <AlertDialog>
+                                              <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                                                  <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                              </AlertDialogTrigger>
+                                              <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                  <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                  <AlertDialogDescription>
+                                                    এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে স্টাফের সকল তথ্য স্থায়ীভাবে মুছে ফেলবে।
+                                                  </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                  <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                  <AlertDialogAction onClick={() => handleDeleteStaff(staff.id)}>
+                                                    মুছে ফেলুন
+                                                  </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                              </AlertDialogContent>
+                                            </AlertDialog>
                                         </div>
                                     </TableCell>
                                 </TableRow>
                            ))
-                         )}
+                         }
                     </TableBody>
                 </Table>
                 </div>
