@@ -76,21 +76,11 @@ const subjects = {
     'কৃষি শিক্ষা',
     'তথ্য ও যোগাযোগ প্রযুক্তি'
   ],
-  commonSenior: [
-    'বাংলা প্রথম',
-    'বাংলা দ্বিতীয়',
-    'ইংরেজি প্রথম',
-    'ইংরেজি দ্বিতীয়',
-    'গণিত',
-    'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
-    'তথ্য ও যোগাযোগ প্রযুক্তি',
-  ],
   science: [
     'বাংলাদেশ ও বিশ্ব পরিচয়',
     'পদার্থ',
     'রসায়ন',
     'জীব বিজ্ঞান',
-    'উচ্চতর গণিত',
   ],
   humanities: [
     'বিজ্ঞান',
@@ -153,7 +143,7 @@ function MarksEntryJunior() {
           </Select>
           <Select onValueChange={setSelectedSubject} value={selectedSubject}>
             <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
-            <SelectContent>
+            <SelectContent side="bottom">
               {subjects.junior.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -208,16 +198,41 @@ function MarksEntrySenior() {
   
   const subjectOptions = useMemo(() => {
     if (!selectedGroup) return [];
-    
-    let groupSpecificSubjects: string[] = [];
+
+    // All subjects available for all groups
+    const commonSubjects = [
+        'বাংলা প্রথম',
+        'বাংলা দ্বিতীয়',
+        'ইংরেজি প্রথম',
+        'ইংরেজি দ্বিতীয়',
+        'গণিত',
+        'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
+        'তথ্য ও যোগাযোগ প্রযুক্তি',
+    ];
 
     if (selectedGroup === 'বিজ্ঞান') {
-        groupSpecificSubjects = subjects.science;
+        // Science specific subjects
+        const scienceSubjects = [
+            'বাংলাদেশ ও বিশ্ব পরিচয়',
+            'পদার্থ',
+            'রসায়ন',
+            'জীব বিজ্ঞান',
+            'উচ্চতর গণিত',
+        ];
+        return [...commonSubjects, ...scienceSubjects];
     } else if (selectedGroup === 'মানবিক') {
-        groupSpecificSubjects = subjects.humanities;
+        // Humanities specific subjects
+        const humanitiesSubjects = [
+            'বিজ্ঞান',
+            'ইতিহাস ও বিশ্ব সভ্যতা',
+            'ভূগোল ও পরিবেশ',
+            'পৌরনীতি ও নাগরিকতা',
+            'কৃষি শিক্ষা',
+        ];
+        return [...commonSubjects, ...humanitiesSubjects];
     }
     
-    return [...new Set([...subjects.commonSenior, ...groupSpecificSubjects])];
+    return [];
   }, [selectedGroup]);
 
   const handleLoadStudents = () => {
@@ -262,7 +277,7 @@ function MarksEntrySenior() {
           </Select>
           <Select onValueChange={setSelectedSubject} value={selectedSubject} disabled={!selectedGroup}>
             <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
-            <SelectContent>
+            <SelectContent side="bottom">
               {subjectOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
