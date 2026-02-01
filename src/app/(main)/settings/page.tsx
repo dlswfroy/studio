@@ -5,8 +5,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch } from 'firebase/firestore';
+import { useFirestore, useCollection, useDoc } from '@/firebase';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -129,43 +129,39 @@ function InstitutionSettings() {
 
 function AdminControl() {
   const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
+  const { data: systemConfig, loading: loadingConfig } = useDoc<{isLocked?: boolean, adminId?: string, adminPass?: string}>(configRef);
+
   const [isLocked, setIsLocked] = useState(false);
   const [adminId, setAdminId] = useState('');
   const [adminPass, setAdminPass] = useState('');
   const [verificationEmail, setVerificationEmail] = useState('');
 
   useEffect(() => {
-    try {
-      const savedLockStatus = localStorage.getItem('systemLock');
-      const savedAdminId = localStorage.getItem('adminId');
-      
-      if (savedLockStatus) {
-          setIsLocked(JSON.parse(savedLockStatus));
-      }
-      if (savedAdminId) {
-          setAdminId(savedAdminId);
-      }
-    } catch (error) {
-      console.error("Failed to read from localStorage", error);
-      toast({
-        variant: "destructive",
-        title: "ত্রুটি",
-        description: "লোকাল স্টোরেজ থেকে সেটিংস লোড করা যায়নি।",
-      });
+    if (systemConfig) {
+      setIsLocked(systemConfig.isLocked || false);
+      setAdminId(systemConfig.adminId || '');
+    } else {
+      // Default state if no config in DB
+      setIsLocked(false);
+      setAdminId('');
     }
-  }, [toast]);
+  }, [systemConfig]);
 
-  const handleLockChange = (checked: boolean) => {
+  const handleLockChange = async (checked: boolean) => {
+    if (!configRef) return;
+    setIsLocked(checked);
     try {
-      setIsLocked(checked);
-      localStorage.setItem('systemLock', JSON.stringify(checked));
+      await setDoc(configRef, { isLocked: checked }, { merge: true });
       toast({
-          title: checked ? "সিস্টেম লক করা হয়েছে" : "সিস্টেম আনলক করা হয়েছে",
-          description: checked ? "এখন শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।" : "এখন স্টাফরা তাদের নিজ নিজ আইডি দিয়ে লগইন করতে পারবে।"
+        title: checked ? "সিস্টেম লক করা হয়েছে" : "সিস্টেম আনলক করা হয়েছে",
+        description: checked ? "এখন শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।" : "এখন স্টাফরা তাদের নিজ নিজ আইডি দিয়ে লগইন করতে পারবে।"
       });
     } catch (error) {
-       console.error("Failed to write to localStorage", error);
-       toast({
+      console.error("Failed to write to firestore", error);
+      toast({
         variant: "destructive",
         title: "সেভ করা যায়নি",
         description: "সিস্টেম লকের অবস্থা সেভ করা যায়নি।",
@@ -173,32 +169,32 @@ function AdminControl() {
     }
   };
 
-  const handleSaveAdminCredentials = () => {
+  const handleSaveAdminCredentials = async () => {
     if (!adminId || !adminPass) {
-        toast({
-            variant: 'destructive',
-            title: 'ত্রুটি',
-            description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড উভয়ই দিন।'
-        });
-        return;
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড উভয়ই দিন।' });
+      return;
     }
+    if (!configRef) return;
     try {
-      localStorage.setItem('adminId', adminId.trim());
-      localStorage.setItem('adminPass', adminPass); 
+      await setDoc(configRef, { adminId: adminId.trim(), adminPass: adminPass }, { merge: true });
       toast({
-          title: 'সফল হয়েছে',
-          description: 'প্রধান অ্যাডমিনের তথ্য সফলভাবে সেভ হয়েছে।'
+        title: 'সফল হয়েছে',
+        description: 'প্রধান অ্যাডমিনের তথ্য সফলভাবে সেভ হয়েছে।'
       });
       setAdminPass('');
     } catch (error) {
-       console.error("Failed to write to localStorage", error);
-       toast({
+      console.error("Failed to write to firestore", error);
+      toast({
         variant: "destructive",
         title: "সেভ করা যায়নি",
         description: "অ্যাডমিনের তথ্য সেভ করা যায়নি।",
       });
     }
   };
+
+  if (loadingConfig) {
+      return <div className="flex items-center justify-center p-6"><Loader2 className="h-8 w-8 animate-spin" /></div>
+  }
 
   return (
     <CardContent className="space-y-6">
