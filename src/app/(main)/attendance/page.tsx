@@ -351,15 +351,19 @@ function AttendanceReport() {
                 return;
             }
 
-            // 2. Fetch attendance records for the date range and class
+            // 2. Fetch all attendance records for the class
             const attendanceQuery = query(
                 collection(firestore, 'attendance'),
-                where('classId', '==', filterClass),
-                where('date', '>=', formattedStartDate),
-                where('date', '<=', formattedEndDate)
+                where('classId', '==', filterClass)
             );
             const attendanceSnapshot = await getDocs(attendanceQuery);
-            const attendanceRecords = attendanceSnapshot.docs.map(doc => doc.data() as Attendance);
+            const allAttendanceForClass = attendanceSnapshot.docs.map(doc => doc.data() as Attendance);
+
+            // 3. Filter by date on the client
+            const attendanceRecords = allAttendanceForClass.filter(record => {
+                return record.date >= formattedStartDate && record.date <= formattedEndDate;
+            });
+
 
             const totalWorkingDays = attendanceRecords.length;
 
@@ -369,7 +373,7 @@ function AttendanceReport() {
                 return;
             }
 
-            // 3. Calculate stats for each student
+            // 4. Calculate stats for each student
             const newReportData = students.map(student => {
                 const presentDays = attendanceRecords.reduce((count, record) => {
                     if (record.studentStatus[student.id] === 'present') {
