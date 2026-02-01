@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Toaster } from "@/components/ui/toaster";
 import './globals.css';
 import { Noto_Sans_Bengali, Space_Grotesk } from 'next/font/google'
-import { SchoolConfigProvider } from '@/context/school-config-context';
+import { Providers } from './providers';
 
 const noto = Noto_Sans_Bengali({
   subsets: ['bengali'],
@@ -30,9 +30,9 @@ export default function RootLayout({
   return (
     <html lang="bn" suppressHydrationWarning>
       <body className={`${noto.variable} ${grotesk.variable} font-body antialiased`}>
-        <SchoolConfigProvider>
+        <Providers>
           {children}
-        </SchoolConfigProvider>
+        </Providers>
         <Toaster />
       </body>
     </html>

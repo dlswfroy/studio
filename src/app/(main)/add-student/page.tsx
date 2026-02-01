@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -28,9 +30,21 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { UserPlus, FileUp, Download, Save, List, Edit, Trash2 } from 'lucide-react';
+import { UserPlus, FileUp, Download, Save, List, Edit, Trash2, Loader2 } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { DatePicker } from '@/components/ui/datepicker';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 
 // Zod schema for validation
@@ -46,11 +60,11 @@ const studentSchema = z.object({
   roll: z.string().min(1, 'রোল নম্বর আবশ্যক'),
   class: z.string().min(1, ' শ্রেণি নির্বাচন আবশ্যক'),
   name_bn: z.string().min(1, 'বাংলা নাম আবশ্যক'),
-  name_en: z.string().min(1, 'ইংরেজি নাম আবশ্যক'),
+  name_en: z.string().min(1, 'ইংরেজি নাম আবশ্যক').refine(val => /^[a-zA-Z\s.-]+$/.test(val), { message: 'শুধুমাত্র ইংরেজি অক্ষর ব্যবহার করুন' }),
   f_name_bn: z.string().min(1, 'পিতার বাংলা নাম আবশ্যক'),
-  f_name_en: z.string().min(1, 'পিতার ইংরেজি নাম আবশ্যক'),
+  f_name_en: z.string().min(1, 'পিতার ইংরেজি নাম আবশ্যক').refine(val => /^[a-zA-Z\s.-]+$/.test(val), { message: 'শুধুমাত্র ইংরেজি অক্ষর ব্যবহার করুন' }),
   m_name_bn: z.string().min(1, 'মাতার বাংলা নাম আবশ্যক'),
-  m_name_en: z.string().min(1, 'মাতার ইংরেজি নাম আবশ্যক'),
+  m_name_en: z.string().min(1, 'মাতার ইংরেজি নাম আবশ্যক').refine(val => /^[a-zA-Z\s.-]+$/.test(val), { message: 'শুধুমাত্র ইংরেজি অক্ষর ব্যবহার করুন' }),
   dob: z.string().min(1, 'জন্ম তারিখ আবশ্যক'),
   brn: z.string().optional(),
   mobile: z.string().min(11, '১১ সংখ্যার মোবাইল নম্বর দিন'),
@@ -67,10 +81,16 @@ const studentSchema = z.object({
 
 export default function AddStudentPage() {
   const { toast } = useToast();
-  const [isSaving, setIsSaving] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isSameAddress, setIsSameAddress] = useState(false);
+  const [selectedClassFilter, setSelectedClassFilter] = useState('all');
+  const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
+
+  const firestore = useFirestore();
+  const studentsCollection = firestore ? collection(firestore, 'students') : null;
+  const studentsQuery = studentsCollection ? query(studentsCollection, orderBy('createdAt', 'desc')) : null;
+  const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
+
 
   const form = useForm<z.infer<typeof studentSchema>>({
     resolver: zodResolver(studentSchema),
@@ -80,66 +100,86 @@ export default function AddStudentPage() {
       per_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
     },
   });
-
-  const watchFields = form.watch(['class', 'roll', 'cur_addr']);
-
-  const studentId = useMemo(() => {
-    const year = new Date().getFullYear().toString().slice(-2);
-    const studentClass = watchFields[0]?.padStart(2, '0') || '00';
-    const roll = watchFields[1]?.padStart(4, '0') || '0000';
-    if(studentClass === '00' && roll === '0000') return 'আইডি এখানে প্রদর্শিত হবে';
-    return `${year}${studentClass}${roll}`;
-  }, [watchFields]);
+  
+  const watchCurAddr = form.watch('cur_addr');
   
   useEffect(() => {
     if (isSameAddress) {
-      form.setValue('per_addr', watchFields[2]);
+      form.setValue('per_addr', watchCurAddr);
     }
-  }, [isSameAddress, watchFields[2], form]);
-  
-  // Auto-save simulation
-  useEffect(() => {
-    const subscription = form.watch((value, { name, type }) => {
-      if (type === 'change') {
-        setIsSaved(false);
-        setIsSaving(true);
-        const timer = setTimeout(() => {
-          setIsSaving(false);
-          setIsSaved(true);
-        }, 1500);
-        return () => clearTimeout(timer);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form]);
+  }, [isSameAddress, watchCurAddr, form]);
 
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      // Note: File upload to Firebase Storage is a separate, more complex task.
+      // For now, we're just handling the preview. The 'photo' field will be a URL.
       form.setValue('photo', file);
       setPhotoPreview(URL.createObjectURL(file));
     }
   };
 
-  const onSubmit = (data: z.infer<typeof studentSchema>) => {
-    // Database submission logic will go here
-    console.log(data);
-    toast({
-      title: 'সফল হয়েছে',
-      description: `শিক্ষার্থী ${data.name_bn} এর তথ্য সফলভাবে সেভ হয়েছে।`,
-    });
-    // In a real app, you would fetch the students list again here
+  const onSubmit = async (data: z.infer<typeof studentSchema>) => {
+    if (!studentsCollection) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
+      return;
+    }
+    
+    try {
+      // In a real app, you'd upload the photo to Firebase Storage first and get the URL
+      // For now, we'll save a placeholder.
+      const { photo, ...studentData } = data;
+      const docRef = await addDoc(studentsCollection, {
+        ...studentData,
+        photo: studentPhotoPlaceholder, // Replace with actual photo URL after upload
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      toast({
+        title: 'সফল হয়েছে',
+        description: `শিক্ষার্থী ${data.name_bn} এর তথ্য সফলভাবে ডাটাবেজে সেভ হয়েছে।`,
+      });
+      form.reset();
+      setPhotoPreview(null);
+    } catch (error: any) {
+       toast({
+        variant: 'destructive',
+        title: 'তথ্য সেভ করা যায়নি',
+        description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+      });
+    }
   };
+
+  const handleDeleteStudent = async (studentId: string) => {
+     if (!firestore) return;
+     try {
+        await deleteDoc(doc(firestore, 'students', studentId));
+        toast({
+            title: 'সফলভাবে মুছে ফেলা হয়েছে',
+            description: 'শিক্ষার্থীর তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে।',
+            variant: 'destructive'
+        });
+     } catch(error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'মুছে ফেলা যায়নি',
+            description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+        });
+     }
+  }
+
+  const filteredStudents = useMemo(() => {
+    if (selectedClassFilter === 'all') {
+      return students;
+    }
+    return students?.filter(s => s.class === selectedClassFilter);
+  }, [students, selectedClassFilter]);
   
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="font-headline text-3xl font-bold text-primary">নতুন শিক্ষার্থী যোগ</h2>
-         <div className="flex items-center gap-2 text-sm font-medium">
-            {isSaving && <span className="text-yellow-600 animate-pulse">তথ্য সেভ হচ্ছে...</span>}
-            {isSaved && !isSaving && <span className="text-green-600">✓ তথ্য সেভ হয়েছে</span>}
-        </div>
       </div>
       
       <Form {...form}>
@@ -170,7 +210,7 @@ export default function AddStudentPage() {
                         <div className="md:col-span-2 space-y-4">
                            <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 text-center">
                                 <p className="text-sm font-medium text-primary">স্বয়ংক্রিয় ছাত্র আইডি</p>
-                                <p className="text-2xl font-bold font-mono tracking-widest text-primary">{studentId}</p>
+                                <p className="text-2xl font-bold font-mono tracking-widest text-primary">ডাটাবেজ দ্বারা তৈরি হবে</p>
                            </div>
                         </div>
                     </div>
@@ -323,7 +363,10 @@ export default function AddStudentPage() {
             </Card>
 
             <div className="flex justify-end">
-                <Button type="submit"><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                  তথ্য সেভ করুন
+                </Button>
             </div>
         </form>
       </Form>
@@ -336,7 +379,7 @@ export default function AddStudentPage() {
                   <CardDescription>এখানে সকল শিক্ষার্থীর তথ্য দেখুন, সম্পাদনা বা বাতিল করুন।</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Select>
+                    <Select value={selectedClassFilter} onValueChange={setSelectedClassFilter}>
                         <SelectTrigger className="w-[180px]">
                             <SelectValue placeholder="শ্রেণি ফিল্টার" />
                         </SelectTrigger>
@@ -363,92 +406,73 @@ export default function AddStudentPage() {
                             <TableHead className="whitespace-nowrap">রোল</TableHead>
                             <TableHead className="whitespace-nowrap">শ্রেণি</TableHead>
                             <TableHead className="whitespace-nowrap">নাম (বাংলা)</TableHead>
-                            <TableHead className="whitespace-nowrap">নাম (ইংরেজি)</TableHead>
-                            <TableHead className="whitespace-nowrap">পিতার নাম (বাংলা)</TableHead>
-                            <TableHead className="whitespace-nowrap">পিতার নাম (ইংরেজি)</TableHead>
-                            <TableHead className="whitespace-nowrap">মাতার নাম (বাংলা)</TableHead>
-                            <TableHead className="whitespace-nowrap">মাতার নাম (ইংরেজি)</TableHead>
-                            <TableHead className="whitespace-nowrap">জন্ম তারিখ</TableHead>
-                            <TableHead className="whitespace-nowrap">জন্ম নিবন্ধন</TableHead>
                             <TableHead className="whitespace-nowrap">মোবাইল</TableHead>
-                            <TableHead className="whitespace-nowrap">পিতার NID</TableHead>
-                            <TableHead className="whitespace-nowrap">মাতার NID</TableHead>
-                            <TableHead className="whitespace-nowrap">লিঙ্গ</TableHead>
-                            <TableHead className="whitespace-nowrap">ধর্ম</TableHead>
-                            <TableHead className="whitespace-nowrap">গ্রুপ</TableHead>
-                            <TableHead className="whitespace-nowrap">বর্তমান: গ্রাম/ওয়ার্ড</TableHead>
-                            <TableHead className="whitespace-nowrap">বর্তমান: ইউনিয়ন/পৌরসভা</TableHead>
-                            <TableHead className="whitespace-nowrap">বর্তমান: ডাকঘর</TableHead>
-                            <TableHead className="whitespace-nowrap">বর্তমান: উপজেলা</TableHead>
-                            <TableHead className="whitespace-nowrap">বর্তমান: জেলা</TableHead>
-                            <TableHead className="whitespace-nowrap">স্থায়ী: গ্রাম/ওয়ার্ড</TableHead>
-                            <TableHead className="whitespace-nowrap">স্থায়ী: ইউনিয়ন/পৌরসভা</TableHead>
-                            <TableHead className="whitespace-nowrap">স্থায়ী: ডাকঘর</TableHead>
-                            <TableHead className="whitespace-nowrap">স্থায়ী: উপজেলা</TableHead>
-                            <TableHead className="whitespace-nowrap">স্থায়ী: জেলা</TableHead>
+                            <TableHead className="whitespace-nowrap">পিতার নাম</TableHead>
                             <TableHead className="text-right whitespace-nowrap">অ্যাকশন</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        <TableRow>
-                            <TableCell colSpan={29} className="h-24 text-center text-muted-foreground">
+                        {loadingStudents && (
+                          <TableRow>
+                            <TableCell colSpan={8} className="h-24 text-center">
+                              <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                            </TableCell>
+                          </TableRow>
+                        )}
+                        {!loadingStudents && filteredStudents?.length === 0 && (
+                          <TableRow>
+                            <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
-                        </TableRow>
-                        {/* 
-                          When database is connected, student data will be mapped here like this:
-                          students.map((student: Student) => (
+                          </TableRow>
+                        )}
+                        {!loadingStudents && filteredStudents && filteredStudents.map((student: Student) => (
                             <TableRow key={student.id}>
                                 <TableCell>
-                                <Image src={student.photo || '/default-avatar.png'} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" />
+                                <Image src={student.photo || studentPhotoPlaceholder} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" />
                                 </TableCell>
-                                <TableCell className="whitespace-nowrap">{student.id}</TableCell>
+                                <TableCell className="whitespace-nowrap font-mono">{student.id}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.roll}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.class}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.name_bn}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.name_en}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.f_name_bn}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.f_name_en}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.m_name_bn}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.m_name_en}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.dob}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.brn}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.f_nid}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.m_nid}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.gender}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.religion}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.group}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.cur_addr.vill}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.cur_addr.uni}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.cur_addr.post}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.cur_addr.upz}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.cur_addr.dist}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.per_addr.vill}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.per_addr.uni}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.per_addr.post}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.per_addr.upz}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.per_addr.dist}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.f_name_bn}</TableCell>
                                 <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
-                                    <Button variant="ghost" size="icon">
+                                    <Button variant="ghost" size="icon" disabled>
                                         <Edit className="h-4 w-4" />
                                     </Button>
-                                    <Button variant="ghost" size="icon" className="text-destructive">
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                                          <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে শিক্ষার্থীর সকল তথ্য স্থায়ীভাবে মুছে ফেলবে।
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                          <AlertDialogAction onClick={() => handleDeleteStudent(student.id)}>
+                                            মুছে ফেলুন
+                                          </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
                                 </div>
                                 </TableCell>
                             </TableRow>
-                          ))
-                        */}
+                          ))}
                     </TableBody>
                 </Table>
                 </div>
             </CardContent>
         </Card>
       </div>
-
     </div>
   );
 }

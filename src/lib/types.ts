@@ -1,3 +1,5 @@
+import type { FieldValue, Timestamp } from 'firebase/firestore';
+
 export type SchoolConfig = {
   name: string;
   established: string;
@@ -29,6 +31,8 @@ export type Student = {
   cur_addr: Address;
   per_addr: Address;
   photo: string;
+  createdAt: Timestamp | FieldValue;
+  updatedAt: Timestamp | FieldValue;
 };
 
 export type Address = {
@@ -52,6 +56,8 @@ export type Staff = {
   userPass: string;
   isVerified: boolean;
   permissions: string[];
+  createdAt: Timestamp | FieldValue;
+  updatedAt: Timestamp | FieldValue;
 };
 
 export type Collection = {

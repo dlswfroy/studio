@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Represents a student in the school.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Auto-generated unique ID for the student." },
+        "roll": { "type": "string", "description": "Student's roll number." },
+        "class": { "type": "string", "description": "Student's class." },
+        "name_bn": { "type": "string", "description": "Student's name in Bengali." },
+        "name_en": { "type": "string", "description": "Student's name in English." },
+        "f_name_bn": { "type": "string", "description": "Father's name in Bengali." },
+        "f_name_en": { "type": "string", "description": "Father's name in English." },
+        "m_name_bn": { "type": "string", "description": "Mother's name in Bengali." },
+        "m_name_en": { "type": "string", "description": "Mother's name in English." },
+        "dob": { "type": "string", "description": "Date of birth." },
+        "brn": { "type": "string", "description": "Birth registration number." },
+        "mobile": { "type": "string", "description": "Guardian's mobile number." },
+        "f_nid": { "type": "string", "description": "Father's NID number." },
+        "m_nid": { "type": "string", "description": "Mother's NID number." },
+        "gender": { "type": "string", "enum": ["পুরুষ", "মহিলা"] },
+        "religion": { "type": "string", "enum": ["ইসলাম", "হিন্দু", "খ্রিষ্টান"] },
+        "group": { "type": "string", "enum": ["প্রযোজ্য নয়", "বিজ্ঞান", "মানবিক"] },
+        "cur_addr": { "$ref": "#/entities/Address" },
+        "per_addr": { "$ref": "#/entities/Address" },
+        "photo": { "type": "string", "description": "URL of the student's photo." }
+      },
+      "required": ["roll", "class", "name_bn", "name_en", "f_name_bn", "f_name_en", "m_name_bn", "m_name_en", "dob", "mobile", "gender", "religion", "group", "cur_addr", "per_addr"]
+    },
+    "Address": {
+        "title": "Address",
+        "description": "Represents a physical address.",
+        "type": "object",
+        "properties": {
+            "vill": { "type": "string" },
+            "uni": { "type": "string" },
+            "post": { "type": "string" },
+            "upz": { "type": "string" },
+            "dist": { "type": "string" }
+        },
+        "required": ["vill", "uni", "post", "upz", "dist"]
+    },
+    "Staff": {
+      "title": "Staff",
+      "description": "Represents a staff member of the school.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "desig": { "type": "string" },
+        "edu": { "type": "string" },
+        "sub": { "type": "string" },
+        "dob": { "type": "string" },
+        "doj": { "type": "string" },
+        "photo": { "type": "string" },
+        "userId": { "type": "string" },
+        "userPass": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "permissions": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["name", "desig", "edu", "sub", "dob", "doj"]
+    }
+  },
+  "auth": {
+    "providers": ["password"]
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Stores individual student documents."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/Staff" },
+      "description": "Stores individual staff documents."
+    }
+  }
+}
