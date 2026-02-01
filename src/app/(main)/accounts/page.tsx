@@ -765,31 +765,31 @@ export default function AccountsPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {receiptData?.monthly_fee && (
+                                {receiptData?.monthly_fee > 0 && (
                                     <TableRow>
                                         <TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.exam_fee && (
+                                {receiptData?.exam_fee > 0 && (
                                     <TableRow>
                                         <TableCell>পরীক্ষার ফি ({receiptData.exam_fee_type})</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.admission_fee && (
+                                {receiptData?.admission_fee > 0 && (
                                     <TableRow>
                                         <TableCell>ভর্তি ফি</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.session_charge && (
+                                {receiptData?.session_charge > 0 && (
                                     <TableRow>
                                         <TableCell>সেশন চার্জ</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_charge)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.others_fee && (
+                                {receiptData?.others_fee > 0 && (
                                     <TableRow>
                                         <TableCell>অন্যান্য ফি</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell>
