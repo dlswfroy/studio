@@ -65,6 +65,55 @@ import { useSchoolConfig } from '@/context/school-config-context';
 import { format } from 'date-fns';
 import { Form } from '@/components/ui/form';
 
+// NEW GRADING LOGIC
+const subjectTotalMarks: { [key: string]: number } = {
+  'বাংলা প্রথম': 100,
+  'বাংলা দ্বিতীয়': 50,
+  'ইংরেজি প্রথম': 100,
+  'ইংরেজি দ্বিতীয়': 50,
+  'গণিত': 100,
+  'বাংলাদেশ ও বিশ্ব পরিচয়': 100,
+  'বিজ্ঞান': 100,
+  'ধর্ম শিক্ষা': 100,
+  'কৃষি শিক্ষা': 50,
+  'তথ্য ও যোগাযোগ প্রযুক্তি': 25,
+  'পদার্থ': 100,
+  'রসায়ন': 100,
+  'জীব বিজ্ঞান': 100,
+  'উচ্চতর গণিত': 100,
+  'ইতিহাস ও বিশ্ব সভ্যতা': 100,
+  'ভূগোল ও পরিবেশ': 100,
+  'পৌরনীতি ও নাগরিকতা': 100,
+};
+
+const getPassMark = (subjectName: string) => {
+    const total = subjectTotalMarks[subjectName] || 100;
+    if (total === 100) return 33;
+    if (total === 50) return 17;
+    if (total === 25) return 8;
+    return Math.ceil(total * 0.33); // Fallback for any other marks
+};
+
+const getGradeAndPoint = (obtainedMarks: number, subjectName: string) => {
+    const totalMarksForSubject = subjectTotalMarks[subjectName] || 100;
+    const passMark = getPassMark(subjectName);
+
+    if (obtainedMarks < passMark) {
+        return { grade: 'F', point: 0.0 };
+    }
+
+    const percentage = totalMarksForSubject > 0 ? (obtainedMarks / totalMarksForSubject) * 100 : 0;
+    
+    if (percentage >= 80) return { grade: 'A+', point: 5.0 };
+    if (percentage >= 70) return { grade: 'A', point: 4.0 };
+    if (percentage >= 60) return { grade: 'A-', point: 3.5 };
+    if (percentage >= 50) return { grade: 'B', point: 3.0 };
+    if (percentage >= 40) return { grade: 'C', point: 2.0 };
+    
+    return { grade: 'D', point: 1.0 };
+};
+// END NEW GRADING LOGIC
+
 
 // Schemas and Constants
 const marksEntrySchema = z.object({
@@ -183,17 +232,6 @@ function SubjectSelector({ value, onValueChange, subjects, placeholder, disabled
   );
 }
 
-const getGradeAndPoint = (marks: number) => {
-    if (marks >= 80) return { grade: 'A+', point: 5.0 };
-    if (marks >= 70) return { grade: 'A', point: 4.0 };
-    if (marks >= 60) return { grade: 'A-', point: 3.5 };
-    if (marks >= 50) return { grade: 'B', point: 3.0 };
-    if (marks >= 40) return { grade: 'C', point: 2.0 };
-    if (marks >= 33) return { grade: 'D', point: 1.0 };
-    return { grade: 'F', point: 0.0 };
-};
-
-
 // Sub-components for each tab
 
 function MarksEntryJunior() {
@@ -270,7 +308,7 @@ function MarksEntryJunior() {
         const written = student.written || 0;
         const mcq = student.mcq || 0;
         const total = written + mcq;
-        const { grade, point } = getGradeAndPoint(total);
+        const { grade, point } = getGradeAndPoint(total, selectedSubject);
 
         const subjectData = { written, mcq, total, grade, point };
         
@@ -450,7 +488,7 @@ function MarksEntrySenior() {
         const mcq = student.mcq || 0;
         const practical = student.practical || 0;
         const total = written + mcq + practical;
-        const { grade, point } = getGradeAndPoint(total);
+        const { grade, point } = getGradeAndPoint(total, selectedSubject);
 
         const subjectData = { written, mcq, practical, total, grade, point };
         
@@ -715,7 +753,7 @@ function ResultsView() {
           const mcq = sub.mcq || 0;
           const practical = sub.practical || 0;
           const total = written + mcq + practical;
-          const { grade, point } = getGradeAndPoint(total);
+          const { grade, point } = getGradeAndPoint(total, sub.name);
           updatedSubjects[sub.name] = { written, mcq, practical, total, grade, point };
       });
       
@@ -1288,7 +1326,7 @@ function MarksheetPrint() {
                             <div className="flex justify-between pt-16 text-sm">
                                 <div className="w-48 text-center">
                                     <hr className="border-t border-dashed border-foreground mb-1" />
-                                    <p>শ্রেণি শিক্ষকের স্বাক্ষর</p>
+                                    <p> শ্রেণি শিক্ষকের স্বাক্ষর</p>
                                 </div>
                                 <div className="w-48 text-center">
                                     <hr className="border-t border-dashed border-foreground mb-1" />
