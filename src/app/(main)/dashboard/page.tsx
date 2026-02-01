@@ -2,11 +2,14 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
-import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight } from 'lucide-react';
+import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
+import type { Student, Staff, Collection } from '@/lib/types';
+import { useMemo } from 'react';
 
-// This data is for structure and will be replaced by live data.
-const chartData = [
+const initialChartData = [
   { name: '৬ষ্ঠ', উপস্থিত: 0, অনুপস্থিত: 0 },
   { name: '৭ম', উপস্থিত: 0, অনুপস্থিত: 0 },
   { name: '৮ম', উপস্থিত: 0, অনুপস্থিত: 0 },
@@ -15,6 +18,43 @@ const chartData = [
 ];
 
 export default function DashboardPage() {
+    const firestore = useFirestore();
+
+    const studentsCollection = firestore ? collection(firestore, 'students') : null;
+    const { data: students, loading: loadingStudents } = useCollection<Student>(studentsCollection);
+
+    const staffCollection = firestore ? collection(firestore, 'staff') : null;
+    const { data: staff, loading: loadingStaff } = useCollection<Staff>(staffCollection);
+
+    const collectionsCollection = firestore ? collection(firestore, 'collections') : null;
+    const { data: collections, loading: loadingCollections } = useCollection<Collection>(collectionsCollection);
+
+    const { todaysCollection, monthlyCollection } = useMemo(() => {
+        if (!collections) return { todaysCollection: 0, monthlyCollection: 0 };
+        
+        const today = new Date();
+        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
+        const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1).toISOString();
+
+        let todaysCollection = 0;
+        let monthlyCollection = 0;
+
+        collections.forEach(col => {
+            const collectionDate = new Date(col.date);
+            if (collectionDate.toISOString() >= startOfToday) {
+                todaysCollection += col.total;
+            }
+            if (collectionDate.toISOString() >= startOfMonth) {
+                monthlyCollection += col.total;
+            }
+        });
+
+        return { todaysCollection, monthlyCollection };
+
+    }, [collections]);
+
+    // Attendance data is not yet available, so chart will remain static for now.
+
   return (
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">
@@ -30,7 +70,7 @@ export default function DashboardPage() {
             <Users className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">0</div>
+            {loadingStudents ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">{students?.length || 0}</div>}
             <p className="text-xs text-muted-foreground">সর্বমোট শিক্ষার্থী</p>
             <div className="mt-4 grid grid-cols-2 gap-4">
                 <div className='text-center'>
@@ -38,14 +78,14 @@ export default function DashboardPage() {
                         <UserCheck className="h-5 w-5 text-green-500" />
                         <span className="text-2xl font-bold">0</span>
                     </div>
-                    <p className="text-xs text-muted-foreground">উপস্থিত</p>
+                    <p className="text-xs text-muted-foreground">আজ উপস্থিত (শীঘ্রই আসছে)</p>
                 </div>
                 <div className='text-center'>
                     <div className="flex items-center justify-center gap-2">
                         <UserX className="h-5 w-5 text-red-500" />
                         <span className="text-2xl font-bold">0</span>
                     </div>
-                    <p className="text-xs text-muted-foreground">অনুপস্থিত</p>
+                    <p className="text-xs text-muted-foreground">আজ অনুপস্থিত (শীঘ্রই আসছে)</p>
                 </div>
             </div>
           </CardContent>
@@ -59,10 +99,10 @@ export default function DashboardPage() {
             <Banknote className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             <div className="text-2xl font-bold">৳ 0</div>
+             {loadingCollections ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">৳ {new Intl.NumberFormat('bn-BD').format(todaysCollection)}</div>}
             <p className="text-xs text-muted-foreground">আজকের আদায়</p>
             <div className="mt-4">
-                <div className="text-2xl font-bold">৳ 0</div>
+                {loadingCollections ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">৳ {new Intl.NumberFormat('bn-BD').format(monthlyCollection)}</div>}
                 <p className="text-xs text-muted-foreground">মাসিক মোট আদায়</p>
             </div>
           </CardContent>
@@ -76,7 +116,7 @@ export default function DashboardPage() {
             <Briefcase className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             <div className="text-2xl font-bold">0</div>
+             {loadingStaff ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">{staff?.length || 0}</div>}
             <p className="text-xs text-muted-foreground">শিক্ষক ও কর্মচারী</p>
             <Link href="/staff" className="mt-4 flex items-center text-sm text-primary hover:underline">
                 সকল জনবল দেখুন <ArrowRight className="ml-1 h-4 w-4"/>
@@ -88,10 +128,11 @@ export default function DashboardPage() {
       <Card>
           <CardHeader>
               <CardTitle>শ্রেণিভিত্তিক উপস্থিতি হার (লাইভ)</CardTitle>
+               <CardDescription>এই ফিচারটি খুব শীঘ্রই আসছে।</CardDescription>
           </CardHeader>
           <CardContent className="h-80">
                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                  <BarChart data={initialChartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
                     <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />

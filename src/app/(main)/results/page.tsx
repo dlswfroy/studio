@@ -34,10 +34,12 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { Save, Edit, Trash2, Printer, FileDown, Search, Award, PencilLine, ChevronDown } from 'lucide-react';
+import { Save, Edit, Trash2, Printer, FileDown, Search, Award, PencilLine, ChevronDown, Loader2 } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useFirestore } from '@/firebase';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 
 
 // Schemas and Constants
@@ -55,15 +57,15 @@ const marksEntrySchema = z.object({
 type MarksEntryFormData = z.infer<typeof marksEntrySchema>;
 
 const classOptions = [
-  { value: 'ষষ্ঠ', label: 'ষষ্ঠ' },
-  { value: 'সপ্তম', label: 'সপ্তম' },
-  { value: 'অষ্টম', label: 'অষ্টম' },
-  { value: 'নবম', label: 'নবম' },
-  { value: 'দশম', label: 'দশম' },
+    { value: '6', label: 'ষষ্ঠ' },
+    { value: '7', label: 'সপ্তম' },
+    { value: '8', label: 'অষ্টম' },
+    { value: '9', label: 'নবম' },
+    { value: '10', label: 'দশম' },
 ];
-
-const juniorClasses = ['ষষ্ঠ', 'সপ্তম', 'অষ্টম'];
-const seniorClasses = ['নবম', 'দশম'];
+  
+const juniorClasses = ['6', '7', '8'];
+const seniorClasses = ['9', '10'];
 
 const subjects = {
   junior: [
@@ -103,9 +105,6 @@ const subjects = {
   ],
 };
 
-
-// Mock student data - this will be replaced by API calls
-const allStudents: (Student & {id: string})[] = []; 
 
 // Custom subject selector component to handle long lists
 function SubjectSelector({ value, onValueChange, subjects, placeholder, disabled = false }: { value: string; onValueChange: (value: string) => void; subjects: string[]; placeholder: string; disabled?: boolean; }) {
@@ -161,6 +160,8 @@ function MarksEntryJunior() {
   const { toast } = useToast();
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const firestore = useFirestore();
 
   const { control, handleSubmit, reset } = useForm<MarksEntryFormData>({
     resolver: zodResolver(marksEntrySchema),
@@ -168,19 +169,32 @@ function MarksEntryJunior() {
   });
   const { fields, replace } = useFieldArray({ control, name: 'students' });
 
-  const handleLoadStudents = () => {
+  const handleLoadStudents = async () => {
     if (!selectedClass || !selectedSubject) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও বিষয় নির্বাচন করুন।' });
       return;
     }
-    // REAL APP: Fetch students for the class
-    const students = allStudents.filter(s => s.class === selectedClass);
-    const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: 0, mcq: 0 }));
-    replace(studentsForForm);
-    if(students.length === 0) {
-       toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণির জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
-    } else {
-        toast({title: 'শিক্ষার্থী লোড হয়েছে', description: `${students.length} জন শিক্ষার্থী পাওয়া গেছে।`});
+    if (!firestore) return;
+    setIsLoading(true);
+    replace([]);
+    try {
+        const q = query(collection(firestore, 'students'), where('class', '==', selectedClass));
+        const querySnapshot = await getDocs(q);
+        const students = querySnapshot.docs.map(doc => ({ ...doc.data() as Student, id: doc.id })).sort((a, b) => parseInt(a.roll) - parseInt(b.roll));
+        
+        const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: undefined, mcq: undefined }));
+        replace(studentsForForm);
+
+        if(students.length === 0) {
+           toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণির জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
+        } else {
+            toast({title: 'শিক্ষার্থী লোড হয়েছে', description: `${students.length} জন শিক্ষার্থী পাওয়া গেছে।`});
+        }
+    } catch(e) {
+        console.error(e);
+        toast({variant: 'destructive', title: 'ত্রুটি', description: 'শিক্ষার্থী লোড করা সম্ভব হয়নি।'});
+    } finally {
+        setIsLoading(false);
     }
   };
 
@@ -201,7 +215,7 @@ function MarksEntryJunior() {
           <Select onValueChange={setSelectedClass} value={selectedClass}>
             <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
-              {juniorClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              {juniorClasses.map(c => <SelectItem key={c} value={c}>{classOptions.find(o => o.value === c)?.label}</SelectItem>)}
             </SelectContent>
           </Select>
           <SubjectSelector
@@ -210,10 +224,15 @@ function MarksEntryJunior() {
             subjects={subjects.junior}
             placeholder="বিষয় নির্বাচন করুন"
           />
-          <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
+          <Button onClick={handleLoadStudents} disabled={isLoading}>
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2"/>}
+            শিক্ষার্থী খুঁজুন
+          </Button>
         </div>
         
-        {fields.length > 0 && (
+        {isLoading && <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}
+
+        {!isLoading && fields.length > 0 && (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
              <div className="overflow-x-auto rounded-lg border">
                 <Table>
@@ -230,8 +249,8 @@ function MarksEntryJunior() {
                       <TableRow key={field.id}>
                         <TableCell>{field.roll}</TableCell>
                         <TableCell>{field.name}</TableCell>
-                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.written`} control={control} /></TableCell>
-                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.mcq`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" placeholder="নম্বর" {...cField} />} name={`students.${index}.written`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" placeholder="নম্বর" {...cField} />} name={`students.${index}.mcq`} control={control} /></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -252,6 +271,8 @@ function MarksEntrySenior() {
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedGroup, setSelectedGroup] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const firestore = useFirestore();
   
   const { control, handleSubmit, reset } = useForm<MarksEntryFormData>({
     resolver: zodResolver(marksEntrySchema),
@@ -274,19 +295,32 @@ function MarksEntrySenior() {
     return [];
   }, [selectedGroup]);
 
-  const handleLoadStudents = () => {
+  const handleLoadStudents = async () => {
     if (!selectedClass || !selectedGroup || !selectedSubject) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, শাখা ও বিষয় নির্বাচন করুন।' });
       return;
     }
-    // REAL APP: Fetch students for the class and group
-    const students = allStudents.filter(s => s.class === selectedClass && s.group === selectedGroup);
-    const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: 0, mcq: 0, practical: 0 }));
-    replace(studentsForForm);
-     if(students.length === 0) {
-       toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণি বা শাখার জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
-    } else {
-        toast({title: 'শিক্ষার্থী লোড হয়েছে', description: `${students.length} জন শিক্ষার্থী পাওয়া গেছে।`});
+     if (!firestore) return;
+    setIsLoading(true);
+    replace([]);
+    try {
+        const q = query(collection(firestore, 'students'), where('class', '==', selectedClass), where('group', '==', selectedGroup));
+        const querySnapshot = await getDocs(q);
+        const students = querySnapshot.docs.map(doc => ({ ...doc.data() as Student, id: doc.id })).sort((a,b) => parseInt(a.roll) - parseInt(b.roll));
+        
+        const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: undefined, mcq: undefined, practical: undefined }));
+        replace(studentsForForm);
+
+         if(students.length === 0) {
+           toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণি বা শাখার জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
+        } else {
+            toast({title: 'শিক্ষার্থী লোড হয়েছে', description: `${students.length} জন শিক্ষার্থী পাওয়া গেছে।`});
+        }
+    } catch(e) {
+        console.error(e);
+        toast({variant: 'destructive', title: 'ত্রুটি', description: 'শিক্ষার্থী লোড করা সম্ভব হয়নি।'});
+    } finally {
+        setIsLoading(false);
     }
   };
 
@@ -307,7 +341,7 @@ function MarksEntrySenior() {
           <Select onValueChange={setSelectedClass} value={selectedClass}>
             <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
-              {seniorClasses.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              {seniorClasses.map(c => <SelectItem key={c} value={c}>{classOptions.find(o => o.value === c)?.label}</SelectItem>)}
             </SelectContent>
           </Select>
            <Select onValueChange={(val) => {setSelectedGroup(val); setSelectedSubject('');}} value={selectedGroup}>
@@ -324,10 +358,15 @@ function MarksEntrySenior() {
             placeholder="বিষয় নির্বাচন করুন"
             disabled={!selectedGroup}
           />
-          <Button onClick={handleLoadStudents}><Search className="mr-2"/> শিক্ষার্থী খুঁজুন</Button>
+          <Button onClick={handleLoadStudents} disabled={isLoading}>
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2"/>}
+             শিক্ষার্থী খুঁজুন
+          </Button>
         </div>
         
-        {fields.length > 0 && (
+        {isLoading && <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}
+
+        {!isLoading && fields.length > 0 && (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
              <div className="overflow-x-auto rounded-lg border">
                 <Table>
@@ -345,9 +384,9 @@ function MarksEntrySenior() {
                       <TableRow key={field.id}>
                         <TableCell>{field.roll}</TableCell>
                         <TableCell>{field.name}</TableCell>
-                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.written`} control={control} /></TableCell>
-                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.mcq`} control={control} /></TableCell>
-                        <TableCell><Controller render={({field: cField}) => <Input type="number" {...cField} />} name={`students.${index}.practical`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" placeholder="নম্বর" {...cField} />} name={`students.${index}.written`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" placeholder="নম্বর" {...cField} />} name={`students.${index}.mcq`} control={control} /></TableCell>
+                        <TableCell><Controller render={({field: cField}) => <Input type="number" placeholder="নম্বর" {...cField} />} name={`students.${index}.practical`} control={control} /></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

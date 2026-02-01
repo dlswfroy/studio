@@ -10,10 +10,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
-import { Building, Lock, Users, Save, Edit } from 'lucide-react';
+import { Building, Lock, Users, Save, Edit, Loader2 } from 'lucide-react';
 import type { Staff, SchoolConfig } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useSchoolConfig } from '@/context/school-config-context';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection } from 'firebase/firestore';
+
 
 function InstitutionSettings() {
   const { config, setConfig } = useSchoolConfig();
@@ -136,8 +139,11 @@ function AdminControl() {
 
 function PermissionsTable() {
   const permissions = ['শিক্ষার্থী তথ্য', 'নতুন শিক্ষার্থী', 'ডিজিটাল হাজিরা', 'স্টাফ তথ্য', 'হিসাব', 'ফলাফল', 'আইডি কার্ড', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
-  const staffList: Staff[] = []; // This should be populated from your database
   const { toast } = useToast();
+  const firestore = useFirestore();
+  const staffCollection = firestore ? collection(firestore, 'staff') : null;
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffCollection);
+
 
   const showPlaceholderToast = (featureName: string) => {
     toast({
@@ -168,15 +174,21 @@ function PermissionsTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {staffList.length > 0 ? (
+             {loadingStaff ? (
+                <TableRow>
+                    <TableCell colSpan={permissions.length + 4} className="h-24 text-center">
+                        <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                    </TableCell>
+                </TableRow>
+            ) : staffList && staffList.length > 0 ? (
                 staffList.map(staff => (
                   <TableRow key={staff.id}>
                     <TableCell className="font-semibold whitespace-nowrap">{staff.name}</TableCell>
-                    <TableCell><Input placeholder="ইউজার আইডি দিন" className="h-8 min-w-[120px]" /></TableCell>
-                    <TableCell><Input type="password" placeholder="পাসওয়ার্ড দিন" className="h-8 min-w-[120px]" /></TableCell>
+                    <TableCell><Input defaultValue={staff.userId} placeholder="ইউজার আইডি দিন" className="h-8 min-w-[120px]" /></TableCell>
+                    <TableCell><Input type="password" placeholder="নতুন পাসওয়ার্ড দিন" className="h-8 min-w-[120px]" /></TableCell>
                     {permissions.map(p => (
                       <TableCell key={p} className="text-center">
-                        <Checkbox />
+                        <Checkbox defaultChecked={staff.permissions?.includes(p)} />
                       </TableCell>
                     ))}
                     <TableCell className="text-center">
@@ -197,7 +209,7 @@ function PermissionsTable() {
         </Table>
       </div>
       <div className="mt-6 flex justify-end">
-        <Button onClick={handleSaveAll} disabled={staffList.length === 0}><Save className="mr-2 h-4 w-4" />সকল পারমিশন সেভ করুন</Button>
+        <Button onClick={handleSaveAll} disabled={!staffList || staffList.length === 0}><Save className="mr-2 h-4 w-4" />সকল পারমিশন সেভ করুন</Button>
       </div>
     </CardContent>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -39,24 +39,18 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import {
   CheckCircle2,
-  XCircle,
   Printer,
   Save,
   Send,
   CalendarPlus,
   BarChart,
   UserCheck,
+  Loader2,
 } from 'lucide-react';
 import { DatePicker } from '@/components/ui/datepicker';
-
-// NOTE: Student data is no longer mocked here. 
-// In a real app, you would fetch this data from your database.
-type StudentAttendance = {
-  id: string;
-  roll: string;
-  name: string;
-};
-
+import type { Student } from '@/lib/types';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
 
 const attendanceSchema = z.object({
   students: z.array(
@@ -87,31 +81,39 @@ function AttendanceTaking() {
   const { toast } = useToast();
   
   const dateObj = new Date(selectedDate);
-  const isHoliday = !isNaN(dateObj.getTime()) && (dateObj.getDay() === 5 || dateObj.getDay() === 6);
+  const isHoliday = !isNaN(dateObj.getTime()) && dateObj.getDay() === 5; // Friday is holiday in Bangladesh
+
+  const firestore = useFirestore();
+
+  const studentsQuery = useMemo(() => {
+    if (!firestore || !selectedClass) return null;
+    return query(collection(firestore, 'students'), where('class', '==', selectedClass));
+  }, [firestore, selectedClass]);
+  
+  const { data: studentList, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const { control, handleSubmit, setValue, reset, watch } = useForm<AttendanceFormData>({
     resolver: zodResolver(attendanceSchema),
     defaultValues: { students: [] },
   });
 
-  const { fields } = useFieldArray({ control, name: 'students' });
+  const { fields, replace } = useFieldArray({ control, name: 'students' });
   const studentData = watch('students');
   
+  useEffect(() => {
+    if (studentList) {
+        const formattedStudents = studentList.sort((a, b) => parseInt(a.roll) - parseInt(b.roll)).map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, status: 'present' as 'present' | 'absent' }));
+        replace(formattedStudents);
+    } else {
+        replace([]);
+    }
+  }, [studentList, replace]);
+
   const showPlaceholderToast = (featureName: string) => {
     toast({
         title: 'শীঘ্রই আসছে!',
         description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
     });
-  };
-
-  const handleClassChange = (classValue: string) => {
-    setSelectedClass(classValue);
-    // In a real app, you would fetch students for the selected class here.
-    // For now, we'll reset to an empty list.
-    const studentsForClass: StudentAttendance[] = []; 
-    const formattedStudents = studentsForClass.map(s => ({...s, status: 'present' as 'present' | 'absent'}));
-    reset({ students: formattedStudents });
-    showPlaceholderToast('শিক্ষার্থী লোড');
   };
   
   const markAllPresent = () => {
@@ -133,12 +135,12 @@ function AttendanceTaking() {
       <CardHeader>
         <CardTitle>দৈনিক হাজিরা গ্রহণ</CardTitle>
         <CardDescription>
-          শ্রেণি ও তারিখ নির্বাচন করে শিক্ষার্থীদের হাজিরা নিন।
+          শ্রেণি ও তারিখ নির্বাচন করলেই শিক্ষার্থীর তালিকা চলে আসবে।
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Select onValueChange={handleClassChange}>
+          <Select onValueChange={setSelectedClass}>
             <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
               {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
@@ -150,7 +152,7 @@ function AttendanceTaking() {
           />
         </div>
 
-        {isHoliday && (
+        {isHoliday && selectedClass && (
             <div className="text-center p-6 bg-yellow-50 border border-yellow-200 rounded-md">
                 <p className="font-semibold text-yellow-700">আজ সাপ্তাহিক ছুটির দিন। হাজিরা গ্রহণ বন্ধ রয়েছে।</p>
             </div>
@@ -158,11 +160,13 @@ function AttendanceTaking() {
 
         {selectedClass && !isHoliday && (
           <form onSubmit={handleSubmit(onSubmit)}>
-            <div className="flex justify-end mb-4">
-                <Button type="button" variant="outline" size="sm" onClick={markAllPresent}>
-                  <CheckCircle2 className="mr-2 h-4 w-4" /> সকলকে উপস্থিত করুন
-                </Button>
-            </div>
+            {fields.length > 0 && !loadingStudents &&
+              <div className="flex justify-end mb-4">
+                  <Button type="button" variant="outline" size="sm" onClick={markAllPresent}>
+                    <CheckCircle2 className="mr-2 h-4 w-4" /> সকলকে উপস্থিত করুন
+                  </Button>
+              </div>
+            }
             <div className="overflow-x-auto rounded-lg border">
               <Table>
                 <TableHeader>
@@ -173,7 +177,9 @@ function AttendanceTaking() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {fields.length > 0 ? (
+                  {loadingStudents ? (
+                    <TableRow><TableCell colSpan={3} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                  ) : fields.length > 0 ? (
                     fields.map((field, index) => (
                       <TableRow key={field.id}>
                         <TableCell className="font-medium">{field.roll}</TableCell>
@@ -204,22 +210,22 @@ function AttendanceTaking() {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={3} className="h-24 text-center">
-                        এই শ্রেণির জন্য কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। ডাটাবেজ থেকে তথ্য লোড হবে।
+                      <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                        {selectedClass ? 'এই শ্রেণির জন্য কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি।' : 'অনুগ্রহ করে একটি শ্রেণি নির্বাচন করুন।'}
                       </TableCell>
                     </TableRow>
                   )}
                 </TableBody>
               </Table>
             </div>
-             <CardFooter className="flex justify-end gap-2 pt-6">
-                <Button variant="destructive" type="button" disabled={fields.length === 0} onClick={() => showPlaceholderToast('SMS পাঠানো')}>
+             {fields.length > 0 && !loadingStudents && <CardFooter className="flex justify-end gap-2 pt-6">
+                <Button variant="destructive" type="button" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
                   <Send className="mr-2 h-4 w-4" /> অনুপস্থিতদের SMS দিন
                 </Button>
-                <Button type="submit" disabled={fields.length === 0}>
+                <Button type="submit">
                   <Save className="mr-2 h-4 w-4" /> হাজিরা সেভ করুন
                 </Button>
-            </CardFooter>
+            </CardFooter>}
           </form>
         )}
       </CardContent>
@@ -260,12 +266,12 @@ function AttendanceReport() {
                      <DatePicker 
                         value={startDate}
                         onChange={setStartDate}
-                        placeholder="mm/dd/yyyy"
+                        placeholder="শুরুর তারিখ"
                      />
                      <DatePicker 
                         value={endDate}
                         onChange={setEndDate}
-                        placeholder="mm/dd/yyyy"
+                        placeholder="শেষ তারিখ"
                      />
                       <Button disabled={!filterClass || !startDate || !endDate} onClick={() => showPlaceholderToast('রিপোর্ট প্রিন্ট')}>
                         <Printer className="mr-2 h-4 w-4" /> রিপোর্ট প্রিন্ট করুন
@@ -295,7 +301,7 @@ function AttendanceReport() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center">রিপোর্ট দেখার জন্য শ্রেণি নির্বাচন করুন।</TableCell>
+                                    <TableCell colSpan={4} className="h-24 text-center">রিপোর্ট দেখার জন্য শ্রেণি এবং তারিখ নির্বাচন করুন।</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
