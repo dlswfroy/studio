@@ -173,7 +173,15 @@ export default function AddStudentPage() {
     }
     
     try {
-      const { photo, ...studentData } = data;
+      const { photo, ...restOfData } = data;
+
+      // Sanitize optional fields to prevent Firestore 'undefined' error
+      const studentData = {
+        ...restOfData,
+        brn: restOfData.brn || '',
+        f_nid: restOfData.f_nid || '',
+        m_nid: restOfData.m_nid || '',
+      };
 
       // Generate custom ID
       const year = new Date().getFullYear().toString().slice(-2);
@@ -222,10 +230,19 @@ export default function AddStudentPage() {
 
     try {
       const studentDocRef = doc(firestore, 'students', editingStudent.id);
-      await updateDoc(studentDocRef, {
-        ...data,
+      const { photo, ...restOfData } = data;
+
+      // Sanitize optional fields before updating
+      const dataToUpdate = {
+        ...restOfData,
+        brn: restOfData.brn || '',
+        f_nid: restOfData.f_nid || '',
+        m_nid: restOfData.m_nid || '',
         updatedAt: serverTimestamp(),
-      });
+      };
+
+      await updateDoc(studentDocRef, dataToUpdate);
+
       toast({
         title: 'সফল হয়েছে',
         description: `শিক্ষার্থী ${data.name_bn} এর তথ্য আপডেট হয়েছে।`,
@@ -374,7 +391,13 @@ export default function AddStudentPage() {
     const batch = writeBatch(firestore);
 
     parsedStudents.forEach((studentData) => {
-        const studentDocRef = doc(collection(firestore, 'students'));
+        // Generate custom ID for each student
+        const year = new Date().getFullYear().toString().slice(-2);
+        const paddedClass = String(studentData.class).padStart(2, '0');
+        const paddedRoll = String(studentData.roll).padStart(3, '0');
+        const customId = `${year}${paddedClass}${paddedRoll}`;
+        const studentDocRef = doc(firestore, 'students', customId);
+
         batch.set(studentDocRef, {
             ...studentData,
             createdAt: serverTimestamp(),
