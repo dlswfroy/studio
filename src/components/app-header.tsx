@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
@@ -36,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 const navItems = [
@@ -55,9 +56,51 @@ const navItems = [
 const primaryNavItems = navItems.slice(0, 5);
 const secondaryNavItems = navItems.slice(5);
 
+function AppHeaderSkeleton() {
+  return (
+      <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="container flex h-16 items-center">
+              {/* Mobile Menu Trigger */}
+              <Skeleton className="mr-4 h-9 w-9 md:hidden" />
+              
+              {/* Logo and Name */}
+              <div className="mr-6 flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 rounded-lg" />
+                  <Skeleton className="hidden h-7 w-48 sm:block" />
+              </div>
+              
+              {/* Desktop Navigation */}
+              <div className="hidden flex-1 items-center gap-1 md:flex">
+                  <Skeleton className="h-9 w-24" />
+                  <Skeleton className="h-9 w-32" />
+                  <Skeleton className="h-9 w-40" />
+                  <Skeleton className="h-9 w-32" />
+                  <Skeleton className="h-9 w-36" />
+                  <Skeleton className="h-9 w-20" />
+              </div>
+              
+              {/* Logout Button */}
+              <div className="ml-auto hidden items-center md:flex">
+                  <Skeleton className="h-9 w-28" />
+              </div>
+          </div>
+    </header>
+  );
+}
+
 export function AppHeader() {
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   const pathname = usePathname();
   const { config } = useSchoolConfig();
+  
+  if (!isClient) {
+    return <AppHeaderSkeleton />;
+  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
