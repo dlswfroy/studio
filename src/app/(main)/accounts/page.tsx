@@ -205,7 +205,7 @@ export default function AccountsPage() {
                  {/* Date (Auto) */}
                  <div className="space-y-2">
                     <Label>আদায়ের তারিখ</Label>
-                    <Input value={format(new Date(), 'PPP', { locale: bn })} readOnly disabled />
+                    <Input value={format(new Date(), 'MM/dd/yyyy')} readOnly disabled />
                  </div>
 
                  {/* Monthly Fee */}
@@ -379,7 +379,7 @@ export default function AccountsPage() {
                             collectionHistory.map((item) => (
                                 <TableRow key={item.txId}>
                                     <TableCell>{/* Logic to get roll from item.stdId */}</TableCell>
-                                    <TableCell>{format(new Date(item.date), 'P', { locale: bn })}</TableCell>
+                                    <TableCell>{format(new Date(item.date), 'MM/dd/yyyy')}</TableCell>
                                     <TableCell>৳{item.details.monthly} ({/* month logic */})</TableCell>
                                     <TableCell>৳{item.details.exam} ({/* exam type logic */})</TableCell>
                                     <TableCell>৳{item.details.admission}</TableCell>

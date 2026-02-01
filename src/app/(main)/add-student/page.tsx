@@ -225,7 +225,7 @@ export default function AddStudentPage() {
                                 <PopoverTrigger asChild>
                                   <FormControl>
                                     <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                      {field.value ? format(field.value, "PPP", { locale: bn }) : <span>তারিখ বাছাই করুন</span>}
+                                      {field.value ? format(field.value, "MM/dd/yyyy") : <span>mm/dd/yyyy</span>}
                                       <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                     </Button>
                                   </FormControl>
@@ -426,7 +426,7 @@ export default function AddStudentPage() {
                                 <TableCell className="whitespace-nowrap">{student.f_name_en}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.m_name_bn}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.m_name_en}</TableCell>
-                                <TableCell className="whitespace-nowrap">{format(new Date(student.dob), 'P', { locale: bn })}</TableCell>
+                                <TableCell className="whitespace-nowrap">{format(new Date(student.dob), 'MM/dd/yyyy')}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.brn}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.f_nid}</TableCell>

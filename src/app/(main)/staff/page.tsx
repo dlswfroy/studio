@@ -130,7 +130,7 @@ export default function StaffPage() {
                                     <PopoverTrigger asChild>
                                       <FormControl>
                                         <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                          {field.value ? format(field.value, "PPP", { locale: bn }) : <span>তারিখ বাছাই করুন</span>}
+                                          {field.value ? format(field.value, "MM/dd/yyyy") : <span>mm/dd/yyyy</span>}
                                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                         </Button>
                                       </FormControl>
@@ -158,7 +158,7 @@ export default function StaffPage() {
                                     <PopoverTrigger asChild>
                                       <FormControl>
                                         <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                          {field.value ? format(field.value, "PPP", { locale: bn }) : <span>তারিখ বাছাই করুন</span>}
+                                          {field.value ? format(field.value, "MM/dd/yyyy") : <span>mm/dd/yyyy</span>}
                                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                         </Button>
                                       </FormControl>
@@ -234,8 +234,8 @@ export default function StaffPage() {
                                     <TableCell className="whitespace-nowrap">{staff.desig}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.edu}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.sub}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{format(new Date(staff.dob), 'P', { locale: bn })}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{format(new Date(staff.doj), 'P', { locale: bn })}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{format(new Date(staff.dob), 'MM/dd/yyyy')}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{format(new Date(staff.doj), 'MM/dd/yyyy')}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
                                             <Button variant="ghost" size="icon">

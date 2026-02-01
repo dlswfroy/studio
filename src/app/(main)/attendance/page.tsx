@@ -147,7 +147,7 @@ function AttendanceTaking() {
             <PopoverTrigger asChild>
               <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !selectedDate && 'text-muted-foreground' )}>
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {selectedDate ? format(selectedDate, 'PPP', { locale: bn }) : <span>তারিখ বাছাই করুন</span>}
+                {selectedDate ? format(selectedDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={selectedDate} onSelect={(d) => setSelectedDate(d || new Date())} initialFocus fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
@@ -257,7 +257,7 @@ function AttendanceReport() {
                         <PopoverTrigger asChild>
                           <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !startDate && 'text-muted-foreground' )}>
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {startDate ? format(startDate, 'PPP', { locale: bn }) : <span>শুরুর তারিখ</span>}
+                            {startDate ? format(startDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={startDate} onSelect={setStartDate} fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
@@ -266,7 +266,7 @@ function AttendanceReport() {
                         <PopoverTrigger asChild>
                           <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !endDate && 'text-muted-foreground' )}>
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {endDate ? format(endDate, 'PPP', { locale: bn }) : <span>শেষ তারিখ</span>}
+                            {endDate ? format(endDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={endDate} onSelect={setEndDate} fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
@@ -345,7 +345,7 @@ function AddHoliday() {
                         <PopoverTrigger asChild>
                             <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !holidayDate && 'text-muted-foreground')}>
                                 <CalendarIcon className="mr-2 h-4 w-4" />
-                                {holidayDate ? format(holidayDate, 'PPP', { locale: bn }) : <span>ছুটির তারিখ বাছাই করুন</span>}
+                                {holidayDate ? format(holidayDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={holidayDate} onSelect={setHolidayDate} fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
