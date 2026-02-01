@@ -799,28 +799,46 @@ export default function AddStudentPage() {
                     <TableHeader>
                         <TableRow>
                             <TableHead className="whitespace-nowrap">ছবি</TableHead>
-                            <TableHead className="whitespace-nowrap">ছাত্র আইডি</TableHead>
                             <TableHead className="whitespace-nowrap">রোল</TableHead>
                             <TableHead className="whitespace-nowrap">শ্রেণি</TableHead>
-                            <TableHead className="whitespace-nowrap">নাম (বাংলা)</TableHead>
+                            <TableHead className="whitespace-nowrap">নাম (বাংলায়)</TableHead>
+                            <TableHead className="whitespace-nowrap">নাম (ইংরেজিতে)</TableHead>
+                            <TableHead className="whitespace-nowrap">পিতার নাম (বাংলায়)</TableHead>
+                            <TableHead className="whitespace-nowrap">পিতার নাম (ইংরেজিতে)</TableHead>
+                            <TableHead className="whitespace-nowrap">মাতার নাম (বাংলায়)</TableHead>
+                            <TableHead className="whitespace-nowrap">মাতার নাম (ইংরেজিতে)</TableHead>
                             <TableHead className="whitespace-nowrap">জন্ম তারিখ</TableHead>
-                            <TableHead className="whitespace-nowrap">লিঙ্গ</TableHead>
+                            <TableHead className="whitespace-nowrap">জন্ম নিবন্ধন নম্বর</TableHead>
                             <TableHead className="whitespace-nowrap">মোবাইল</TableHead>
-                            <TableHead className="whitespace-nowrap">পিতার নাম</TableHead>
+                            <TableHead className="whitespace-nowrap">পিতার NID</TableHead>
+                            <TableHead className="whitespace-nowrap">মাতার NID</TableHead>
+                            <TableHead className="whitespace-nowrap">লিঙ্গ</TableHead>
+                            <TableHead className="whitespace-nowrap">ধর্ম</TableHead>
+                            <TableHead className="whitespace-nowrap">গ্রুপ</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান গ্রাম/ওয়ার্ড</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান ইউনিয়ন/পৌরসভা</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান ডাকঘর</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান উপজেলা</TableHead>
+                            <TableHead className="whitespace-nowrap">বর্তমান জেলা</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী গ্রাম/ওয়ার্ড</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী ইউনিয়ন/পৌরসভা</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী ডাকঘর</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী উপজেলা</TableHead>
+                            <TableHead className="whitespace-nowrap">স্থায়ী জেলা</TableHead>
                             <TableHead className="text-right whitespace-nowrap">অ্যাকশন</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {loadingStudents && (
                           <TableRow>
-                            <TableCell colSpan={10} className="h-24 text-center">
+                            <TableCell colSpan={28} className="h-24 text-center">
                               <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                             </TableCell>
                           </TableRow>
                         )}
                         {!loadingStudents && filteredStudents?.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
+                            <TableCell colSpan={28} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
                           </TableRow>
@@ -830,14 +848,32 @@ export default function AddStudentPage() {
                                 <TableCell>
                                 <Image src={student.photo || studentPhotoPlaceholder} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" data-ai-hint="student portrait" />
                                 </TableCell>
-                                <TableCell className="whitespace-nowrap font-mono">{student.id}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.roll}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.class}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.name_bn}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.dob}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.gender}</TableCell>
-                                <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.name_en}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.f_name_bn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.f_name_en}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.m_name_bn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.m_name_en}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.dob}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.brn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.f_nid}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.m_nid}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.gender}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.religion}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.group}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.vill}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.uni}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.post}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.upz}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.cur_addr.dist}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.vill}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.uni}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.post}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.upz}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.per_addr.dist}</TableCell>
                                 <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
                                     <Button variant="ghost" size="icon" onClick={() => handleEditClick(student)}>
