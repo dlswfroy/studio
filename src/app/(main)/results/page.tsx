@@ -145,12 +145,6 @@ function SubjectSelector({ value, onValueChange, subjects, placeholder, disabled
   );
 }
 
-const showPlaceholderToast = (featureName: string, toast: Function) => {
-    toast({
-        title: 'শীঘ্রই আসছে!',
-        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
-    });
-};
 
 // Sub-components for each tab
 
@@ -198,8 +192,7 @@ function MarksEntryJunior() {
 
   const onSubmit = (data: MarksEntryFormData) => {
     console.log({ class: selectedClass, subject: selectedSubject, marks: data.students });
-    showPlaceholderToast('ফলাফল সেভ', toast);
-    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
+    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে। এটি একটি ডেমো, আসল ডাটাবেজে সেভ হয়নি।` });
   };
 
   return (
@@ -324,8 +317,7 @@ function MarksEntrySenior() {
 
   const onSubmit = (data: MarksEntryFormData) => {
     console.log({ class: selectedClass, group: selectedGroup, subject: selectedSubject, marks: data.students });
-    showPlaceholderToast('ফলাফল সেভ', toast);
-    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
+    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে। এটি একটি ডেমো, আসল ডাটাবেজে সেভ হয়নি।` });
   };
   
   return (
@@ -591,9 +583,9 @@ function ResultsView() {
                                       <TableCell className="font-bold text-center">{res.meritPosition}</TableCell>
                                       <TableCell className="text-right">
                                           <div className="flex justify-end gap-2">
-                                              <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট', toast)}><Edit className="h-4 w-4" /></Button>
-                                              <Button variant="ghost" size="icon" className="text-destructive" onClick={() => showPlaceholderToast('ডিলিট', toast)}><Trash2 className="h-4 w-4" /></Button>
-                                              <Button variant="outline" size="sm" onClick={() => showPlaceholderToast('PDF ডাউনলোড', toast)}><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
+                                              <Button variant="ghost" size="icon" onClick={() => toast({ title: 'শীঘ্রই আসছে!', description: 'নম্বর সেভ করার ব্যবস্থা তৈরি হলে এই ফিচারটি যোগ করা হবে।' })}><Edit className="h-4 w-4" /></Button>
+                                              <Button variant="ghost" size="icon" className="text-destructive" onClick={() => toast({ title: 'শীঘ্রই আসছে!', description: 'নম্বর সেভ করার ব্যবস্থা তৈরি হলে এই ফিচারটি যোগ করা হবে।' })}><Trash2 className="h-4 w-4" /></Button>
+                                              <Button variant="outline" size="sm" onClick={() => toast({ title: 'শীঘ্রই আসছে!', description: 'মার্কশিট প্রিন্ট ও ডাউনলোড করার ফিচারটি নির্মাণাধীন।' })}><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
                                           </div>
                                       </TableCell>
                                   </TableRow>
@@ -625,8 +617,7 @@ function MarksheetPrint() {
         }
         // REAL APP: Fetch marksheet data for the student
         // setMarksheetData(fetchedData);
-        showPlaceholderToast('মার্কশিট অনুসন্ধান', toast);
-        toast({ title: 'মার্কশিট পাওয়া যায়নি (সিমুলেশন)', description: 'এই শিক্ষার্থীর জন্য কোনো ডেটা নেই।', variant: 'destructive' });
+        toast({ title: 'মার্কশিট পাওয়া যায়নি (সিমুলেশন)', description: 'এই শিক্ষার্থীর জন্য কোনো সেভ করা ডেটা নেই। এটি একটি ডেমো।', variant: 'destructive' });
     }
 
     return (
@@ -656,7 +647,7 @@ function MarksheetPrint() {
                         {/* Student Details */}
                         {/* Results Table */}
                         <div className="flex justify-end">
-                            <Button onClick={() => showPlaceholderToast('প্রিন্ট', toast)}><Printer className="mr-2" /> প্রিন্ট করুন</Button>
+                            <Button onClick={() => window.print()}><Printer className="mr-2" /> প্রিন্ট করুন</Button>
                         </div>
                     </div>
                 ) : (
