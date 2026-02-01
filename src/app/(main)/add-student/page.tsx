@@ -5,7 +5,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch } from 'firebase/firestore';
+import { format } from 'date-fns';
+import * as XLSX from 'xlsx';
+
 
 import { Button } from '@/components/ui/button';
 import {
@@ -96,6 +99,11 @@ export default function AddStudentPage() {
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  
+  const [parsedStudents, setParsedStudents] = useState<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[]>([]);
+  const [isExcelUploadDialogOpen, setIsExcelUploadDialogOpen] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+
 
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
@@ -220,12 +228,150 @@ export default function AddStudentPage() {
     setEditingStudent(student);
     setIsEditDialogOpen(true);
   }
-  
-  const showPlaceholderToast = (featureName: string) => {
-    toast({
-        title: 'শীঘ্রই আসছে!',
-        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+
+  const handleExcelFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            try {
+                const data = event.target?.result;
+                const workbook = XLSX.read(data, { type: 'binary', cellDates: true });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const json = XLSX.utils.sheet_to_json(worksheet);
+                
+                const studentsToUpload = json.map((row: any): Partial<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>> => ({
+                    roll: String(row['রোল'] || ''),
+                    class: String(row['শ্রেণি'] || ''),
+                    name_bn: String(row['নাম (বাংলা)'] || ''),
+                    name_en: String(row['নাম (ইংরেজি)'] || ''),
+                    f_name_bn: String(row['পিতার নাম (বাংলা)'] || ''),
+                    f_name_en: String(row['পিতার নাম (ইংরেজি)'] || ''),
+                    m_name_bn: String(row['মাতার নাম (বাংলা)'] || ''),
+                    m_name_en: String(row['মাতার নাম (ইংরেজি)'] || ''),
+                    dob: row['জন্ম তারিখ'] instanceof Date ? format(row['জন্ম তারিখ'], 'MM/dd/yyyy') : String(row['জন্ম তারিখ'] || ''),
+                    brn: String(row['জন্ম নিবন্ধন নম্বর'] || ''),
+                    mobile: String(row['মোবাইল'] || ''),
+                    f_nid: String(row['পিতার NID'] || ''),
+                    m_nid: String(row['মাতার NID'] || ''),
+                    gender: row['লিঙ্গ'],
+                    religion: row['ধর্ম'],
+                    group: row['গ্রুপ'] || 'প্রযোজ্য নয়',
+                    cur_addr: {
+                        vill: String(row['বর্তমান গ্রাম'] || ''),
+                        uni: String(row['বর্তমান ইউনিয়ন'] || ''),
+                        post: String(row['বর্তমান ডাকঘর'] || ''),
+                        upz: String(row['বর্তমান উপজেলা'] || ''),
+                        dist: String(row['বর্তমান জেলা'] || ''),
+                    },
+                    per_addr: {
+                        vill: String(row['স্থায়ী গ্রাম'] || row['বর্তমান গ্রাম'] || ''),
+                        uni: String(row['স্থায়ী ইউনিয়ন'] || row['বর্তমান ইউনিয়ন'] || ''),
+                        post: String(row['স্থায়ী ডাকঘর'] || row['বর্তমান ডাকঘর'] || ''),
+                        upz: String(row['স্থায়ী উপজেলা'] || row['বর্তমান উপজেলা'] || ''),
+                        dist: String(row['স্থায়ী জেলা'] || row['বর্তমান জেলা'] || ''),
+                    },
+                    photo: studentPhotoPlaceholder,
+                }));
+
+                const validatedStudents: Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[] = [];
+                const errors: string[] = [];
+
+                studentsToUpload.forEach((student, index) => {
+                    const result = studentSchema.safeParse(student);
+                    if (result.success) {
+                        validatedStudents.push(result.data as any);
+                    } else {
+                        const errorIssues = result.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ');
+                        errors.push(`সারি ${index + 2}: ${errorIssues}`);
+                    }
+                });
+
+                if (errors.length > 0) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'ফাইল ভ্যালিডেশনে সমস্যা',
+                        description: (
+                          <div>
+                            <p>ফাইলে কিছু ভুল আছে। প্রথম কয়েকটি ভুল:</p>
+                            <ul className="mt-2 list-disc list-inside">
+                              {errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+                            </ul>
+                          </div>
+                        ),
+                        duration: 12000,
+                    });
+                    return;
+                }
+
+                if (validatedStudents.length === 0) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'কোনো সঠিক তথ্য পাওয়া যায়নি',
+                        description: 'আপনার এক্সেল ফাইলটি সঠিক ফরম্যাটে আছে কিনা এবং তাতে ডেটা আছে কিনা তা পরীক্ষা করুন।',
+                    });
+                    return;
+                }
+                
+                setParsedStudents(validatedStudents);
+                setIsExcelUploadDialogOpen(true);
+
+            } catch (error) {
+                console.error(error);
+                toast({
+                    variant: 'destructive',
+                    title: 'ফাইল পড়তে সমস্যা',
+                    description: 'ফাইলটি পড়তে একটি সমস্যা হয়েছে। ফাইলটি কি একটি সঠিক এক্সেল ফাইল?',
+                });
+            } finally {
+                if(e.target) e.target.value = '';
+            }
+        };
+        reader.readAsBinaryString(file);
+    }
+  };
+
+  const handleConfirmUpload = async () => {
+    if (!firestore || !studentsCollection || parsedStudents.length === 0) return;
+
+    setIsUploading(true);
+    const batch = writeBatch(firestore);
+
+    parsedStudents.forEach((studentData) => {
+        const studentDocRef = doc(collection(firestore, 'students'));
+        batch.set(studentDocRef, {
+            ...studentData,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        });
     });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'সফলভাবে আপলোড হয়েছে',
+            description: `${parsedStudents.length} জন শিক্ষার্থীর তথ্য সফলভাবে যোগ করা হয়েছে।`,
+        });
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'আপলোড ব্যর্থ হয়েছে',
+            description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+        });
+    } finally {
+        setIsUploading(false);
+        setIsExcelUploadDialogOpen(false);
+        setParsedStudents([]);
+    }
+  };
+
+  const handleDownloadSample = () => {
+      const headers = ['রোল', 'শ্রেণি', 'নাম (বাংলা)', 'নাম (ইংরেজি)', 'পিতার নাম (বাংলা)', 'পিতার নাম (ইংরেজি)', 'মাতার নাম (বাংলা)', 'মাতার নাম (ইংরেজি)', 'জন্ম তারিখ', 'জন্ম নিবন্ধন নম্বর', 'মোবাইল', 'পিতার NID', 'মাতার NID', 'লিঙ্গ', 'ধর্ম', 'গ্রুপ', 'বর্তমান গ্রাম', 'বর্তমান ইউনিয়ন', 'বর্তমান ডাকঘর', 'বর্তমান উপজেলা', 'বর্তমান জেলা', 'স্থায়ী গ্রাম', 'স্থায়ী ইউনিয়ন', 'স্থায়ী ডাকঘর', 'স্থায়ী উপজেলা', 'স্থায়ী জেলা'];
+      const ws = XLSX.utils.json_to_sheet([{}], { header: headers });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "ছাত্র তালিকা");
+      XLSX.writeFile(wb, "student_upload_sample.xlsx");
   };
 
   const filteredStudents = useMemo(() => {
@@ -512,17 +658,60 @@ export default function AddStudentPage() {
           </Form>
         </DialogContent>
       </Dialog>
+      
+      {/* Excel Upload Confirmation Dialog */}
+       <Dialog open={isExcelUploadDialogOpen} onOpenChange={setIsExcelUploadDialogOpen}>
+          <DialogContent className="sm:max-w-4xl">
+              <DialogHeader>
+                  <DialogTitle>শিক্ষার্থী আপলোড নিশ্চিতকরণ</DialogTitle>
+                  <DialogDescription>
+                      নিচে দেখানো {parsedStudents.length} জন শিক্ষার্থীর তথ্য আপলোড করা হবে। অনুগ্রহ করে নিশ্চিত করুন।
+                  </DialogDescription>
+              </DialogHeader>
+              <div className="max-h-[60vh] overflow-y-auto">
+                  <Table>
+                      <TableHeader>
+                          <TableRow>
+                              <TableHead>রোল</TableHead>
+                              <TableHead>নাম (বাংলা)</TableHead>
+                              <TableHead>শ্রেণি</TableHead>
+                              <TableHead>পিতার নাম</TableHead>
+                              <TableHead>মোবাইল</TableHead>
+                          </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                          {parsedStudents.map((student, index) => (
+                              <TableRow key={index}>
+                                  <TableCell>{student.roll}</TableCell>
+                                  <TableCell>{student.name_bn}</TableCell>
+                                  <TableCell>{student.class}</TableCell>
+                                  <TableCell>{student.f_name_bn}</TableCell>
+                                  <TableCell>{student.mobile}</TableCell>
+                              </TableRow>
+                          ))}
+                      </TableBody>
+                  </Table>
+              </div>
+              <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsExcelUploadDialogOpen(false)}>বাতিল</Button>
+                  <Button onClick={handleConfirmUpload} disabled={isUploading}>
+                      {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      আপলোড নিশ্চিত করুন
+                  </Button>
+              </DialogFooter>
+          </DialogContent>
+      </Dialog>
 
       <div className="mt-12">
         <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between">
                 <div>
                   <CardTitle className="flex items-center"><List className="mr-2"/> সকল শিক্ষার্থীর তালিকা</CardTitle>
                   <CardDescription>এখানে সকল শিক্ষার্থীর তথ্য দেখুন, সম্পাদনা বা বাতিল করুন।</CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 mt-4 md:mt-0">
                     <Select value={selectedClassFilter} onValueChange={setSelectedClassFilter}>
-                        <SelectTrigger className="w-[180px]">
+                        <SelectTrigger className="w-full md:w-[180px]">
                             <SelectValue placeholder="শ্রেণি ফিল্টার" />
                         </SelectTrigger>
                         <SelectContent>
@@ -534,8 +723,14 @@ export default function AddStudentPage() {
                             <SelectItem value="10">দশম</SelectItem>
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" onClick={() => showPlaceholderToast('PDF ডাউনলোড')}><Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড</Button>
-                    <Button variant="outline" onClick={() => showPlaceholderToast('Excel আপলোড')}><FileUp className="mr-2 h-4 w-4"/> Excel আপলোড</Button>
+                    <Button variant="outline" onClick={() => {}} disabled><Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড</Button>
+                     <Button variant="outline" asChild>
+                        <label htmlFor="excel-upload" className="cursor-pointer">
+                            <FileUp className="mr-2 h-4 w-4"/> Excel আপলোড
+                        </label>
+                    </Button>
+                    <Input id="excel-upload" type="file" className="hidden" accept=".xlsx, .xls" onChange={handleExcelFileChange} />
+                    <Button variant="link" onClick={handleDownloadSample} className="p-0 h-auto">নমুনা ফাইল</Button>
                 </div>
             </CardHeader>
             <CardContent>
