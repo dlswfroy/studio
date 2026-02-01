@@ -728,6 +728,12 @@ export default function AccountsPage() {
       {/* Receipt Dialog */}
       <Dialog open={isReceiptDialogOpen} onOpenChange={setIsReceiptDialogOpen}>
         <DialogContent className="sm:max-w-lg p-0" id="printable-receipt">
+            <DialogHeader className="sr-only">
+              <DialogTitle>আদায় রসিদ</DialogTitle>
+              <DialogDescription>
+                {receiptData?.studentName} এর ফি আদায়ের রসিদ।
+              </DialogDescription>
+            </DialogHeader>
             <div className="p-6 space-y-4">
                 <div className="text-center space-y-2">
                     <Image src={config.logo} alt="School Logo" width={60} height={60} className="mx-auto rounded-full" data-ai-hint="school logo" />
@@ -758,31 +764,31 @@ export default function AccountsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {receiptData?.monthly_fee > 0 && (
+                            {!!receiptData?.monthly_fee && (
                                 <TableRow>
                                     <TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell>
                                     <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee)}</TableCell>
                                 </TableRow>
                             )}
-                            {receiptData?.exam_fee > 0 && (
+                            {!!receiptData?.exam_fee && (
                                 <TableRow>
                                     <TableCell>পরীক্ষার ফি ({receiptData.exam_fee_type})</TableCell>
                                     <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee)}</TableCell>
                                 </TableRow>
                             )}
-                            {receiptData?.admission_fee > 0 && (
+                            {!!receiptData?.admission_fee && (
                                 <TableRow>
                                     <TableCell>ভর্তি ফি</TableCell>
                                     <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell>
                                 </TableRow>
                             )}
-                            {receiptData?.session_charge > 0 && (
+                            {!!receiptData?.session_charge && (
                                 <TableRow>
                                     <TableCell>সেশন চার্জ</TableCell>
                                     <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_charge)}</TableCell>
                                 </TableRow>
                             )}
-                            {receiptData?.others_fee > 0 && (
+                            {!!receiptData?.others_fee && (
                                 <TableRow>
                                     <TableCell>অন্যান্য ফি</TableCell>
                                     <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell>
