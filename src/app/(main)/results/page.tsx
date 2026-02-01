@@ -244,7 +244,7 @@ function MarksEntryJunior() {
                 mcq: existingMarks?.mcq ?? ''
             };
         });
-        replace(studentsForForm);
+        replace(studentsForForm as any);
 
         if(students.length === 0) {
            toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণির জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
@@ -423,7 +423,7 @@ function MarksEntrySenior() {
             const existingMarks = existingResult?.subjects?.[selectedSubject];
             return { id: s.id, roll: s.roll, name: s.name_bn, written: existingMarks?.written ?? '', mcq: existingMarks?.mcq ?? '', practical: existingMarks?.practical ?? '' };
         });
-        replace(studentsForForm);
+        replace(studentsForForm as any);
 
          if(students.length === 0) {
            toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণি বা শাখার জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
@@ -702,7 +702,7 @@ function ResultsView() {
           mcq: result.subjects[subName]?.mcq ?? '',
           practical: result.subjects[subName]?.practical ?? '',
       }));
-      editForm.reset({ subjects: subjectArray });
+      editForm.reset({ subjects: subjectArray as any });
       setIsEditDialogOpen(true);
     };
 
@@ -1058,30 +1058,123 @@ function ResultsView() {
 
 function MarksheetPrint() {
     const { toast } = useToast();
+    const firestore = useFirestore();
+    const { config: schoolConfig } = useSchoolConfig();
+
     const [selectedClass, setSelectedClass] = useState('');
     const [selectedExam, setSelectedExam] = useState('');
     const [rollNumber, setRollNumber] = useState('');
-    const [marksheetData, setMarksheetData] = useState<any>(null);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const handleSearchMarksheet = () => {
+    const [marksheetData, setMarksheetData] = useState<Result | null>(null);
+    const [studentForMarksheet, setStudentForMarksheet] = useState<Student | null>(null);
+    const [subjectsForTable, setSubjectsForTable] = useState<string[]>([]);
+
+    const getOverallGrade = (gpa: number) => {
+        if (gpa === 5) return 'A+';
+        if (gpa >= 4) return 'A';
+        if (gpa >= 3.5) return 'A-';
+        if (gpa >= 3) return 'B';
+        if (gpa >= 2) return 'C';
+        if (gpa >= 1) return 'D';
+        return 'F';
+    };
+
+    const handleSearchMarksheet = async () => {
         if (!selectedClass || !rollNumber || !selectedExam) {
             toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, পরীক্ষা ও রোল নম্বর দিন।' });
             return;
         }
-        // REAL APP: Fetch marksheet data for the student
-        // setMarksheetData(fetchedData);
-        toast({ title: 'মার্কশিট পাওয়া যায়নি', description: 'এই শিক্ষার্থীর জন্য কোনো সেভ করা ডেটা নেই। অনুগ্রহ করে প্রথমে নম্বর ইনপুট দিন।', variant: 'destructive' });
-    }
+        if (!firestore) return;
+
+        setIsLoading(true);
+        setMarksheetData(null);
+        setStudentForMarksheet(null);
+
+        try {
+            const studentQuery = query(collection(firestore, 'students'), where('class', '==', selectedClass), where('roll', '==', rollNumber));
+            const studentSnapshot = await getDocs(studentQuery);
+
+            if (studentSnapshot.empty) {
+                toast({ variant: 'destructive', title: 'শিক্ষার্থী পাওয়া যায়নি', description: 'এই রোল নম্বরের কোনো শিক্ষার্থী এই শ্রেণিতে নেই।' });
+                setIsLoading(false);
+                return;
+            }
+            const student = { id: studentSnapshot.docs[0].id, ...studentSnapshot.docs[0].data() } as Student;
+            setStudentForMarksheet(student);
+
+            const resultId = `${selectedExam}_${student.id}`;
+            const resultDocRef = doc(firestore, 'results', resultId);
+            const resultDoc = await getDoc(resultDocRef);
+
+            if (!resultDoc.exists()) {
+                toast({ variant: 'destructive', title: 'ফলাফল পাওয়া যায়নি', description: 'এই শিক্ষার্থীর জন্য নির্বাচিত পরীক্ষার কোনো ফলাফল সেভ করা নেই।' });
+                setIsLoading(false);
+                return;
+            }
+
+            const resultData = { id: resultDoc.id, ...resultDoc.data() } as Result;
+
+            const isSenior = seniorClasses.includes(student.class);
+            let studentSubjects: string[] = [];
+            if (isSenior) {
+                const common = subjects.commonSenior;
+                if (student.group === 'বিজ্ঞান') studentSubjects = [...common, ...subjects.science];
+                else if (student.group === 'মানবিক') studentSubjects = [...common, ...subjects.humanities];
+            } else {
+                studentSubjects = subjects.junior;
+            }
+            setSubjectsForTable(studentSubjects);
+
+            let totalMarks = 0;
+            let totalPoints = 0;
+            let subjectCount = 0;
+            const failedSubjectsCount = studentSubjects.reduce((acc, subject) => {
+                const subjectMark = resultData.subjects[subject];
+                if (subjectMark) {
+                    subjectCount++;
+                    totalMarks += subjectMark.total;
+                    totalPoints += subjectMark.point;
+                    if (subjectMark.grade === 'F') {
+                        return acc + 1;
+                    }
+                }
+                return acc;
+            }, 0);
+
+            const isFail = failedSubjectsCount > 0;
+            const gpa = isFail || subjectCount === 0 ? 0.0 : totalPoints / subjectCount;
+            const finalGrade = getOverallGrade(gpa);
+            const status = isFail ? 'ফেল' : 'পাস';
+
+            const processedResult = {
+                ...resultData,
+                totalMarks,
+                gpa,
+                finalGrade,
+                status,
+            };
+
+            setMarksheetData(processedResult as Result);
+            toast({ title: "মার্কশিট পাওয়া গেছে", description: `${student.name_bn}-এর মার্কশিট লোড হয়েছে।` });
+
+        } catch (e) {
+            console.error("Error searching for marksheet:", e);
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'মার্কশিট খোঁজার সময় একটি সমস্যা হয়েছে।' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     return (
-         <Card>
+        <Card>
             <CardHeader>
                 <CardTitle>মার্কশিট প্রিন্ট করুন</CardTitle>
                 <CardDescription>শ্রেণি, পরীক্ষা ও রোল নম্বর দিয়ে নির্দিষ্ট শিক্ষার্থীর মার্কশিট দেখুন ও প্রিন্ট করুন।</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                     <Select onValueChange={setSelectedClass} value={selectedClass}>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-4 printable-marksheet-footer">
+                    <Select onValueChange={setSelectedClass} value={selectedClass}>
                         <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
                         <SelectContent>
                             {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
@@ -1094,21 +1187,121 @@ function MarksheetPrint() {
                         </SelectContent>
                     </Select>
                     <Input placeholder="রোল নম্বর দিন" value={rollNumber} onChange={e => setRollNumber(e.target.value)} />
-                    <Button onClick={handleSearchMarksheet} className="md:col-span-1"><Search className="mr-2"/> মার্কশিট খুঁজুন</Button>
+                    <Button onClick={handleSearchMarksheet} disabled={isLoading} className="md:col-span-1">
+                        {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2"/>} 
+                        মার্কশিট খুঁজুন
+                    </Button>
                 </div>
-                
-                {marksheetData ? (
-                    <div className="rounded-lg border p-6 space-y-6">
-                        {/* Marksheet design will go here, styled like a board marksheet */}
-                        <div className="text-center">
-                            <h3 className="font-bold text-lg">মার্কশিট</h3>
-                        </div>
-                        {/* Student Details */}
-                        {/* Results Table */}
-                        <div className="flex justify-end">
-                            <Button onClick={() => window.print()}><Printer className="mr-2" /> প্রিন্ট করুন</Button>
+
+                {isLoading ? (
+                    <div className="flex justify-center items-center h-40"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></div>
+                ) : marksheetData && studentForMarksheet ? (
+                    <>
+                    <div className="rounded-lg border" id="printable-marksheet">
+                        <div className="p-8 space-y-6">
+                            <div className="text-center space-y-2">
+                                <Image src={schoolConfig.logo} alt="School Logo" width={80} height={80} className="mx-auto rounded-full" data-ai-hint="school logo" />
+                                <h2 className="text-3xl font-bold font-headline text-primary">{schoolConfig.name}</h2>
+                                <p className="text-sm text-muted-foreground">{schoolConfig.addr}</p>
+                                <h3 className="font-bold text-xl border-y-2 border-primary py-2 mt-4 text-primary">একাডেমিক ট্রান্সক্রিপ্ট / মার্কশিট</h3>
+                                <p className="font-semibold text-lg">{marksheetData.examType}</p>
+                            </div>
+                            
+                            <Table className="text-sm border">
+                            <TableBody>
+                                <TableRow>
+                                <TableCell className="font-semibold">ছাত্র/ছাত্রীর নাম</TableCell>
+                                <TableCell className="font-bold">{marksheetData.studentName}</TableCell>
+                                <TableCell className="font-semibold">শ্রেণি</TableCell>
+                                <TableCell>{classOptions.find(c => c.value === marksheetData.classId)?.label}</TableCell>
+                                </TableRow>
+                                <TableRow>
+                                <TableCell className="font-semibold">পিতার নাম</TableCell>
+                                <TableCell>{studentForMarksheet?.f_name_bn}</TableCell>
+                                <TableCell className="font-semibold">রোল নং</TableCell>
+                                <TableCell>{marksheetData.roll}</TableCell>
+                                </TableRow>
+                                <TableRow>
+                                <TableCell className="font-semibold">মাতার নাম</TableCell>
+                                <TableCell>{studentForMarksheet?.m_name_bn}</TableCell>
+                                <TableCell className="font-semibold">শাখা</TableCell>
+                                <TableCell>{marksheetData.group}</TableCell>
+                                </TableRow>
+                            </TableBody>
+                            </Table>
+
+                            <div>
+                                <Table className="mt-2 text-sm border">
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="font-bold">বিষয় কোড</TableHead>
+                                            <TableHead className="font-bold">বিষয়</TableHead>
+                                            <TableHead className="font-bold text-center">লিখিত</TableHead>
+                                            <TableHead className="font-bold text-center">বহুনির্বাচনী</TableHead>
+                                            <TableHead className="font-bold text-center">ব্যবহারিক</TableHead>
+                                            <TableHead className="font-bold text-center">মোট নম্বর</TableHead>
+                                            <TableHead className="font-bold text-center">লেটার গ্রেড</TableHead>
+                                            <TableHead className="font-bold text-center">গ্রেড পয়েন্ট</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {subjectsForTable.map((sub, index) => {
+                                            const subjectData = marksheetData.subjects[sub];
+                                            return subjectData ? (
+                                                <TableRow key={sub}>
+                                                    <TableCell>{101 + index}</TableCell>
+                                                    <TableCell>{sub}</TableCell>
+                                                    <TableCell className="text-center">{subjectData.written ?? '-'}</TableCell>
+                                                    <TableCell className="text-center">{subjectData.mcq ?? '-'}</TableCell>
+                                                    <TableCell className="text-center">{subjectData.practical ?? '-'}</TableCell>
+                                                    <TableCell className="text-center font-semibold">{subjectData.total}</TableCell>
+                                                    <TableCell className="text-center font-semibold">{subjectData.grade}</TableCell>
+                                                    <TableCell className="text-center font-semibold">{subjectData.point.toFixed(2)}</TableCell>
+                                                </TableRow>
+                                            ) : null;
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                            
+                            <div className="grid grid-cols-3 gap-4">
+                            <Card className="col-span-3 lg:col-span-2">
+                                <CardHeader className="p-4"><CardTitle className="text-base">ফলাফলের সারসংক্ষেপ</CardTitle></CardHeader>
+                                <CardContent className="p-4">
+                                    <Table>
+                                    <TableBody>
+                                        <TableRow><TableCell>মোট নম্বর:</TableCell><TableCell className="font-bold">{marksheetData.totalMarks}</TableCell></TableRow>
+                                        <TableRow><TableCell>গ্রেড পয়েন্ট এভারেজ (GPA):</TableCell><TableCell className="font-bold">{marksheetData.gpa.toFixed(2)}</TableCell></TableRow>
+                                        <TableRow><TableCell>ফলাফল:</TableCell><TableCell className="font-bold">{marksheetData.status}</TableCell></TableRow>
+                                    </TableBody>
+                                    </Table>
+                                </CardContent>
+                            </Card>
+                            <Card className="col-span-3 lg:col-span-1 flex flex-col justify-center items-center bg-muted/50">
+                                    <CardContent className="p-4 text-center">
+                                        <p className="text-muted-foreground"> চূড়ান্ত গ্রেড</p>
+                                        <p className="text-6xl font-bold text-primary">{marksheetData.finalGrade}</p>
+                                    </CardContent>
+                            </Card>
+                            </div>
+
+                            <div className="flex justify-between pt-16 text-sm">
+                                <div className="w-48 text-center">
+                                    <hr className="border-t border-dashed border-foreground mb-1" />
+                                    <p>শ্রেণি শিক্ষকের স্বাক্ষর</p>
+                                </div>
+                                <div className="w-48 text-center">
+                                    <hr className="border-t border-dashed border-foreground mb-1" />
+                                    <p>প্রধান শিক্ষকের স্বাক্ষর</p>
+                                </div>
+                            </div>
+                            <p className="text-center text-xs text-muted-foreground pt-4">প্রকাশের তারিখ: {format(new Date(), 'dd/MM/yyyy')}</p>
                         </div>
                     </div>
+                     <div className="flex justify-end pt-6 printable-marksheet-footer">
+                        <Button onClick={() => window.print()}><Printer className="mr-2" /> প্রিন্ট করুন</Button>
+                    </div>
+                    </>
                 ) : (
                     <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
                         <p>শিক্ষার্থীর মার্কশিট এখানে প্রদর্শিত হবে।</p>
@@ -1118,6 +1311,7 @@ function MarksheetPrint() {
         </Card>
     );
 }
+
 
 
 export default function ResultsPage() {
