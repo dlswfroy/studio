@@ -46,7 +46,7 @@
       "description": "Represents a staff member of the school.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
+        "uid": { "type": "string", "description": "The user's unique ID from Firebase Authentication." },
         "name": { "type": "string" },
         "desig": { "type": "string" },
         "edu": { "type": "string" },
@@ -58,7 +58,7 @@
         "isVerified": { "type": "boolean" },
         "permissions": { "type": "array", "items": { "type": "string" } }
       },
-      "required": ["name", "desig", "edu", "sub", "dob", "doj", "email"]
+      "required": ["uid", "name", "desig", "edu", "sub", "dob", "doj", "email"]
     },
     "Collection": {
       "title": "Collection",
@@ -153,7 +153,6 @@
       "description": "Global settings for the application.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
         "isLocked": { "type": "boolean" },
         "adminEmail": { "type": "string", "format": "email", "description": "The primary admin's email address for login." }
       },
@@ -170,7 +169,7 @@
     },
     "/staff/{staffId}": {
       "schema": { "$ref": "#/entities/Staff" },
-      "description": "Stores individual staff documents."
+      "description": "Stores individual staff documents. The document ID is the staff's Firebase Auth UID."
     },
     "/collections/{collectionId}": {
       "schema": { "$ref": "#/entities/Collection" },
@@ -190,7 +189,7 @@
     },
     "/systemConfig/{configId}": {
       "schema": { "$ref": "#/entities/SystemConfig" },
-      "description": "Stores global system configuration, like admin credentials and system lock status."
+      "description": "Stores global system configuration, like admin credentials and system lock status. Should only contain one document with ID 'main'."
     }
   }
 }

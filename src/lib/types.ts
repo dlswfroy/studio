@@ -50,7 +50,7 @@ export type Address = {
 };
 
 export type Staff = {
-  id: string; // This is the Firestore document ID
+  id: string; // This is the Firestore document ID, should be same as uid
   uid: string; // This is the Firebase Auth user ID
   name: string;
   desig: string;

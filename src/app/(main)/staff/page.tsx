@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -200,7 +199,7 @@ export default function StaffPage() {
     if (!firestore || !editingStaff) return;
 
     try {
-      const staffDocRef = doc(firestore, 'staff', editingStaff.uid);
+      const staffDocRef = doc(firestore, 'staff', editingStaff.id);
       const dataToUpdate = {
         ...data,
         photo: data.photo || staffPhotoPlaceholder,
@@ -227,7 +226,7 @@ export default function StaffPage() {
      try {
         // This is a simplified deletion. In a real app, you'd use a Firebase Function
         // to delete the user from Firebase Auth as well.
-        await deleteDoc(doc(firestore, 'staff', staff.uid));
+        await deleteDoc(doc(firestore, 'staff', staff.id));
         toast({
             title: 'সফলভাবে মুছে ফেলা হয়েছে',
             description: 'স্টাফের তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে। অথেন্টিকেশন থেকে সরাতে অ্যাডমিনের সাহায্য লাগবে।',

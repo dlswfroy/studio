@@ -10,8 +10,8 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore } from "@/firebase";
-import { collection, doc, getDoc } from "firebase/firestore";
+import { useFirestore, useAuth } from "@/firebase";
+import { doc, getDoc } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 
@@ -20,6 +20,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const firestore = useFirestore();
+  const auth = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,13 +42,12 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoggingIn(true);
 
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
+    if (!firestore || !auth) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ বা প্রমাণীকরণ পরিষেবা লোড করা যায়নি।' });
       setIsLoggingIn(false);
       return;
     }
 
-    const auth = getAuth();
     if (!email || !password) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইমেল এবং পাসওয়ার্ড দিন।' });
       setIsLoggingIn(false);
@@ -91,7 +91,6 @@ export default function LoginPage() {
       // 5. If not locked and not admin, it must be a staff member. Find their details.
       const staffDocRef = doc(firestore, 'staff', user.uid);
       const staffDoc = await getDoc(staffDocRef);
-
 
       if (!staffDoc.exists()) {
         await auth.signOut();

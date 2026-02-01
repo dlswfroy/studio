@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -131,7 +130,6 @@ function InstitutionSettings() {
 function AdminControl() {
   const { toast } = useToast();
   const firestore = useFirestore();
-  const auth = useAuth();
 
   const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
   const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
@@ -153,7 +151,7 @@ function AdminControl() {
     }
   }, [systemConfig, loadingConfig]);
 
-  const handleUpdateConfig = async (updateData: Partial<SystemConfig>) => {
+  const handleUpdateConfig = async (updateData: Partial<Omit<SystemConfig, 'id'>>) => {
     if (!configRef) return;
     try {
       await setDoc(configRef, updateData, { merge: true });
@@ -319,7 +317,7 @@ function PermissionsTable() {
           </TableHeader>
           <TableBody>
              {loadingStaff ? (
-                <TableRow key="loading-row">
+                <TableRow>
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
@@ -342,7 +340,7 @@ function PermissionsTable() {
                   </TableRow>
                 ))
             ) : (
-                <TableRow key="empty-row">
+                <TableRow>
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center text-muted-foreground">
                        স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'শিক্ষক ও কর্মচারী' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>
