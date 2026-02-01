@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, getDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
 
@@ -110,7 +110,7 @@ export default function AddStudentPage() {
 
   const firestore = useFirestore();
   const studentsCollection = firestore ? collection(firestore, 'students') : null;
-  const studentsQuery = studentsCollection ? query(studentsCollection, orderBy('createdAt', 'desc')) : null;
+  const studentsQuery = studentsCollection ? query(studentsCollection) : null;
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 
