@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -31,10 +31,11 @@ import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useFirestore, useCollection } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
-import type { Student, Collection } from '@/lib/types';
+import type { Student, Collection, Attendance } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 const classOptions = [
   { value: '6', label: 'ষষ্ঠ' },
@@ -57,6 +58,9 @@ export default function StudentsPage() {
   
   const collectionsQuery = useMemo(() => (firestore ? query(collection(firestore, 'collections'), orderBy('date', 'desc')) : null), [firestore]);
   const { data: allCollections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
+  
+  const attendanceQuery = useMemo(() => (firestore ? collection(firestore, 'attendance') : null), [firestore]);
+  const { data: allAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
 
   const filteredStudents = useMemo(() => {
@@ -79,6 +83,57 @@ export default function StudentsPage() {
     return allCollections.filter(c => studentIds.includes(c.studentId));
   }, [allCollections, filteredStudents]);
   
+  const [attendanceReport, setAttendanceReport] = useState<any[]>([]);
+  const [isAttendanceLoading, setIsAttendanceLoading] = useState(true);
+
+  useEffect(() => {
+    if (loadingAttendance || isLoading) {
+        setIsAttendanceLoading(true);
+        return;
+    }
+    if (!filteredStudents || !allAttendance) {
+        setAttendanceReport([]);
+        setIsAttendanceLoading(false);
+        return;
+    }
+
+    setIsAttendanceLoading(true);
+
+    const attendanceByClass = allAttendance.reduce((acc, record) => {
+        if (!acc[record.classId]) {
+            acc[record.classId] = [];
+        }
+        acc[record.classId].push(record);
+        return acc;
+    }, {} as { [key: string]: Attendance[] });
+
+    const report = filteredStudents.map(student => {
+        const classAttendanceRecords = attendanceByClass[student.class] || [];
+        const totalWorkingDays = classAttendanceRecords.length;
+
+        const presentDays = classAttendanceRecords.reduce((count, record) => {
+            if (record.studentStatus[student.id] === 'present') {
+                return count + 1;
+            }
+            return count;
+        }, 0);
+
+        const percentage = totalWorkingDays > 0 ? Math.round((presentDays / totalWorkingDays) * 100) : 0;
+
+        return {
+            id: student.id,
+            roll: student.roll,
+            name: student.name_bn,
+            totalWorkingDays,
+            presentDays,
+            percentage,
+        };
+    });
+
+    setAttendanceReport(report);
+    setIsAttendanceLoading(false);
+  }, [filteredStudents, allAttendance, isLoading, loadingAttendance]);
+
 
   const showPlaceholderToast = (featureName: string) => {
     toast({
@@ -197,7 +252,6 @@ export default function StudentsPage() {
           </Card>
         </TabsContent>
 
-        {/* Other tabs are placeholders for now */}
         <TabsContent value="fees">
            <Card>
             <CardHeader>
@@ -273,15 +327,46 @@ export default function StudentsPage() {
         <TabsContent value="attendance">
             <Card>
                 <CardHeader>
-                    <CardTitle>উপস্থিতি</CardTitle>
-                    <CardDescription>শিক্ষার্থীদের উপস্থিতির বিস্তারিত রিপোর্ট এখানে দেখানো হবে।</CardDescription>
+                    <CardTitle>উপস্থিতির বিস্তারিত রিপোর্ট</CardTitle>
+                    <CardDescription>অনুসন্ধানকৃত শিক্ষার্থীদের মোট উপস্থিতির হার ও অন্যান্য তথ্য।</CardDescription>
                 </CardHeader>
-                <CardContent className="p-10 text-center">
-                    <CalendarDays className="mx-auto h-16 w-16 text-muted-foreground/50" />
-                    <h3 className="mt-4 text-lg font-semibold">ফিচারটি নির্মাণাধীন</h3>
-                    <p className="mt-2 text-muted-foreground">
-                        বিস্তারিত উপস্থিতি রিপোর্ট সিস্টেমটি শীঘ্রই আসছে।
-                    </p>
+                <CardContent>
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>রোল</TableHead>
+                                    <TableHead>নাম</TableHead>
+                                    <TableHead className="text-center">মোট কার্যদিবস</TableHead>
+                                    <TableHead className="text-center">মোট উপস্থিত</TableHead>
+                                    <TableHead className="text-right">উপস্থিতির হার</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {isAttendanceLoading ? (
+                                    <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                                ) : attendanceReport.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                                            কোনো উপস্থিতির তথ্য পাওয়া যায়নি।
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    attendanceReport.map((student) => (
+                                        <TableRow key={student.id}>
+                                            <TableCell>{student.roll}</TableCell>
+                                            <TableCell>{student.name}</TableCell>
+                                            <TableCell className="text-center">{student.totalWorkingDays}</TableCell>
+                                            <TableCell className="text-center">{student.presentDays}</TableCell>
+                                            <TableCell className={cn("text-right font-bold", student.percentage < 80 ? "text-red-500" : "text-green-600")}>
+                                                {student.percentage}%
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </CardContent>
             </Card>
         </TabsContent>
@@ -289,5 +374,3 @@ export default function StudentsPage() {
     </div>
   );
 }
-
-    
