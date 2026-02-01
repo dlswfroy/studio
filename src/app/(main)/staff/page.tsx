@@ -4,8 +4,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useAuth } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, setDoc } from 'firebase/firestore';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, setDoc } from 'firebase/firestore';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 
 import { Button } from '@/components/ui/button';
@@ -79,7 +79,6 @@ export default function StaffPage() {
 
 
   const firestore = useFirestore();
-  const auth = useAuth();
 
   const staffQuery = useMemo(() => (firestore ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
@@ -158,8 +157,8 @@ export default function StaffPage() {
         photo: data.photo || staffPhotoPlaceholder,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        isVerified: false,
-        permissions: []
+        isVerified: user.emailVerified,
+        permissions: [] // Start with no permissions
       };
       
       // We use setDoc here to use the auth UID as the document ID for easy mapping
@@ -167,19 +166,12 @@ export default function StaffPage() {
 
       toast({
         title: 'সফল হয়েছে',
-        description: `স্টাফ ${data.name} এর তথ্য সফলভাবে সেভ হয়েছে।`,
+        description: `স্টাফ ${data.name} এর জন্য একটি নতুন লগইন অ্যাকাউন্ট তৈরি হয়েছে।`,
       });
-
-      // VERY IMPORTANT: Inform the admin about the auth state change
-      toast({
-        variant: 'destructive',
-        title: 'গুরুত্বপূর্ণ সতর্কতা',
-        description: `আপনি বর্তমানে নতুন স্টাফ ${data.name} হিসেবে লগইন হয়ে গেছেন। অনুগ্রহ করে আবার আপনার অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।`,
-        duration: 10000,
-      });
-
+      
       form.reset();
       setPhotoPreview(null);
+
     } catch (error: any) {
        let description = 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।';
        if (error.code === 'auth/email-already-in-use') {
@@ -225,11 +217,11 @@ export default function StaffPage() {
      if (!firestore) return;
      try {
         // This is a simplified deletion. In a real app, you'd use a Firebase Function
-        // to delete the user from Firebase Auth as well.
+        // to delete the user from Firebase Auth as well, as client-side deletion is not secure.
         await deleteDoc(doc(firestore, 'staff', staff.id));
         toast({
             title: 'সফলভাবে মুছে ফেলা হয়েছে',
-            description: 'স্টাফের তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে। অথেন্টিকেশন থেকে সরাতে অ্যাডমিনের সাহায্য লাগবে।',
+            description: `ডাটাবেজ থেকে ${staff.name}-এর তথ্য মুছে ফেলা হয়েছে।`,
             variant: 'destructive'
         });
      } catch(error: any) {
@@ -256,20 +248,9 @@ export default function StaffPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>নতুন স্টাফ যোগ করুন</CardTitle>
-                    <CardDescription>নিচের ফর্মটি পূরণ করে নতুন স্টাফের তথ্য যোগ করুন। এটি ফায়ারবেস অথেনটিকেশনে একটি নতুন ব্যবহারকারী তৈরি করবে।</CardDescription>
+                    <CardDescription>নিচের ফর্মটি পূরণ করে নতুন স্টাফের জন্য একটি লগইন অ্যাকাউন্ট তৈরি করুন।</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="mb-6 rounded-md border-l-4 border-destructive bg-destructive/10 p-4">
-                      <div className="flex items-start">
-                        <AlertTriangle className="h-5 w-5 mr-3 mt-1 text-destructive" />
-                        <div>
-                          <h4 className="font-bold text-destructive">গুরুত্বপূর্ণ নোটিশ</h4>
-                          <p className="text-sm text-destructive/80">
-                            এখানে নতুন স্টাফ যোগ করলে আপনি অ্যাডমিন অ্যাকাউন্ট থেকে লগ আউট হয়ে যাবেন এবং নতুন তৈরি করা স্টাফ হিসেবে লগইন হয়ে যাবেন। কাজ চালিয়ে যেতে আপনাকে আবার অ্যাডমিন হিসেবে লগইন করতে হবে।
-                          </p>
-                        </div>
-                      </div>
-                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                         {/* Photo section */}
                         <div className="md:col-span-1 flex flex-col items-center gap-4">
@@ -350,7 +331,7 @@ export default function StaffPage() {
             <div className="flex justify-end">
                 <Button type="submit" disabled={form.formState.isSubmitting}>
                     {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                    তথ্য সেভ করুন
+                    অ্যাকাউন্ট তৈরি করুন
                 </Button>
             </div>
         </form>

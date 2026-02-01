@@ -4,9 +4,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useDoc, useAuth } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc } from 'firebase/firestore';
-import { getAuth, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
+import { useFirestore, useCollection, useDoc } from '@/firebase';
+import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -135,20 +134,14 @@ function AdminControl() {
   const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
 
   const [isLocked, setIsLocked] = useState(false);
-  const [adminEmail, setAdminEmail] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
 
   useEffect(() => {
     if (systemConfig) {
       setIsLocked(systemConfig.isLocked ?? false);
-      setAdminEmail(systemConfig.adminEmail || '');
       setNewAdminEmail(systemConfig.adminEmail || '');
-    } else if (!loadingConfig) {
-        setIsLocked(false);
-        setAdminEmail('');
-        setNewAdminEmail('');
     }
-  }, [systemConfig, loadingConfig]);
+  }, [systemConfig]);
 
   const handleUpdateConfig = async (updateData: Partial<Omit<SystemConfig, 'id'>>) => {
     if (!configRef) return;
@@ -158,9 +151,6 @@ function AdminControl() {
         title: "সফল হয়েছে",
         description: "সিস্টেম কনফিগারেশন সফলভাবে আপডেট হয়েছে।",
       });
-      if (updateData.adminEmail) {
-        setAdminEmail(updateData.adminEmail);
-      }
     } catch (e: any) {
       toast({
         variant: "destructive",
@@ -184,10 +174,6 @@ function AdminControl() {
     handleUpdateConfig({ adminEmail: trimmedEmail });
   };
 
-  const handlePasswordReset = () => {
-      toast({title: "নির্দেশনা", description: "পাসওয়ার্ড রিসেট করার জন্য লগইন পেজে 'পাসওয়ার্ড ভুলে গেছেন?' লিঙ্কে ক্লিক করুন। Firebase-এর এই ফিচারটি বর্তমানে এখানে ইন্টিগ্রেট করা হয়নি।"});
-  }
-
   if (loadingConfig) {
     return <div className="flex items-center justify-center p-6"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
@@ -207,12 +193,12 @@ function AdminControl() {
           <div className="space-y-2">
             <Label htmlFor="adminEmail">অ্যাডমিনের ইমেল</Label>
             <div className="flex gap-2">
-                <Input id="adminEmail" placeholder="প্রধান অ্যাডমিনের ইমেল" value={newAdminEmail || ''} onChange={(e) => setNewAdminEmail(e.target.value)} />
+                <Input id="adminEmail" placeholder="প্রধান অ্যাডমিনের ইমেল" value={newAdminEmail} onChange={(e) => setNewAdminEmail(e.target.value)} />
                 <Button onClick={handleSaveAdminEmail}>ইমেল সেভ করুন</Button>
             </div>
           </div>
            <div className="flex items-center gap-2">
-             <Button variant="link" className="p-0 h-auto" onClick={handlePasswordReset}>অ্যাডমিনের পাসওয়ার্ড রিসেট করুন</Button>
+             <Button variant="link" className="p-0 h-auto" onClick={() => toast({title: "নির্দেশনা", description: "পাসওয়ার্ড রিসেট করার জন্য লগইন পেজে 'পাসওয়ার্ড ভুলে গেছেন?' লিঙ্কে ক্লিক করুন।"})}>অ্যাডমিনের পাসওয়ার্ড রিসেট করুন</Button>
            </div>
         </div>
     </CardContent>
@@ -317,7 +303,7 @@ function PermissionsTable() {
           </TableHeader>
           <TableBody>
              {loadingStaff ? (
-                <TableRow key="loading">
+                <TableRow>
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
@@ -340,7 +326,7 @@ function PermissionsTable() {
                   </TableRow>
                 ))
             ) : (
-                <TableRow key="no-staff">
+                <TableRow>
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center text-muted-foreground">
                        স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'শিক্ষক ও কর্মচারী' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>

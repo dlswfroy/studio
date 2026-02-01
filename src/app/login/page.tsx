@@ -69,8 +69,11 @@ export default function LoginPage() {
         throw new Error("সিস্টেম কনফিগারেশন লোড করা যায়নি।");
       }
       
+      const userEmail = user.email?.trim().toLowerCase();
+      const adminEmail = systemConfig.adminEmail?.trim().toLowerCase();
+
       // Step 3: Check if the logged-in user is the admin
-      if (user.email && systemConfig.adminEmail && user.email.trim().toLowerCase() === systemConfig.adminEmail.trim().toLowerCase()) {
+      if (userEmail && adminEmail && userEmail === adminEmail) {
         toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
         localStorage.removeItem('userSession'); // Ensure no staff session exists
         router.push('/dashboard');
@@ -120,6 +123,9 @@ export default function LoginPage() {
             break;
           case 'auth/invalid-email':
             description = 'অনুগ্রহ করে একটি সঠিক ইমেল ঠিকানা দিন।';
+            break;
+          case 'auth/network-request-failed':
+            description = 'নেটওয়ার্ক সমস্যা। আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন।';
             break;
           default:
             description = error.message;
