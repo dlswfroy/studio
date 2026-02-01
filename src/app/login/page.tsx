@@ -68,8 +68,8 @@ export default function LoginPage() {
         throw new Error("সিস্টেম কনফিগারেশন লোড করা যায়নি।");
       }
 
-      // 3. Check if the logged-in user is the admin
-      if (user.email === systemConfig.adminEmail) {
+      // 3. Check if the logged-in user is the admin (case-insensitive and trimmed)
+      if (user.email && systemConfig.adminEmail && user.email.trim().toLowerCase() === systemConfig.adminEmail.trim().toLowerCase()) {
         toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
         localStorage.removeItem('userSession'); // Ensure no staff session exists
         router.push('/dashboard');

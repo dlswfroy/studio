@@ -144,7 +144,6 @@ function AdminControl() {
       setAdminEmail(systemConfig.adminEmail || '');
       setNewAdminEmail(systemConfig.adminEmail || '');
     } else if (!loadingConfig) {
-        // If config is loaded and it's null (doesn't exist), set defaults
         setIsLocked(false);
         setAdminEmail('');
         setNewAdminEmail('');
@@ -177,11 +176,12 @@ function AdminControl() {
   };
   
   const handleSaveAdminEmail = () => {
-    if (!newAdminEmail) {
+    const trimmedEmail = newAdminEmail.trim();
+    if (!trimmedEmail) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অ্যাডমিনের ইমেল খালি রাখা যাবে না।' });
         return;
     }
-    handleUpdateConfig({ adminEmail: newAdminEmail });
+    handleUpdateConfig({ adminEmail: trimmedEmail });
   };
 
   const handlePasswordReset = () => {
@@ -207,7 +207,7 @@ function AdminControl() {
           <div className="space-y-2">
             <Label htmlFor="adminEmail">অ্যাডমিনের ইমেল</Label>
             <div className="flex gap-2">
-                <Input id="adminEmail" placeholder="প্রধান অ্যাডমিনের ইমেল" value={newAdminEmail} onChange={(e) => setNewAdminEmail(e.target.value)} />
+                <Input id="adminEmail" placeholder="প্রধান অ্যাডমিনের ইমেল" value={newAdminEmail || ''} onChange={(e) => setNewAdminEmail(e.target.value)} />
                 <Button onClick={handleSaveAdminEmail}>ইমেল সেভ করুন</Button>
             </div>
           </div>
@@ -317,7 +317,7 @@ function PermissionsTable() {
           </TableHeader>
           <TableBody>
              {loadingStaff ? (
-                <TableRow>
+                <TableRow key="loading">
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
@@ -340,7 +340,7 @@ function PermissionsTable() {
                   </TableRow>
                 ))
             ) : (
-                <TableRow>
+                <TableRow key="no-staff">
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center text-muted-foreground">
                        স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'শিক্ষক ও কর্মচারী' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>
