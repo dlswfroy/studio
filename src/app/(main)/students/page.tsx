@@ -26,14 +26,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, Edit, Trash2, Printer, User, FileText, BarChart, CalendarDays, Loader2 } from 'lucide-react';
+import { Search, Edit, Trash2, User, FileText, BarChart, CalendarDays, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import type { Student } from '@/lib/types';
+import { collection, query, orderBy } from 'firebase/firestore';
+import type { Student, Collection } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { format } from 'date-fns';
 
 const classOptions = [
   { value: '6', label: 'ষষ্ঠ' },
@@ -51,8 +52,12 @@ export default function StudentsPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
+  const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore]);
   const { data: allStudents, loading: isLoading } = useCollection<Student>(studentsQuery);
+  
+  const collectionsQuery = useMemo(() => (firestore ? query(collection(firestore, 'collections'), orderBy('date', 'desc')) : null), [firestore]);
+  const { data: allCollections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
+
 
   const filteredStudents = useMemo(() => {
     if (!allStudents) return [];
@@ -67,6 +72,12 @@ export default function StudentsPage() {
       return classMatch && searchMatch;
     });
   }, [allStudents, selectedClass, searchQuery]);
+
+  const filteredCollections = useMemo(() => {
+    if (!allCollections || !filteredStudents) return [];
+    const studentIds = filteredStudents.map(s => s.id);
+    return allCollections.filter(c => studentIds.includes(c.studentId));
+  }, [allCollections, filteredStudents]);
   
 
   const showPlaceholderToast = (featureName: string) => {
@@ -119,9 +130,9 @@ export default function StudentsPage() {
       <Tabs defaultValue="info" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
           <TabsTrigger value="info"><User className="mr-2" /> শিক্ষার্থীর তথ্য</TabsTrigger>
-          <TabsTrigger value="fees" disabled><FileText className="mr-2" /> আদায়ে হিসাব</TabsTrigger>
-          <TabsTrigger value="results" disabled><BarChart className="mr-2" /> ফলাফল</TabsTrigger>
-          <TabsTrigger value="attendance" disabled><CalendarDays className="mr-2" /> উপস্থিতি</TabsTrigger>
+          <TabsTrigger value="fees"><FileText className="mr-2" /> আদায়ে হিসাব</TabsTrigger>
+          <TabsTrigger value="results"><BarChart className="mr-2" /> ফলাফল</TabsTrigger>
+          <TabsTrigger value="attendance"><CalendarDays className="mr-2" /> উপস্থিতি</TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Student Information */}
@@ -188,12 +199,95 @@ export default function StudentsPage() {
 
         {/* Other tabs are placeholders for now */}
         <TabsContent value="fees">
+           <Card>
+            <CardHeader>
+              <CardTitle>আদায়ের হিসাব</CardTitle>
+              <CardDescription>অনুসন্ধানকৃত শিক্ষার্থীদের ফি আদায়ের তালিকা।</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>নাম</TableHead>
+                      <TableHead>শ্রেণি</TableHead>
+                      <TableHead>রোল</TableHead>
+                      <TableHead>তারিখ</TableHead>
+                      <TableHead>বিবরণ</TableHead>
+                      <TableHead>আদায়কারী</TableHead>
+                      <TableHead className="text-right">মোট</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loadingCollections ? (
+                      <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                    ) : filteredCollections.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                          এই শিক্ষার্থীদের জন্য কোনো আদায়ের তথ্য পাওয়া যায়নি।
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredCollections.map((item) => {
+                        const descriptions = [
+                            item.monthly_fee > 0 && `মাসিক বেতন (${item.monthly_fee_month}): ৳${item.monthly_fee}`,
+                            item.exam_fee > 0 && `পরীক্ষার ফি (${item.exam_fee_type}): ৳${item.exam_fee}`,
+                            item.admission_fee > 0 && `ভর্তি ফি: ৳${item.admission_fee}`,
+                            item.session_charge > 0 && `সেশন চার্জ: ৳${item.session_charge}`,
+                            item.others_fee > 0 && `অন্যান্য: ৳${item.others_fee}`,
+                        ].filter(Boolean).join(', ');
+
+                        return (
+                        <TableRow key={item.id}>
+                            <TableCell>{item.studentName}</TableCell>
+                            <TableCell>{item.class}</TableCell>
+                            <TableCell>{item.roll}</TableCell>
+                            <TableCell>{format(new Date(item.date), 'dd/MM/yyyy')}</TableCell>
+                            <TableCell>{descriptions}</TableCell>
+                            <TableCell>{item.collectorName}</TableCell>
+                            <TableCell className="font-bold text-right">৳{new Intl.NumberFormat('bn-BD').format(item.total)}</TableCell>
+                        </TableRow>
+                      )})
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
         <TabsContent value="results">
+           <Card>
+                <CardHeader>
+                    <CardTitle>ফলাফল</CardTitle>
+                    <CardDescription>শিক্ষার্থীদের পরীক্ষার ফলাফল এখানে দেখানো হবে।</CardDescription>
+                </CardHeader>
+                <CardContent className="p-10 text-center">
+                    <BarChart className="mx-auto h-16 w-16 text-muted-foreground/50" />
+                    <h3 className="mt-4 text-lg font-semibold">ফিচারটি নির্মাণাধীন</h3>
+                    <p className="mt-2 text-muted-foreground">
+                        ফলাফল ম্যানেজমেন্ট সিস্টেমটি শীঘ্রই আসছে।
+                    </p>
+                </CardContent>
+            </Card>
         </TabsContent>
         <TabsContent value="attendance">
+            <Card>
+                <CardHeader>
+                    <CardTitle>উপস্থিতি</CardTitle>
+                    <CardDescription>শিক্ষার্থীদের উপস্থিতির বিস্তারিত রিপোর্ট এখানে দেখানো হবে।</CardDescription>
+                </CardHeader>
+                <CardContent className="p-10 text-center">
+                    <CalendarDays className="mx-auto h-16 w-16 text-muted-foreground/50" />
+                    <h3 className="mt-4 text-lg font-semibold">ফিচারটি নির্মাণাধীন</h3>
+                    <p className="mt-2 text-muted-foreground">
+                        বিস্তারিত উপস্থিতি রিপোর্ট সিস্টেমটি শীঘ্রই আসছে।
+                    </p>
+                </CardContent>
+            </Card>
         </TabsContent>
       </Tabs>
     </div>
   );
 }
+
+    
