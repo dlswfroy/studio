@@ -205,6 +205,7 @@ export default function AddStudentPage() {
       // For now, we'll save a placeholder.
       await setDoc(studentDocRef, {
         ...studentData,
+        id: customId,
         photo: studentPhotoPlaceholder, // Replace with actual photo URL after upload
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -400,6 +401,7 @@ export default function AddStudentPage() {
 
         batch.set(studentDocRef, {
             ...studentData,
+            id: customId,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         });
