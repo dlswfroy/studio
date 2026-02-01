@@ -10,6 +10,13 @@ export type SchoolConfig = {
   logo: string;
 };
 
+export type SystemConfig = {
+  id: string;
+  isLocked: boolean;
+  adminId: string;
+  adminPass: string;
+};
+
 export type Student = {
   id: string;
   roll: string;

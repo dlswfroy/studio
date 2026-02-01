@@ -11,9 +11,9 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Loader2 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore, useCollection } from "@/firebase";
-import { collection } from "firebase/firestore";
-import type { Staff } from "@/lib/types";
+import { useFirestore, useCollection, useDoc } from "@/firebase";
+import { collection, doc } from "firebase/firestore";
+import type { Staff, SystemConfig } from "@/lib/types";
 
 
 export default function LoginPage() {
@@ -24,42 +24,46 @@ export default function LoginPage() {
 
   const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+  
+  const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
+  const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
+
 
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
-  const [isLockActive, setIsLockActive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   useEffect(() => {
     try {
       localStorage.removeItem('userSession');
-      const lockStatus = localStorage.getItem('systemLock');
-      setIsLockActive(lockStatus ? JSON.parse(lockStatus) : false);
     } catch (error) {
-      console.error("Could not read system lock status from localStorage", error);
-      setIsLockActive(true); 
-    } finally {
-      setIsLoading(false);
+      console.error("Could not remove user session from localStorage", error);
     }
   }, []);
 
   const handleLogin = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     setIsLoggingIn(true);
+
+    if (!systemConfig) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'সিস্টেম কনফিগারেশন লোড করা যায়নি। অনুগ্রহ করে পৃষ্ঠাটি রিফ্রেশ করুন।' });
+        setIsLoggingIn(false);
+        return;
+    }
+    
     const trimmedUserId = userId.trim();
+    const isLockActive = systemConfig.isLocked;
     
     if (isLockActive) {
-      const savedAdminId = localStorage.getItem('adminId');
-      const savedAdminPass = localStorage.getItem('adminPass');
+      const { adminId, adminPass } = systemConfig;
 
-      if (!savedAdminId || !savedAdminPass) {
+      if (!adminId || !adminPass) {
         toast({ variant: 'destructive', title: 'লগইন ত্রুটি', description: 'প্রধান অ্যাডমিনের আইডি ও পাসওয়ার্ড সেট করা হয়নি।' });
         setIsLoggingIn(false);
         return;
       }
 
-      if (trimmedUserId === savedAdminId && password === savedAdminPass) {
+      if (trimmedUserId === adminId && password === adminPass) {
            toast({ title: "লগইন সফল হয়েছে!" });
            localStorage.removeItem('userSession');
            router.push('/dashboard');
@@ -68,6 +72,7 @@ export default function LoginPage() {
            setIsLoggingIn(false);
       }
     } else {
+      // System is unlocked, check for staff login
       if (!trimmedUserId || !password) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
         setIsLoggingIn(false);
@@ -118,9 +123,9 @@ export default function LoginPage() {
     }
   };
 
-  const pageIsLoading = isLoading || (!isLockActive && loadingStaff);
+  const pageIsLoading = loadingConfig || (!systemConfig?.isLocked && loadingStaff);
 
-  if (pageIsLoading) {
+  if (pageIsLoading && !systemConfig) { // Initial full-page load
     return (
         <div className="flex min-h-screen items-center justify-center bg-background">
             <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -164,7 +169,7 @@ export default function LoginPage() {
             <CardHeader>
                 <CardTitle className="text-2xl font-headline text-center">সিস্টেম লগইন</CardTitle>
                 <CardDescription className="text-center">
-                  {isLockActive ? "প্রধান অ্যাডমিনের আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।" : "আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।"}
+                  {loadingConfig ? 'লোড হচ্ছে...' : systemConfig?.isLocked ? "প্রধান অ্যাডমিনের আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।" : "আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।"}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -178,8 +183,8 @@ export default function LoginPage() {
                   <Input id="password" type="password" placeholder="আপনার পাসওয়ার্ড লিখুন" required value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               
-              <Button className="w-full" onClick={handleLogin} disabled={isLoggingIn}>
-                  {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
+              <Button className="w-full" onClick={handleLogin} disabled={isLoggingIn || pageIsLoading}>
+                  {(isLoggingIn || pageIsLoading) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                   প্রবেশ করুন
               </Button>
 

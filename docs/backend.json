@@ -148,6 +148,18 @@
         "status": { "type": "string", "enum": ["পাস", "ফেল"] }
       },
       "required": ["studentId", "classId", "roll", "studentName", "examType", "subjects"]
+    },
+    "SystemConfig": {
+      "title": "System Configuration",
+      "description": "Global settings for the application.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "isLocked": { "type": "boolean" },
+        "adminId": { "type": "string" },
+        "adminPass": { "type": "string" }
+      },
+      "required": ["isLocked", "adminId", "adminPass"]
     }
   },
   "auth": {
@@ -177,6 +189,10 @@
     "/results/{resultId}": {
       "schema": { "$ref": "#/entities/Result" },
       "description": "Stores compiled result documents for each student per exam."
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Stores global system configuration, like admin credentials and system lock status."
     }
   }
 }
