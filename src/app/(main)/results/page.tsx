@@ -4,8 +4,6 @@ import { useState, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -61,7 +59,7 @@ const classOptions = [
     { value: '7', label: 'সপ্তম' },
     { value: '8', label: 'অষ্টম' },
     { value: '9', label: 'নবম' },
-    { value: '10', label: 'দশম' },
+    { value: '10', 'label': 'দশম' },
 ];
   
 const juniorClasses = ['6', '7', '8'];
@@ -76,7 +74,7 @@ const subjects = {
     'গণিত',
     'বাংলাদেশ ও বিশ্ব পরিচয়',
     'বিজ্ঞান',
-    'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
+    'ধর্ম শিক্ষা',
     'কৃষি শিক্ষা',
     'তথ্য ও যোগাযোগ প্রযুক্তি'
   ],
@@ -86,7 +84,7 @@ const subjects = {
     'ইংরেজি প্রথম',
     'ইংরেজি দ্বিতীয়',
     'গণিত',
-    'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
+    'ধর্ম শিক্ষা',
     'তথ্য ও যোগাযোগ প্রযুক্তি',
   ],
   science: [
@@ -221,7 +219,7 @@ function MarksEntryJunior() {
           <SubjectSelector
             value={selectedSubject}
             onValueChange={setSelectedSubject}
-            subjects={subjects.junior}
+            subjects={subjects.junior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'))}
             placeholder="বিষয় নির্বাচন করুন"
           />
           <Button onClick={handleLoadStudents} disabled={isLoading}>
@@ -283,7 +281,7 @@ function MarksEntrySenior() {
   const subjectOptions = useMemo(() => {
     if (!selectedGroup) return [];
     
-    const commonSubjects = subjects.commonSenior;
+    const commonSubjects = subjects.commonSenior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'));
 
     if (selectedGroup === 'বিজ্ঞান') {
         return [...commonSubjects, ...subjects.science, 'কৃষি শিক্ষা'];
@@ -403,10 +401,129 @@ function MarksEntrySenior() {
 }
 
 function ResultsView() {
-    const [selectedClass, setSelectedClass] = useState('');
     const { toast } = useToast();
-    // REAL APP: this would be fetched from the database
-    const results: any[] = []; 
+    const firestore = useFirestore();
+
+    const [selectedClass, setSelectedClass] = useState('');
+    const [selectedGroup, setSelectedGroup] = useState('');
+    const [results, setResults] = useState<any[]>([]);
+    const [subjectsForTable, setSubjectsForTable] = useState<string[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const getGradeAndPoint = (marks: number) => {
+        if (marks >= 80) return { grade: 'A+', point: 5.0 };
+        if (marks >= 70) return { grade: 'A', point: 4.0 };
+        if (marks >= 60) return { grade: 'A-', point: 3.5 };
+        if (marks >= 50) return { grade: 'B', point: 3.0 };
+        if (marks >= 40) return { grade: 'C', point: 2.0 };
+        if (marks >= 33) return { grade: 'D', point: 1.0 };
+        return { grade: 'F', point: 0.0 };
+    };
+
+    const getOverallGrade = (gpa: number) => {
+        if (gpa === 5) return 'A+';
+        if (gpa >= 4) return 'A';
+        if (gpa >= 3.5) return 'A-';
+        if (gpa >= 3) return 'B';
+        if (gpa >= 2) return 'C';
+        if (gpa >= 1) return 'D';
+        return 'F';
+    };
+
+    const handleGenerateResults = async () => {
+        const isSenior = seniorClasses.includes(selectedClass);
+        if (!selectedClass || (isSenior && !selectedGroup)) {
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও শাখা (প্রযোজ্য ক্ষেত্রে) নির্বাচন করুন।' });
+            return;
+        }
+        if (!firestore) return;
+
+        setIsLoading(true);
+        setResults([]);
+
+        let studentSubjects: string[] = [];
+        if (isSenior) {
+            const common = subjects.commonSenior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'));
+            if (selectedGroup === 'বিজ্ঞান') studentSubjects = [...common, ...subjects.science];
+            else if (selectedGroup === 'মানবিক') studentSubjects = [...common, ...subjects.humanities];
+        } else {
+            studentSubjects = subjects.junior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'));
+        }
+        setSubjectsForTable(studentSubjects);
+
+        try {
+            let q;
+            if (isSenior) {
+                q = query(collection(firestore, 'students'), where('class', '==', selectedClass), where('group', '==', selectedGroup));
+            } else {
+                q = query(collection(firestore, 'students'), where('class', '==', selectedClass));
+            }
+
+            const querySnapshot = await getDocs(q);
+            const students = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+
+            if (students.length === 0) {
+              toast({ title: 'শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণি বা শাখার জন্য কোনো শিক্ষার্থী নেই।' });
+              setIsLoading(false);
+              return;
+            }
+
+            // SIMULATE MARKS AND CALCULATE RESULTS
+            const processedResults = students.map(student => {
+                let totalMarks = 0;
+                let totalPoints = 0;
+                let isFail = false;
+                const studentMarks: { [key: string]: any } = {};
+
+                studentSubjects.forEach(subject => {
+                    const randomMark = Math.floor(Math.random() * (100 - 30 + 1)) + 30; // Random marks between 30 and 100
+                    const { grade, point } = getGradeAndPoint(randomMark);
+                    
+                    studentMarks[subject] = { total: randomMark, grade, point };
+                    totalMarks += randomMark;
+                    totalPoints += point;
+
+                    if (grade === 'F') {
+                        isFail = true;
+                    }
+                });
+
+                const gpa = isFail ? 0.0 : totalPoints / studentSubjects.length;
+                const overallGrade = getOverallGrade(gpa);
+                const status = isFail ? 'ফেল' : 'পাস';
+
+                return {
+                    id: student.id,
+                    roll: student.roll,
+                    name: student.name_bn,
+                    marks: studentMarks,
+                    totalMarks,
+                    gpa,
+                    overallGrade,
+                    status
+                };
+            });
+
+            // Calculate merit position
+            const passingStudents = processedResults.filter(s => s.status === 'পাস');
+            const failingStudents = processedResults.filter(s => s.status === 'ফেল');
+
+            const sortedByMarks = passingStudents.sort((a, b) => b.totalMarks - a.totalMarks);
+            
+            const finalResults = [
+              ...sortedByMarks.map((student, index) => ({ ...student, meritPosition: index + 1 })),
+              ...failingStudents.map(student => ({ ...student, meritPosition: 'N/A' }))
+            ].sort((a, b) => parseInt(a.roll) - parseInt(b.roll));
+            
+            setResults(finalResults);
+
+        } catch (e) {
+            console.error(e);
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ফলাফল তৈরি করা সম্ভব হয়নি।' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     return (
         <Card>
@@ -416,65 +533,80 @@ function ResultsView() {
             </CardHeader>
             <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                   <div className="md:col-span-1">
-                     <Select onValueChange={setSelectedClass} value={selectedClass}>
-                        <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
-                        <SelectContent>
-                        {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                   </div>
+                   <Select onValueChange={setSelectedClass} value={selectedClass}>
+                      <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
+                      <SelectContent>
+                      {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                      </SelectContent>
+                  </Select>
+                  {seniorClasses.includes(selectedClass) && (
+                      <Select onValueChange={setSelectedGroup} value={selectedGroup}>
+                          <SelectTrigger><SelectValue placeholder="শাখা নির্বাচন করুন" /></SelectTrigger>
+                          <SelectContent>
+                              <SelectItem value="বিজ্ঞান">বিজ্ঞান</SelectItem>
+                              <SelectItem value="মানবিক">মানবিক</SelectItem>
+                          </SelectContent>
+                      </Select>
+                  )}
+                  <Button onClick={handleGenerateResults} disabled={isLoading} className="md:col-start-4">
+                      {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2"/>}
+                      ফলাফল দেখুন
+                  </Button>
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>রোল</TableHead>
-                                <TableHead>নাম</TableHead>
-                                {/* Subjects would be dynamically added here */}
-                                <TableHead>মোট নম্বর</TableHead>
-                                <TableHead>মোট পয়েন্ট (GPA)</TableHead>
-                                <TableHead>গ্রেড</TableHead>
-                                <TableHead>ফলাফল</TableHead>
-                                <TableHead>মেধাক্রম</TableHead>
-                                <TableHead className="text-right">অ্যাকশন</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                             {results.length > 0 ? (
-                                results.map(res => (
-                                    <TableRow key={res.id}>
-                                        <TableCell>{res.roll}</TableCell>
-                                        <TableCell>{res.name}</TableCell>
-                                        {/* Dynamic subject cells */}
-                                        <TableCell>{res.totalMarks}</TableCell>
-                                        <TableCell>{res.gpa}</TableCell>
-                                        <TableCell>{res.grade}</TableCell>
-                                        <TableCell className={cn(res.status === 'পাস' ? 'text-green-600' : 'text-red-600 font-bold')}>
-                                            {res.status}
-                                            {res.status === 'ফেল' && ` (${res.failedSubjects}টি)`}
-                                        </TableCell>
-                                        <TableCell>{res.meritPosition}</TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex justify-end gap-2">
-                                                <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট', toast)}><Edit className="h-4 w-4" /></Button>
-                                                <Button variant="ghost" size="icon" className="text-destructive" onClick={() => showPlaceholderToast('ডিলিট', toast)}><Trash2 className="h-4 w-4" /></Button>
-                                                <Button variant="outline" size="sm" onClick={() => showPlaceholderToast('PDF ডাউনলোড', toast)}><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                             ) : (
-                                <TableRow>
-                                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                                        ফলাফল দেখার জন্য শ্রেণি নির্বাচন করুন।
-                                    </TableCell>
-                                </TableRow>
-                             )}
-                        </TableBody>
-                    </Table>
-                </div>
+                {isLoading && <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}
+
+                {!isLoading && results.length > 0 && (
+                  <div className="overflow-x-auto rounded-lg border">
+                      <Table>
+                          <TableHeader>
+                              <TableRow>
+                                  <TableHead>রোল</TableHead>
+                                  <TableHead>নাম</TableHead>
+                                  {subjectsForTable.map(sub => <TableHead key={sub} className="whitespace-nowrap">{sub}</TableHead>)}
+                                  <TableHead className="whitespace-nowrap">মোট নম্বর</TableHead>
+                                  <TableHead className="whitespace-nowrap">মোট পয়েন্ট (GPA)</TableHead>
+                                  <TableHead>গ্রেড</TableHead>
+                                  <TableHead>ফলাফল</TableHead>
+                                  <TableHead>মেধাক্রম</TableHead>
+                                  <TableHead className="text-right">অ্যাকশন</TableHead>
+                              </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                               {results.map(res => (
+                                  <TableRow key={res.id}>
+                                      <TableCell>{res.roll}</TableCell>
+                                      <TableCell className="whitespace-nowrap">{res.name}</TableCell>
+                                      {subjectsForTable.map(sub => (
+                                          <TableCell key={sub} className="whitespace-nowrap text-center">
+                                              {res.marks[sub] ? `${res.marks[sub].total} (${res.marks[sub].grade})` : '-'}
+                                          </TableCell>
+                                      ))}
+                                      <TableCell className="font-bold text-center">{res.totalMarks}</TableCell>
+                                      <TableCell className="font-bold text-center">{res.gpa.toFixed(2)}</TableCell>
+                                      <TableCell className="font-bold text-center">{res.overallGrade}</TableCell>
+                                      <TableCell className={cn("font-bold text-center", res.status === 'পাস' ? 'text-green-600' : 'text-red-600')}>
+                                          {res.status}
+                                      </TableCell>
+                                      <TableCell className="font-bold text-center">{res.meritPosition}</TableCell>
+                                      <TableCell className="text-right">
+                                          <div className="flex justify-end gap-2">
+                                              <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট', toast)}><Edit className="h-4 w-4" /></Button>
+                                              <Button variant="ghost" size="icon" className="text-destructive" onClick={() => showPlaceholderToast('ডিলিট', toast)}><Trash2 className="h-4 w-4" /></Button>
+                                              <Button variant="outline" size="sm" onClick={() => showPlaceholderToast('PDF ডাউনলোড', toast)}><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
+                                          </div>
+                                      </TableCell>
+                                  </TableRow>
+                               ))}
+                          </TableBody>
+                      </Table>
+                  </div>
+                )}
+                {!isLoading && results.length === 0 && (
+                  <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
+                    <p>ফলাফল দেখার জন্য শ্রেণি (এবং প্রয়োজনে শাখা) নির্বাচন করে "ফলাফল দেখুন" বাটনে ক্লিক করুন।</p>
+                  </div>
+                )}
             </CardContent>
         </Card>
     );
@@ -542,7 +674,7 @@ export default function ResultsPage() {
   return (
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">ফলাফল ম্যানেজমেন্ট</h2>
-      <Tabs defaultValue="entry-junior" className="w-full">
+      <Tabs defaultValue="view-results" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
           <TabsTrigger value="entry-junior"><PencilLine className="mr-2" />নম্বর ইনপুট (৬ষ্ঠ-৮ম)</TabsTrigger>
           <TabsTrigger value="entry-senior"><PencilLine className="mr-2" />নম্বর ইনপুট (৯ম-১০ম)</TabsTrigger>
