@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -62,7 +63,7 @@ const staffSchema = z.object({
   sub: z.string().min(1, 'পাঠদানের বিষয় আবশ্যক'),
   dob: z.string().min(1, 'জন্ম তারিখ আবশ্যক'),
   doj: z.string().min(1, 'যোগদানের তারিখ আবশ্যক'),
-  photo: z.any().optional(),
+  photo: z.string().optional(),
 });
 
 export default function StaffPage() {
@@ -72,6 +73,8 @@ export default function StaffPage() {
 
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editPhotoPreview, setEditPhotoPreview] = useState<string | null>(null);
+
 
   const firestore = useFirestore();
   const staffQuery = useMemo(() => (firestore ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore]);
@@ -79,7 +82,15 @@ export default function StaffPage() {
 
   const form = useForm<z.infer<typeof staffSchema>>({
     resolver: zodResolver(staffSchema),
-    defaultValues: {},
+    defaultValues: {
+      name: '',
+      desig: '',
+      edu: '',
+      sub: '',
+      dob: '',
+      doj: '',
+      photo: '',
+    },
   });
 
   const editForm = useForm<z.infer<typeof staffSchema>>({
@@ -96,8 +107,26 @@ export default function StaffPage() {
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      form.setValue('photo', file);
-      setPhotoPreview(URL.createObjectURL(file));
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        form.setValue('photo', dataUrl);
+        setPhotoPreview(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  
+  const handleEditPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        editForm.setValue('photo', dataUrl);
+        setEditPhotoPreview(dataUrl);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -109,10 +138,9 @@ export default function StaffPage() {
     }
     
     try {
-      const { photo, ...staffData } = data;
-      await addDoc(staffCollection, {
-        ...staffData,
-        photo: staffPhotoPlaceholder, // Replace with actual photo URL after upload
+      const staffDataForDb = {
+        ...data,
+        photo: data.photo || staffPhotoPlaceholder,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         // Default empty values for fields managed in settings
@@ -120,7 +148,8 @@ export default function StaffPage() {
         userPass: '',
         isVerified: false,
         permissions: []
-      });
+      };
+      await addDoc(staffCollection, staffDataForDb);
       toast({
         title: 'সফল হয়েছে',
         description: `স্টাফ ${data.name} এর তথ্য সফলভাবে সেভ হয়েছে।`,
@@ -141,10 +170,12 @@ export default function StaffPage() {
 
     try {
       const staffDocRef = doc(firestore, 'staff', editingStaff.id);
-      await updateDoc(staffDocRef, {
+      const dataToUpdate = {
         ...data,
+        photo: data.photo || staffPhotoPlaceholder,
         updatedAt: serverTimestamp(),
-      });
+      };
+      await updateDoc(staffDocRef, dataToUpdate);
       toast({
         title: 'সফল হয়েছে',
         description: `স্টাফ ${data.name} এর তথ্য আপডেট হয়েছে।`,
@@ -180,6 +211,7 @@ export default function StaffPage() {
 
   const handleEditClick = (staff: Staff) => {
     setEditingStaff(staff);
+    setEditPhotoPreview(staff.photo || null);
     setIsEditDialogOpen(true);
   }
 
@@ -276,7 +308,13 @@ export default function StaffPage() {
       </Form>
       
       {/* Edit Staff Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+       <Dialog open={isEditDialogOpen} onOpenChange={(isOpen) => {
+          setIsEditDialogOpen(isOpen);
+          if (!isOpen) {
+              setEditPhotoPreview(null);
+              setEditingStaff(null);
+          }
+      }}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>স্টাফের তথ্য সম্পাদনা</DialogTitle>
@@ -286,6 +324,21 @@ export default function StaffPage() {
           </DialogHeader>
           <Form {...editForm}>
             <form onSubmit={editForm.handleSubmit(handleUpdateStaff)} className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
+              <div className="flex flex-col items-center gap-4 py-4">
+                    <div className="relative w-32 h-40 rounded-lg border-2 border-dashed bg-muted flex items-center justify-center">
+                        {editPhotoPreview ? (
+                            <Image src={editPhotoPreview} alt="Staff" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="professional portrait" />
+                        ) : (
+                            <span className="text-xs text-muted-foreground p-2 text-center">ছবি প্রিভিউ</span>
+                        )}
+                    </div>
+                    <Button type="button" size="sm" variant="outline" asChild>
+                        <label htmlFor="edit-photo-upload" className="cursor-pointer">
+                        <UserPlus className="mr-2 h-4 w-4" /> ছবি পরিবর্তন
+                        </label>
+                    </Button>
+                    <Input id="edit-photo-upload" type="file" className="hidden" accept="image/*" onChange={handleEditPhotoChange} />
+                </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={editForm.control} name="name" render={({ field }) => (
                       <FormItem><FormLabel>নাম</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>

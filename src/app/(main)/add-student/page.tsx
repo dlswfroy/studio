@@ -88,7 +88,7 @@ const studentSchema = z.object({
   group: z.enum(['প্রযোজ্য নয়', 'বিজ্ঞান', 'মানবিক'], { required_error: 'গ্রুপ নির্বাচন করুন' }),
   cur_addr: addressSchema,
   per_addr: addressSchema,
-  photo: z.any().optional(),
+  photo: z.string().optional(),
 });
 
 
@@ -136,7 +136,7 @@ export default function AddStudentPage() {
       group: 'প্রযোজ্য নয়',
       cur_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
       per_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
-      photo: undefined,
+      photo: '',
     },
   });
 
@@ -176,16 +176,26 @@ export default function AddStudentPage() {
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      form.setValue('photo', file);
-      setPhotoPreview(URL.createObjectURL(file));
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        form.setValue('photo', dataUrl);
+        setPhotoPreview(dataUrl);
+      };
+      reader.readAsDataURL(file);
     }
   };
   
   const handleEditPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      editForm.setValue('photo', file);
-      setEditPhotoPreview(URL.createObjectURL(file));
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        editForm.setValue('photo', dataUrl);
+        setEditPhotoPreview(dataUrl);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -197,18 +207,17 @@ export default function AddStudentPage() {
     }
     
     try {
-      const { photo, ...restOfData } = data;
-
-      const studentData = {
-        ...restOfData,
-        brn: restOfData.brn || '',
-        f_nid: restOfData.f_nid || '',
-        m_nid: restOfData.m_nid || '',
+      const studentDataForDb = {
+        ...data,
+        brn: data.brn || '',
+        f_nid: data.f_nid || '',
+        m_nid: data.m_nid || '',
+        photo: data.photo || studentPhotoPlaceholder,
       };
 
       const year = new Date().getFullYear().toString().slice(-2);
-      const paddedClass = String(studentData.class).padStart(2, '0');
-      const paddedRoll = String(studentData.roll).padStart(3, '0');
+      const paddedClass = String(studentDataForDb.class).padStart(2, '0');
+      const paddedRoll = String(studentDataForDb.roll).padStart(3, '0');
       const customId = `${year}${paddedClass}${paddedRoll}`;
       
       const studentDocRef = doc(firestore, 'students', customId);
@@ -218,15 +227,14 @@ export default function AddStudentPage() {
         toast({
           variant: 'destructive',
           title: 'রোল নম্বরটি ইতিমধ্যে ব্যবহৃত',
-          description: `এই শ্রেণির (${studentData.class}) জন্য এই রোল (${studentData.roll}) নম্বরটি ইতিমধ্যে অন্য ছাত্রকে দেওয়া হয়েছে।`,
+          description: `এই শ্রেণির (${studentDataForDb.class}) জন্য এই রোল (${studentDataForDb.roll}) নম্বরটি ইতিমধ্যে অন্য ছাত্রকে দেওয়া হয়েছে।`,
         });
         return;
       }
 
       await setDoc(studentDocRef, {
-        ...studentData,
+        ...studentDataForDb,
         id: customId,
-        photo: studentPhotoPlaceholder, 
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -252,18 +260,12 @@ export default function AddStudentPage() {
     try {
         const studentDocRef = doc(firestore, 'students', editingStudent.id);
 
-        const photoUrl = data.photo instanceof File
-            ? studentPhotoPlaceholder // Simulate upload and getting a new URL
-            : editingStudent.photo;   // Keep old photo if not changed
-
-        const { photo, ...restOfData } = data;
-
         const dataToUpdate = {
-            ...restOfData,
-            photo: photoUrl,
-            brn: restOfData.brn || '',
-            f_nid: restOfData.f_nid || '',
-            m_nid: restOfData.m_nid || '',
+            ...data,
+            photo: data.photo || studentPhotoPlaceholder,
+            brn: data.brn || '',
+            f_nid: data.f_nid || '',
+            m_nid: data.m_nid || '',
             updatedAt: serverTimestamp(),
         };
 
