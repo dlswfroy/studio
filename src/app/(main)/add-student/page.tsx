@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc, orderBy } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
 
@@ -33,7 +33,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { UserPlus, FileUp, Download, Save, List, Edit, Trash2, Loader2, Calendar, User } from 'lucide-react';
+import { UserPlus, FileUp, Download, Save, List, Edit, Trash2, Loader2, User } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { DatePicker } from '@/components/ui/datepicker';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -54,7 +54,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog"
@@ -103,13 +102,14 @@ export default function AddStudentPage() {
   const [parsedStudents, setParsedStudents] = useState<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[]>([]);
   const [isExcelUploadDialogOpen, setIsExcelUploadDialogOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadVersion, setUploadVersion] = useState(0);
   const [generatedId, setGeneratedId] = useState<string | null>(null);
 
 
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-  const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('createdAt', 'desc')) : null), [firestore]);
+  const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students')) : null), [firestore, uploadVersion]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 
@@ -422,6 +422,7 @@ export default function AddStudentPage() {
 
     try {
         await batch.commit();
+        setUploadVersion(v => v + 1);
         toast({
             title: 'সফলভাবে আপলোড হয়েছে',
             description: `${parsedStudents.length} জন শিক্ষার্থীর তথ্য সফলভাবে যোগ করা হয়েছে।`,
