@@ -65,7 +65,6 @@ import { useSchoolConfig } from '@/context/school-config-context';
 import { format } from 'date-fns';
 import { Form } from '@/components/ui/form';
 
-// NEW GRADING LOGIC
 const subjectTotalMarks: { [key: string]: number } = {
   'বাংলা প্রথম': 100,
   'বাংলা দ্বিতীয়': 50,
@@ -75,6 +74,10 @@ const subjectTotalMarks: { [key: string]: number } = {
   'বাংলাদেশ ও বিশ্ব পরিচয়': 100,
   'বিজ্ঞান': 100,
   'ধর্ম শিক্ষা': 100,
+  'ইসলাম ধর্ম ও নৈতিক শিক্ষা': 100,
+  'হিন্দু ধর্ম ও নৈতিক শিক্ষা': 100,
+  'খ্রিষ্ট ধর্ম ও নৈতিক শিক্ষা': 100,
+  'বৌদ্ধ ধর্ম ও নৈতিক শিক্ষা': 100,
   'কৃষি শিক্ষা': 50,
   'তথ্য ও যোগাযোগ প্রযুক্তি': 25,
   'পদার্থ': 100,
@@ -84,6 +87,12 @@ const subjectTotalMarks: { [key: string]: number } = {
   'ইতিহাস ও বিশ্ব সভ্যতা': 100,
   'ভূগোল ও পরিবেশ': 100,
   'পৌরনীতি ও নাগরিকতা': 100,
+  'ফিন্যান্স ও ব্যাংকিং': 100,
+  'ব্যবসায় উদ্যোগ': 100,
+  'হিসাববিজ্ঞান': 100,
+  'অর্থনীতি': 100,
+  'গার্হস্থ্য বিজ্ঞান': 100,
+  'বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা': 100,
 };
 
 const getPassMark = (subjectName: string) => {
@@ -91,7 +100,7 @@ const getPassMark = (subjectName: string) => {
     if (total === 100) return 33;
     if (total === 50) return 17;
     if (total === 25) return 8;
-    return Math.ceil(total * 0.33); // Fallback for any other marks
+    return Math.ceil(total * 0.33);
 };
 
 const getGradeAndPoint = (obtainedMarks: number, subjectName: string) => {
@@ -112,7 +121,6 @@ const getGradeAndPoint = (obtainedMarks: number, subjectName: string) => {
     
     return { grade: 'D', point: 1.0 };
 };
-// END NEW GRADING LOGIC
 
 const subjectCodes: { [key: string]: string } = {
   'বাংলা প্রথম': '101',
@@ -694,22 +702,28 @@ function ResultsView() {
             }
 
             const processedResults = fetchedResults.map(res => {
+                const recalculatedSubjects: { [key: string]: Mark } = {};
                 let totalMarks = 0;
                 let totalPoints = 0;
                 let subjectCount = 0;
-                
-                const failedSubjectsCount = studentSubjects.reduce((acc, subject) => {
-                    const subjectMark = res.subjects[subject];
+                let failedSubjectsCount = 0;
+
+                studentSubjects.forEach(subjectName => {
+                    const subjectMark = res.subjects[subjectName];
                     if (subjectMark) {
+                        const total = (subjectMark.written || 0) + (subjectMark.mcq || 0) + (subjectMark.practical || 0);
+                        const { grade, point } = getGradeAndPoint(total, subjectName);
+                        
+                        recalculatedSubjects[subjectName] = { ...subjectMark, total, grade, point };
+                        
                         subjectCount++;
-                        totalMarks += subjectMark.total;
-                        totalPoints += subjectMark.point;
-                        if (subjectMark.grade === 'F') {
-                            return acc + 1;
+                        totalMarks += total;
+                        totalPoints += point;
+                        if (grade === 'F') {
+                            failedSubjectsCount++;
                         }
                     }
-                    return acc;
-                }, 0);
+                });
 
                 const isFail = failedSubjectsCount > 0;
                 const gpa = isFail || subjectCount === 0 ? 0.0 : totalPoints / subjectCount;
@@ -718,6 +732,7 @@ function ResultsView() {
 
                 return {
                     ...res,
+                    subjects: recalculatedSubjects,
                     totalMarks,
                     gpa,
                     finalGrade,
@@ -1106,7 +1121,7 @@ function ResultsView() {
                         <div className="flex justify-between pt-24 text-sm">
                             <div className="w-48 text-center">
                                 <hr className="border-t border-dashed border-foreground mb-1" />
-                                <p>শ্রেণি শিক্ষকের স্বাক্ষর</p>
+                                <p> শ্রেণি শিক্ষকের স্বাক্ষর</p>
                             </div>
                             <div className="w-48 text-center">
                                 <hr className="border-t border-dashed border-foreground mb-1" />
@@ -1203,18 +1218,25 @@ function MarksheetPrint() {
             let totalMarks = 0;
             let totalPoints = 0;
             let subjectCount = 0;
-            const failedSubjectsCount = studentSubjects.reduce((acc, subject) => {
-                const subjectMark = resultData.subjects[subject];
+            let failedSubjectsCount = 0;
+            const recalculatedSubjects: { [key: string]: Mark } = {};
+
+            studentSubjects.forEach(subjectName => {
+                const subjectMark = resultData.subjects[subjectName];
                 if (subjectMark) {
+                    const total = (subjectMark.written || 0) + (subjectMark.mcq || 0) + (subjectMark.practical || 0);
+                    const { grade, point } = getGradeAndPoint(total, subjectName);
+                    
+                    recalculatedSubjects[subjectName] = { ...subjectMark, total, grade, point };
+                    
                     subjectCount++;
-                    totalMarks += subjectMark.total;
-                    totalPoints += subjectMark.point;
-                    if (subjectMark.grade === 'F') {
-                        return acc + 1;
+                    totalMarks += total;
+                    totalPoints += point;
+                    if (grade === 'F') {
+                        failedSubjectsCount++;
                     }
                 }
-                return acc;
-            }, 0);
+            });
 
             const isFail = failedSubjectsCount > 0;
             const gpa = isFail || subjectCount === 0 ? 0.0 : totalPoints / subjectCount;
@@ -1223,6 +1245,7 @@ function MarksheetPrint() {
 
             const processedResult = {
                 ...resultData,
+                subjects: recalculatedSubjects,
                 totalMarks,
                 gpa,
                 finalGrade,
