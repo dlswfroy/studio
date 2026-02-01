@@ -102,6 +102,17 @@
         }
       },
       "required": ["date", "classId", "studentStatus"]
+    },
+    "Holiday": {
+      "title": "Holiday",
+      "description": "Represents a single school holiday.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "reason": { "type": "string", "description": "Reason for the holiday." }
+      },
+      "required": ["date", "reason"]
     }
   },
   "auth": {
@@ -123,6 +134,10 @@
     "/attendance/{attendanceId}": {
       "schema": { "$ref": "#/entities/Attendance" },
       "description": "Stores daily attendance records for each class."
+    },
+    "/holidays/{holidayId}": {
+      "schema": { "$ref": "#/entities/Holiday" },
+      "description": "Stores all school holidays."
     }
   }
 }

@@ -95,3 +95,10 @@ export type AttendanceLog = {
 export type AttendanceRecord = {
   [key: string]: AttendanceLog; // key is `YYYY-MM-DD_class`
 };
+
+export type Holiday = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  reason: string;
+  createdAt?: Timestamp | FieldValue;
+};

@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { format, formatISO, parse } from 'date-fns';
+import { format, formatISO, parse, eachDayOfInterval } from 'date-fns';
 import { bn } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
@@ -48,11 +48,24 @@ import {
   UserCheck,
   Loader2,
   ShieldCheck,
+  Trash2,
+  CalendarX,
 } from 'lucide-react';
 import { DatePicker } from '@/components/ui/datepicker';
-import type { Student, Attendance } from '@/lib/types';
+import type { Student, Attendance, Holiday } from '@/lib/types';
 import { useFirestore, useCollection, useDoc } from '@/firebase';
-import { collection, query, where, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, doc, setDoc, serverTimestamp, getDocs, addDoc, deleteDoc, orderBy } from 'firebase/firestore';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const attendanceSchema = z.object({
   students: z.array(
@@ -82,10 +95,19 @@ function AttendanceTaking() {
   const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'MM/dd/yyyy'));
   const { toast } = useToast();
   
-  const dateObj = useMemo(() => parse(selectedDate, 'MM/dd/yyyy', new Date()), [selectedDate]);
-  const isHoliday = !isNaN(dateObj.getTime()) && dateObj.getDay() === 5; // Friday is holiday in Bangladesh
-
   const firestore = useFirestore();
+
+  const holidaysQuery = useMemo(() => (firestore ? collection(firestore, 'holidays') : null), [firestore]);
+  const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
+
+  const dateObj = useMemo(() => parse(selectedDate, 'MM/dd/yyyy', new Date()), [selectedDate]);
+  const isWeekend = !isNaN(dateObj.getTime()) && dateObj.getDay() === 5; // Friday is weekend
+  
+  const holidayRecord = useMemo(() => {
+    if (loadingHolidays || !holidays || isNaN(dateObj.getTime())) return null;
+    const formattedDate = format(dateObj, 'yyyy-MM-dd');
+    return holidays.find(h => h.date === formattedDate);
+  }, [holidays, dateObj, loadingHolidays]);
 
   // Check for existing attendance record
   const attendanceDocId = useMemo(() => {
@@ -149,8 +171,9 @@ function AttendanceTaking() {
     });
 
     try {
-        await setDoc(attendanceDocId, {
-            date: formatISO(dateObj, { representation: 'date' }), // 'YYYY-MM-DD'
+        await setDoc(doc(firestore, "attendance", attendanceDocId), {
+            id: attendanceDocId,
+            date: format(dateObj, 'yyyy-MM-dd'),
             classId: selectedClass,
             studentStatus: studentStatusMap,
             createdAt: serverTimestamp(),
@@ -166,6 +189,8 @@ function AttendanceTaking() {
     }
   };
   
+  const isHoliday = isWeekend || !!holidayRecord;
+
   return (
      <Card>
       <CardHeader>
@@ -176,7 +201,7 @@ function AttendanceTaking() {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Select onValueChange={setSelectedClass}>
+          <Select onValueChange={setSelectedClass} value={selectedClass}>
             <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
               {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
@@ -188,23 +213,27 @@ function AttendanceTaking() {
           />
         </div>
 
-        {isHoliday && selectedClass && (
-            <div className="text-center p-6 bg-yellow-50 border border-yellow-200 rounded-md">
-                <p className="font-semibold text-yellow-700">আজ সাপ্তাহিক ছুটির দিন। হাজিরা গ্রহণ বন্ধ রয়েছে।</p>
-            </div>
+        {selectedClass && (loadingHolidays || loadingAttendanceRecord) && (
+            <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
         )}
 
-        {selectedClass && !isHoliday && (
+        {selectedClass && !loadingHolidays && !loadingAttendanceRecord && (
           <>
-            {loadingAttendanceRecord ? (
-                <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-            ) : existingAttendance ? (
+            {isHoliday && (
+                <div className="text-center p-6 bg-yellow-50 border border-yellow-200 rounded-md flex flex-col items-center gap-2">
+                     <CalendarX className="w-8 h-8 text-yellow-600" />
+                    <p className="font-semibold text-yellow-700">আজ ছুটির দিন।</p>
+                    <p className="text-sm text-yellow-600">কারণ: {isWeekend ? 'সাপ্তাহিক ছুটি' : holidayRecord?.reason}</p>
+                </div>
+            )}
+            {!isHoliday && existingAttendance && (
                 <div className="text-center p-6 bg-green-50 border border-green-200 rounded-md flex flex-col items-center gap-2">
                     <ShieldCheck className="w-8 h-8 text-green-600" />
                     <p className="font-semibold text-green-700">এই তারিখের হাজিরা ইতিমধ্যে নেওয়া হয়েছে।</p>
                     <p className="text-sm text-green-600">আপনি রিপোর্ট সেকশন থেকে এই দিনের রিপোর্ট দেখতে পারেন।</p>
                 </div>
-            ) : (
+            )}
+            {!isHoliday && !existingAttendance && (
                 <form onSubmit={handleSubmit(onSubmit)}>
                     {fields.length > 0 && !loadingStudents &&
                     <div className="flex justify-end mb-4">
@@ -281,11 +310,95 @@ function AttendanceTaking() {
   );
 }
 
+interface ReportData {
+    id: string;
+    roll: string;
+    name: string;
+    totalWorkingDays: number;
+    presentDays: number;
+    percentage: number;
+}
+
 function AttendanceReport() {
     const { toast } = useToast();
+    const firestore = useFirestore();
     const [filterClass, setFilterClass] = useState<string>('');
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
+    const [reportData, setReportData] = useState<ReportData[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const handleGenerateReport = async () => {
+        if (!filterClass || !startDate || !endDate || !firestore) {
+            toast({ variant: "destructive", title: "ত্রুটি", description: "রিপোর্ট তৈরি করতে শ্রেণি এবং তারিখের ব্যপ্তি নির্বাচন করুন।" });
+            return;
+        }
+        setIsLoading(true);
+        setReportData([]);
+
+        try {
+            const formattedStartDate = format(new Date(startDate), 'yyyy-MM-dd');
+            const formattedEndDate = format(new Date(endDate), 'yyyy-MM-dd');
+
+            // 1. Fetch students of the class
+            const studentQuery = query(collection(firestore, 'students'), where('class', '==', filterClass));
+            const studentSnapshot = await getDocs(studentQuery);
+            const students = studentSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+
+            if (students.length === 0) {
+                toast({ title: "তথ্য নেই", description: "এই শ্রেণিতে কোনো শিক্ষার্থী পাওয়া যায়নি।" });
+                setIsLoading(false);
+                return;
+            }
+
+            // 2. Fetch attendance records for the date range and class
+            const attendanceQuery = query(
+                collection(firestore, 'attendance'),
+                where('classId', '==', filterClass),
+                where('date', '>=', formattedStartDate),
+                where('date', '<=', formattedEndDate)
+            );
+            const attendanceSnapshot = await getDocs(attendanceQuery);
+            const attendanceRecords = attendanceSnapshot.docs.map(doc => doc.data() as Attendance);
+
+            const totalWorkingDays = attendanceRecords.length;
+
+            if (totalWorkingDays === 0) {
+                toast({ title: "তথ্য নেই", description: "এই তারিখের মধ্যে কোনো কার্যদিবস পাওয়া যায়নি।" });
+                setIsLoading(false);
+                return;
+            }
+
+            // 3. Calculate stats for each student
+            const newReportData = students.map(student => {
+                const presentDays = attendanceRecords.reduce((count, record) => {
+                    if (record.studentStatus[student.id] === 'present') {
+                        return count + 1;
+                    }
+                    return count;
+                }, 0);
+                const percentage = totalWorkingDays > 0 ? Math.round((presentDays / totalWorkingDays) * 100) : 0;
+                return {
+                    id: student.id,
+                    roll: student.roll,
+                    name: student.name_bn,
+                    totalWorkingDays,
+                    presentDays,
+                    percentage,
+                };
+            }).sort((a,b) => parseInt(a.roll) - parseInt(b.roll));
+
+            setReportData(newReportData);
+            toast({ title: "রিপোর্ট প্রস্তুত", description: `${students.length} জন শিক্ষার্থীর রিপোর্ট তৈরি হয়েছে।` });
+
+        } catch (error: any) {
+            console.error(error);
+            // Firebase usually gives a helpful error message with a link to create the index
+            toast({ variant: "destructive", title: "রিপোর্ট তৈরিতে ত্রুটি", description: "একটি সমস্যা হয়েছে। ডাটাবেজ ইন্ডেক্স তৈরি করতে হতে পারে। কনসোল দেখুন।" });
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     const showPlaceholderToast = (featureName: string) => {
         toast({
@@ -294,18 +407,16 @@ function AttendanceReport() {
         });
     };
     
-    // In a real app, this data would be fetched and calculated based on filters.
-    const reportData: { id: string; roll: string; name: string; percentage: number }[] = [];
 
     return (
         <Card>
             <CardHeader>
                 <CardTitle>হাজিরা রিপোর্ট</CardTitle>
-                <CardDescription>মাসিক ও তারিখ অনুযায়ী শ্রেণিভিত্তিক উপস্থিতির হার দেখুন এবং প্রিন্ট করুন। ছুটির দিনগুলো মোট কার্যদিবস থেকে বাদ দেওয়া হয়েছে।</CardDescription>
+                <CardDescription>মাসিক ও তারিখ অনুযায়ী শ্রেণিভিত্তিক উপস্থিতির হার দেখুন এবং প্রিন্ট করুন।</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                    <Select onValueChange={setFilterClass}>
+                    <Select onValueChange={setFilterClass} value={filterClass}>
                         <SelectTrigger><SelectValue placeholder="শ্রেণি ফিল্টার করুন" /></SelectTrigger>
                         <SelectContent>
                             {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
@@ -321,9 +432,15 @@ function AttendanceReport() {
                         onChange={setEndDate}
                         placeholder="শেষ তারিখ"
                      />
-                      <Button disabled={!filterClass || !startDate || !endDate} onClick={() => showPlaceholderToast('রিপোর্ট প্রিন্ট')}>
-                        <Printer className="mr-2 h-4 w-4" /> রিপোর্ট প্রিন্ট করুন
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button onClick={handleGenerateReport} disabled={isLoading} className="flex-1">
+                          {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <BarChart className="mr-2 h-4 w-4"/>}
+                          রিপোর্ট তৈরি করুন
+                        </Button>
+                        <Button disabled={reportData.length === 0} onClick={() => showPlaceholderToast('রিপোর্ট প্রিন্ট')}>
+                          <Printer className="h-4 w-4" />
+                        </Button>
+                      </div>
                 </div>
                  <div className="overflow-x-auto rounded-lg border">
                     <Table>
@@ -331,25 +448,31 @@ function AttendanceReport() {
                             <TableRow>
                                 <TableHead>রোল</TableHead>
                                 <TableHead>নাম</TableHead>
-                                <TableHead>মাস</TableHead>
+                                <TableHead className="text-center">মোট কার্যদিবস</TableHead>
+                                <TableHead className="text-center">মোট উপস্থিত</TableHead>
                                 <TableHead className="text-right">উপস্থিতির হার</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {filterClass && reportData.length > 0 ? (
+                            {isLoading ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell>
+                                </TableRow>
+                            ) : reportData.length > 0 ? (
                                 reportData.map(student => (
                                      <TableRow key={student.id}>
                                         <TableCell>{student.roll}</TableCell>
                                         <TableCell>{student.name}</TableCell>
-                                        <TableCell>{format(new Date(), 'MMMM', {locale: bn})}</TableCell>
-                                        <TableCell className={cn("text-right font-bold", student.percentage < 85 ? "text-red-500" : "text-green-600")}>
+                                        <TableCell className="text-center">{student.totalWorkingDays}</TableCell>
+                                        <TableCell className="text-center">{student.presentDays}</TableCell>
+                                        <TableCell className={cn("text-right font-bold", student.percentage < 80 ? "text-red-500" : "text-green-600")}>
                                             {student.percentage}%
                                         </TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center">রিপোর্ট দেখার জন্য শ্রেণি এবং তারিখ নির্বাচন করুন।</TableCell>
+                                    <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">রিপোর্ট দেখার জন্য শ্রেণি এবং তারিখ নির্বাচন করুন।</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -362,55 +485,124 @@ function AttendanceReport() {
 
 function AddHoliday() {
     const { toast } = useToast();
+    const firestore = useFirestore();
     const [holidayDate, setHolidayDate] = useState<string>('');
     const [holidayReason, setHolidayReason] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const handleAddHoliday = () => {
-        if (holidayDate && holidayReason) {
+    const holidaysQuery = useMemo(() => (firestore ? query(collection(firestore, 'holidays'), orderBy('date', 'desc')) : null), [firestore]);
+    const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
+
+    const handleAddHoliday = async () => {
+        if (!holidayDate || !holidayReason) {
+            toast({ variant: "destructive", title: "ত্রুটি", description: "অনুগ্রহ করে তারিখ এবং ছুটির কারণ উভয়ই উল্লেখ করুন।" });
+            return;
+        }
+        if (!firestore) return;
+        
+        setIsSubmitting(true);
+        try {
             const dateObj = new Date(holidayDate);
             if (isNaN(dateObj.getTime())) {
-                toast({
-                    variant: 'destructive',
-                    title: "ত্রুটি",
-                    description: "অনুগ্রহ করে একটি সঠিক তারিখ ইনপুট করুন (mm/dd/yyyy)।",
-                });
+                toast({ variant: 'destructive', title: "ত্রুটি", description: "অনুগ্রহ করে একটি সঠিক তারিখ ইনপুট করুন (mm/dd/yyyy)।" });
                 return;
             }
-            console.log({ date: dateObj, reason: holidayReason });
+            const formattedDate = format(dateObj, 'yyyy-MM-dd');
+            
+            await addDoc(collection(firestore, 'holidays'), {
+                date: formattedDate,
+                reason: holidayReason,
+                createdAt: serverTimestamp(),
+            });
+
             toast({
                 title: "ছুটি যোগ হয়েছে",
                 description: `${format(dateObj, 'P', {locale: bn})} তারিখটি "${holidayReason}" এর জন্য ছুটির তালিকাভুক্ত করা হয়েছে।`,
             });
             setHolidayDate('');
             setHolidayReason('');
-        } else {
-             toast({
-                variant: 'destructive',
-                title: "ত্রুটি",
-                description: "অনুগ্রহ করে তারিখ এবং ছুটির কারণ উভয়ই উল্লেখ করুন।",
-            });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "ত্রুটি", description: "ছুটি যোগ করা যায়নি।" });
+        } finally {
+            setIsSubmitting(false);
         }
-    }
+    };
+
+    const handleDeleteHoliday = async (id: string) => {
+        if (!firestore) return;
+        try {
+            await deleteDoc(doc(firestore, 'holidays', id));
+            toast({ title: "ছুটি মুছে ফেলা হয়েছে", variant: "destructive" });
+        } catch (error) {
+            toast({ variant: 'destructive', title: "ত্রুটি", description: "ছুটি মুছে ফেলা যায়নি।" });
+        }
+    };
 
     return (
         <Card>
             <CardHeader>
                 <CardTitle>অতিরিক্ত ছুটি যোগ করুন</CardTitle>
-                <CardDescription>সরকারি ছুটি ব্যতীত অন্য কোনো বিশেষ প্রয়োজনে ছুটি যোগ করুন।</CardDescription>
+                <CardDescription>সরকারি ছুটি ব্যতীত অন্য কোনো বিশেষ প্রয়োজনে ছুটি যোগ করুন। যোগ করা তারিখে হাজিরা গ্রহণ বন্ধ থাকবে।</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <DatePicker 
                         placeholder="mm/dd/yyyy"
                         value={holidayDate}
                         onChange={setHolidayDate}
                     />
                     <Input placeholder="ছুটির কারণ" value={holidayReason} onChange={(e) => setHolidayReason(e.target.value)} />
+                    <Button onClick={handleAddHoliday} disabled={isSubmitting}>
+                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4"/>}
+                        ছুটি যোগ করুন
+                    </Button>
+                 </div>
+                 <div className="mt-6">
+                    <h4 className="font-semibold mb-2">যোগ করা ছুটির তালিকা</h4>
+                     <div className="overflow-x-auto rounded-lg border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>তারিখ</TableHead>
+                                    <TableHead>কারণ</TableHead>
+                                    <TableHead className="text-right">অ্যাকশন</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {loadingHolidays ? (
+                                     <TableRow><TableCell colSpan={3} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                                ) : holidays && holidays.length > 0 ? (
+                                    holidays.map(h => (
+                                        <TableRow key={h.id}>
+                                            <TableCell>{format(new Date(h.date), 'dd MMMM, yyyy', {locale: bn})}</TableCell>
+                                            <TableCell>{h.reason}</TableCell>
+                                            <TableCell className="text-right">
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                        <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                        <AlertDialogDescription>এই ছুটির রেকর্ডটি স্থায়ীভাবে মুছে যাবে।</AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                        <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleDeleteHoliday(h.id)}>মুছে ফেলুন</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow><TableCell colSpan={3} className="h-24 text-center text-muted-foreground">কোনো ছুটি যোগ করা হয়নি।</TableCell></TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                  </div>
             </CardContent>
-            <CardFooter className="justify-end">
-                <Button onClick={handleAddHoliday}><CalendarPlus className="mr-2 h-4 w-4"/> ছুটি যোগ করুন</Button>
-            </CardFooter>
         </Card>
     )
 }
