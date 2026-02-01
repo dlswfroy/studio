@@ -33,18 +33,11 @@ import {
 } from '@/components/ui/table';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import {
-  CalendarIcon,
   CheckCircle2,
   XCircle,
   Printer,
@@ -89,11 +82,11 @@ const classOptions = [
 
 function AttendanceTaking() {
   const [selectedClass, setSelectedClass] = useState<string>('');
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'MM/dd/yyyy'));
   const { toast } = useToast();
   
-  // Set Friday (5) and Saturday (6) as holidays
-  const isHoliday = selectedDate.getDay() === 5 || selectedDate.getDay() === 6; 
+  const dateObj = new Date(selectedDate);
+  const isHoliday = !isNaN(dateObj.getTime()) && (dateObj.getDay() === 5 || dateObj.getDay() === 6);
 
   const { control, handleSubmit, setValue, reset, watch } = useForm<AttendanceFormData>({
     resolver: zodResolver(attendanceSchema),
@@ -120,10 +113,10 @@ function AttendanceTaking() {
   const onSubmit = (data: AttendanceFormData) => {
     // In a real app, this data would be saved to a database.
     // Logic to prevent editing after saving would be handled server-side.
-    console.log({ class: selectedClass, date: selectedDate, attendance: data });
+    console.log({ class: selectedClass, date: new Date(selectedDate), attendance: data });
     toast({
       title: 'হাজিরা সেভ হয়েছে',
-      description: `শ্রেণি ${selectedClass}-এর ${format(selectedDate, 'P', { locale: bn })} তারিখের হাজিরা সফলভাবে সেভ করা হয়েছে।`,
+      description: `শ্রেণি ${selectedClass}-এর ${format(new Date(selectedDate), 'P', { locale: bn })} তারিখের হাজিরা সফলভাবে সেভ করা হয়েছে।`,
     });
   };
   
@@ -143,15 +136,11 @@ function AttendanceTaking() {
               {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !selectedDate && 'text-muted-foreground' )}>
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {selectedDate ? format(selectedDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={selectedDate} onSelect={(d) => setSelectedDate(d || new Date())} initialFocus fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
-          </Popover>
+          <Input 
+            placeholder="mm/dd/yyyy" 
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+          />
         </div>
 
         {isHoliday && (
@@ -233,8 +222,8 @@ function AttendanceTaking() {
 
 function AttendanceReport() {
     const [filterClass, setFilterClass] = useState<string>('');
-    const [startDate, setStartDate] = useState<Date | undefined>();
-    const [endDate, setEndDate] = useState<Date | undefined>();
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
     
     // In a real app, this data would be fetched and calculated based on filters.
     const reportData: { id: string; roll: string; name: string; percentage: number }[] = [];
@@ -253,24 +242,16 @@ function AttendanceReport() {
                             {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                     <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !startDate && 'text-muted-foreground' )}>
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {startDate ? format(startDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={startDate} onSelect={setStartDate} fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
-                      </Popover>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !endDate && 'text-muted-foreground' )}>
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {endDate ? format(endDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={endDate} onSelect={setEndDate} fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
-                      </Popover>
+                     <Input 
+                        placeholder="mm/dd/yyyy"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                     />
+                     <Input 
+                        placeholder="mm/dd/yyyy"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                     />
                       <Button disabled={!filterClass || !startDate || !endDate}>
                         <Printer className="mr-2 h-4 w-4" /> রিপোর্ট প্রিন্ট করুন
                       </Button>
@@ -312,17 +293,26 @@ function AttendanceReport() {
 
 function AddHoliday() {
     const { toast } = useToast();
-    const [holidayDate, setHolidayDate] = useState<Date | undefined>();
+    const [holidayDate, setHolidayDate] = useState<string>('');
     const [holidayReason, setHolidayReason] = useState('');
 
     const handleAddHoliday = () => {
         if (holidayDate && holidayReason) {
-            console.log({ date: holidayDate, reason: holidayReason });
+            const dateObj = new Date(holidayDate);
+            if (isNaN(dateObj.getTime())) {
+                toast({
+                    variant: 'destructive',
+                    title: "ত্রুটি",
+                    description: "অনুগ্রহ করে একটি সঠিক তারিখ ইনপুট করুন (mm/dd/yyyy)।",
+                });
+                return;
+            }
+            console.log({ date: dateObj, reason: holidayReason });
             toast({
                 title: "ছুটি যোগ হয়েছে",
-                description: `${format(holidayDate, 'P', {locale: bn})} তারিখটি "${holidayReason}" এর জন্য ছুটির তালিকাভুক্ত করা হয়েছে।`,
+                description: `${format(dateObj, 'P', {locale: bn})} তারিখটি "${holidayReason}" এর জন্য ছুটির তালিকাভুক্ত করা হয়েছে।`,
             });
-            setHolidayDate(undefined);
+            setHolidayDate('');
             setHolidayReason('');
         } else {
              toast({
@@ -341,15 +331,11 @@ function AddHoliday() {
             </CardHeader>
             <CardContent className="space-y-4">
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" className={cn('w-full justify-start text-left font-normal', !holidayDate && 'text-muted-foreground')}>
-                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                {holidayDate ? format(holidayDate, 'MM/dd/yyyy') : <span>mm/dd/yyyy</span>}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0"><Calendar mode="single" locale={bn} selected={holidayDate} onSelect={setHolidayDate} fromYear={2020} toYear={new Date().getFullYear() + 1} /></PopoverContent>
-                    </Popover>
+                    <Input 
+                        placeholder="mm/dd/yyyy"
+                        value={holidayDate}
+                        onChange={(e) => setHolidayDate(e.target.value)}
+                    />
                     <Input placeholder="ছুটির কারণ" value={holidayReason} onChange={(e) => setHolidayReason(e.target.value)} />
                  </div>
             </CardContent>

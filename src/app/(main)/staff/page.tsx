@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -24,13 +23,10 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
 import Image from 'next/image';
-import { CalendarIcon, UserPlus, Save, List, Edit, Trash2 } from 'lucide-react';
+import { UserPlus, Save, List, Edit, Trash2 } from 'lucide-react';
 import type { Staff } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
@@ -41,8 +37,8 @@ const staffSchema = z.object({
   desig: z.string().min(1, 'পদবী আবশ্যক'),
   edu: z.string().min(1, 'শিক্ষাগত যোগ্যতা আবশ্যক'),
   sub: z.string().min(1, 'পাঠদানের বিষয় আবশ্যক'),
-  dob: z.date({ required_error: 'জন্ম তারিখ আবশ্যক' }),
-  doj: z.date({ required_error: 'যোগদানের তারিখ আবশ্যক' }),
+  dob: z.string().min(1, 'জন্ম তারিখ আবশ্যক'),
+  doj: z.string().min(1, 'যোগদানের তারিখ আবশ্যক'),
   photo: z.any().optional(),
 });
 
@@ -124,58 +120,20 @@ export default function StaffPage() {
                                 <FormItem><FormLabel>পাঠদানের বিষয়</FormLabel><FormControl><Input placeholder="যেমন: উচ্চতর গণিত" {...field} /></FormControl><FormMessage /></FormItem>
                             )}/>
                             <FormField control={form.control} name="dob" render={({ field }) => (
-                                <FormItem className="flex flex-col pt-2">
+                                <FormItem>
                                   <FormLabel>জন্ম তারিখ</FormLabel>
-                                  <Popover>
-                                    <PopoverTrigger asChild>
-                                      <FormControl>
-                                        <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                          {field.value ? format(field.value, "MM/dd/yyyy") : <span>mm/dd/yyyy</span>}
-                                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                        </Button>
-                                      </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0" align="start">
-                                      <Calendar
-                                        mode="single"
-                                        locale={bn}
-                                        selected={field.value}
-                                        onSelect={field.onChange}
-                                        disabled={(date) => date > new Date() || date < new Date("1950-01-01")}
-                                        initialFocus
-                                        fromYear={1950}
-                                        toYear={new Date().getFullYear()}
-                                       />
-                                    </PopoverContent>
-                                  </Popover>
+                                  <FormControl>
+                                    <Input placeholder="mm/dd/yyyy" {...field} />
+                                  </FormControl>
                                   <FormMessage />
                                 </FormItem>
                               )}/>
                             <FormField control={form.control} name="doj" render={({ field }) => (
-                                <FormItem className="flex flex-col pt-2">
+                                <FormItem>
                                   <FormLabel>যোগদানের তারিখ</FormLabel>
-                                  <Popover>
-                                    <PopoverTrigger asChild>
-                                      <FormControl>
-                                        <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                          {field.value ? format(field.value, "MM/dd/yyyy") : <span>mm/dd/yyyy</span>}
-                                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                        </Button>
-                                      </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0" align="start">
-                                      <Calendar
-                                        mode="single"
-                                        locale={bn}
-                                        selected={field.value}
-                                        onSelect={field.onChange}
-                                        disabled={(date) => date > new Date()}
-                                        initialFocus
-                                        fromYear={2000}
-                                        toYear={new Date().getFullYear() + 1}
-                                       />
-                                    </PopoverContent>
-                                  </Popover>
+                                  <FormControl>
+                                    <Input placeholder="mm/dd/yyyy" {...field} />
+                                  </FormControl>
                                   <FormMessage />
                                 </FormItem>
                               )}/>
@@ -234,8 +192,8 @@ export default function StaffPage() {
                                     <TableCell className="whitespace-nowrap">{staff.desig}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.edu}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.sub}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{format(new Date(staff.dob), 'MM/dd/yyyy')}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{format(new Date(staff.doj), 'MM/dd/yyyy')}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{staff.dob}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{staff.doj}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
                                             <Button variant="ghost" size="icon">

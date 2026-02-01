@@ -4,8 +4,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -26,14 +24,11 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
 import Image from 'next/image';
-import { CalendarIcon, UserPlus, FileUp, Download, Save, List, Edit, Trash2 } from 'lucide-react';
+import { UserPlus, FileUp, Download, Save, List, Edit, Trash2 } from 'lucide-react';
 import type { Student } from '@/lib/types';
 
 
@@ -55,7 +50,7 @@ const studentSchema = z.object({
   f_name_en: z.string().min(1, 'পিতার ইংরেজি নাম আবশ্যক'),
   m_name_bn: z.string().min(1, 'মাতার বাংলা নাম আবশ্যক'),
   m_name_en: z.string().min(1, 'মাতার ইংরেজি নাম আবশ্যক'),
-  dob: z.date({ required_error: 'জন্ম তারিখ আবশ্যক' }),
+  dob: z.string().min(1, 'জন্ম তারিখ আবশ্যক'),
   brn: z.string().optional(),
   mobile: z.string().min(11, '১১ সংখ্যার মোবাইল নম্বর দিন'),
   f_nid: z.string().optional(),
@@ -219,30 +214,11 @@ export default function AddStudentPage() {
                             <FormItem><FormLabel>মাতার নাম (ইংরেজিতে)</FormLabel><FormControl><Input placeholder="באנגלית নাম" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
                         <FormField control={form.control} name="dob" render={({ field }) => (
-                            <FormItem className="flex flex-col pt-2">
+                            <FormItem>
                               <FormLabel>জন্ম তারিখ</FormLabel>
-                              <Popover>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                                      {field.value ? format(field.value, "MM/dd/yyyy") : <span>mm/dd/yyyy</span>}
-                                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                    </Button>
-                                  </FormControl>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" align="start">
-                                  <Calendar
-                                    mode="single"
-                                    locale={bn}
-                                    selected={field.value}
-                                    onSelect={field.onChange}
-                                    disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
-                                    initialFocus
-                                    fromYear={1950}
-                                    toYear={new Date().getFullYear()}
-                                   />
-                                </PopoverContent>
-                              </Popover>
+                              <FormControl>
+                                <Input placeholder="mm/dd/yyyy" {...field} />
+                              </FormControl>
                               <FormMessage />
                             </FormItem>
                           )}/>
@@ -426,7 +402,7 @@ export default function AddStudentPage() {
                                 <TableCell className="whitespace-nowrap">{student.f_name_en}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.m_name_bn}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.m_name_en}</TableCell>
-                                <TableCell className="whitespace-nowrap">{format(new Date(student.dob), 'MM/dd/yyyy')}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.dob}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.brn}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.f_nid}</TableCell>
