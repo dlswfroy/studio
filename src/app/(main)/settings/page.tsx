@@ -145,8 +145,13 @@ function AdminControl() {
       setIsLocked(systemConfig.isLocked ?? false);
       setAdminEmail(systemConfig.adminEmail || '');
       setNewAdminEmail(systemConfig.adminEmail || '');
+    } else if (!loadingConfig) {
+        // If config is loaded and it's null (doesn't exist), set defaults
+        setIsLocked(false);
+        setAdminEmail('');
+        setNewAdminEmail('');
     }
-  }, [systemConfig]);
+  }, [systemConfig, loadingConfig]);
 
   const handleUpdateConfig = async (updateData: Partial<SystemConfig>) => {
     if (!configRef) return;
@@ -233,9 +238,9 @@ function PermissionsTable() {
     }
   }, [staffList]);
 
-  const handlePermissionChange = (staffUid: string, permission: string, checked: boolean) => {
+  const handlePermissionChange = (staffId: string, permission: string, checked: boolean) => {
     setLocalStaffData(prev => prev.map(staff => {
-      if (staff.uid === staffUid) {
+      if (staff.id === staffId) {
         const currentPermissions = staff.permissions || [];
         const newPermissions = checked
           ? [...currentPermissions, permission]
@@ -246,16 +251,16 @@ function PermissionsTable() {
     }));
   };
 
-  const handleUpdate = async (staffUid: string) => {
+  const handleUpdate = async (staffId: string) => {
     if (!firestore) return;
-    const staffMember = localStaffData.find(s => s.uid === staffUid);
+    const staffMember = localStaffData.find(s => s.id === staffId);
     if (!staffMember) return;
 
     setIsSaving(true);
     const { name, permissions } = staffMember;
     
     try {
-        const docRef = doc(firestore, 'staff', staffUid);
+        const docRef = doc(firestore, 'staff', staffId);
         await updateDoc(docRef, { permissions });
         toast({
             title: "আপডেট সফল হয়েছে",
@@ -279,7 +284,7 @@ function PermissionsTable() {
     const batch = writeBatch(firestore);
 
     localStaffData.forEach(staff => {
-      const docRef = doc(firestore, 'staff', staff.uid);
+      const docRef = doc(firestore, 'staff', staff.id);
       batch.update(docRef, { permissions: staff.permissions });
     });
 
@@ -314,30 +319,30 @@ function PermissionsTable() {
           </TableHeader>
           <TableBody>
              {loadingStaff ? (
-                <TableRow>
+                <TableRow key="loading-row">
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
                 </TableRow>
             ) : localStaffData && localStaffData.length > 0 ? (
                 localStaffData.map(staff => (
-                  <TableRow key={staff.uid}>
+                  <TableRow key={staff.id}>
                     <TableCell className="font-semibold whitespace-nowrap">{staff.name}</TableCell>
                     <TableCell className="whitespace-nowrap">{staff.email}</TableCell>
                     {permissions.map(p => (
                       <TableCell key={p} className="text-center">
-                        <Checkbox checked={(staff.permissions || []).includes(p)} onCheckedChange={(checked) => handlePermissionChange(staff.uid, p, checked as boolean)}/>
+                        <Checkbox checked={(staff.permissions || []).includes(p)} onCheckedChange={(checked) => handlePermissionChange(staff.id, p, checked as boolean)}/>
                       </TableCell>
                     ))}
                     <TableCell className="text-center">
-                      <Button size="sm" onClick={() => handleUpdate(staff.uid)} disabled={isSaving}>
+                      <Button size="sm" onClick={() => handleUpdate(staff.id)} disabled={isSaving}>
                          {isSaving ? <Loader2 className="mr-1 h-3 w-3 animate-spin"/> : <Edit className="mr-1 h-3 w-3" />} আপডেট
                       </Button>
                     </TableCell>
                   </TableRow>
                 ))
             ) : (
-                <TableRow>
+                <TableRow key="empty-row">
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center text-muted-foreground">
                        স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'শিক্ষক ও কর্মচারী' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>
