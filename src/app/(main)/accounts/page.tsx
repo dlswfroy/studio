@@ -11,7 +11,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -36,7 +35,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Search, Save, Printer, Download, Edit, Trash2, Loader2 } from 'lucide-react';
 import type { Collection, Staff, Student } from '@/lib/types';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, query, where, getDocs, deleteDoc, doc, orderBy } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, where, getDocs, deleteDoc, doc, orderBy, updateDoc } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +47,17 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 // Schema for the collection form
 const collectionSchema = z.object({
@@ -86,6 +96,9 @@ export default function AccountsPage() {
   const [isSearching, setIsSearching] = useState(false);
   const [historyClassFilter, setHistoryClassFilter] = useState('all');
 
+  const [editingCollection, setEditingCollection] = useState<Collection | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
   const firestore = useFirestore();
   const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
@@ -118,6 +131,29 @@ export default function AccountsPage() {
   const totalFee = useMemo(() => {
     return feeValues.reduce((acc, current) => acc + (current || 0), 0);
   }, [feeValues]);
+
+  const editForm = useForm<CollectionFormData>({
+    resolver: zodResolver(collectionSchema),
+  });
+
+  const editFeeValues = editForm.watch([
+    'monthly_fee',
+    'exam_fee',
+    'admission_fee',
+    'session_charge',
+    'others_fee',
+  ]);
+
+  const editTotalFee = useMemo(() => {
+    return editFeeValues.reduce((acc, current) => acc + (current || 0), 0);
+  }, [editFeeValues]);
+
+  useEffect(() => {
+    if (editingCollection) {
+        editForm.reset(editingCollection);
+    }
+  }, [editingCollection, editForm]);
+
 
   const handleSearchStudent = async () => {
     if (!searchClass || !searchRoll || !firestore) {
@@ -161,7 +197,7 @@ export default function AccountsPage() {
     }
   };
 
-  const onSubmit = async (data: CollectionFormData) => {
+  const onSubmit = (data: CollectionFormData) => {
     const collectionsCollection = firestore ? collection(firestore, 'collections') : null;
     if (!collectionsCollection || !firestore) return;
     if (totalFee <= 0) {
@@ -171,16 +207,17 @@ export default function AccountsPage() {
 
     const selectedStaff = staffList?.find(s => s.id === data.collectorId);
     
-    try {
-        await addDoc(collectionsCollection, {
-            ...data,
-            studentName: studentName,
-            collectorName: selectedStaff?.name || 'Unknown',
-            total: totalFee,
-            date: new Date().toISOString(),
-            createdAt: serverTimestamp(),
-        });
-
+    const docData = {
+        ...data,
+        studentName: studentName,
+        collectorName: selectedStaff?.name || 'Unknown',
+        total: totalFee,
+        date: new Date().toISOString(),
+        createdAt: serverTimestamp(),
+    };
+    
+    addDoc(collectionsCollection, docData)
+    .then(() => {
         toast({
           title: 'আদায় সফল হয়েছে',
           description: `${studentName}-এর ফি বাবদ মোট ৳${totalFee} আদায় করা হয়েছে।`,
@@ -189,23 +226,78 @@ export default function AccountsPage() {
         setStudentName('');
         setSearchClass('');
         setSearchRoll('');
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: error.message });
-    }
+    })
+    .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: 'collections',
+          operation: 'create',
+          requestResourceData: docData
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
   };
 
-  const handleDeleteCollection = async (id: string) => {
-    if (!firestore) return;
-    try {
-      await deleteDoc(doc(firestore, 'collections', id));
-      toast({
-        title: 'মুছে ফেলা হয়েছে',
-        description: 'আদায়ের রেকর্ডটি সফলভাবে মুছে ফেলা হয়েছে।',
-        variant: 'destructive',
-      });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'মুছে ফেলা যায়নি', description: error.message });
+  const handleEditClick = (collectionItem: Collection) => {
+    setEditingCollection(collectionItem);
+    setIsEditDialogOpen(true);
+  };
+  
+  const handleUpdateCollection = (data: CollectionFormData) => {
+    if (!firestore || !editingCollection) return;
+
+    const totalFee = (data.monthly_fee || 0) + (data.exam_fee || 0) + (data.admission_fee || 0) + (data.session_charge || 0) + (data.others_fee || 0);
+    if (totalFee <= 0) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'মোট আদায়ের পরিমাণ শূন্য হতে পারে না।' });
+        return;
     }
+
+    const selectedStaff = staffList?.find(s => s.id === data.collectorId);
+
+    const docRef = doc(firestore, 'collections', editingCollection.id);
+    const dataToUpdate = {
+        ...data,
+        collectorName: selectedStaff?.name || 'Unknown',
+        total: totalFee,
+    };
+    
+    updateDoc(docRef, dataToUpdate)
+    .then(() => {
+        toast({
+            title: 'আপডেট সফল হয়েছে',
+            description: 'আদায়ের রেকর্ডটি সফলভাবে আপডেট করা হয়েছে।',
+        });
+        setIsEditDialogOpen(false);
+        setEditingCollection(null);
+    })
+    .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'update',
+          requestResourceData: dataToUpdate
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
+  };
+
+
+  const handleDeleteCollection = (id: string) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'collections', id);
+    deleteDoc(docRef)
+    .then(() => {
+        toast({
+            title: 'মুছে ফেলা হয়েছে',
+            description: 'আদায়ের রেকর্ডটি সফলভাবে মুছে ফেলা হয়েছে।',
+            variant: 'destructive',
+        });
+    })
+    .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: docRef.path,
+            operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
   };
 
   const filteredHistory = useMemo(() => {
@@ -395,6 +487,148 @@ export default function AccountsPage() {
         </CardContent>
       </Card>
       
+      {/* Edit Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>আদায়ের তথ্য সম্পাদনা</DialogTitle>
+            <DialogDescription>
+              {editingCollection?.studentName} (রোল: {editingCollection?.roll}) এর আদায়ের তথ্য পরিবর্তন করুন।
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={editForm.handleSubmit(handleUpdateCollection)} className="space-y-8 max-h-[70vh] overflow-y-auto p-2">
+              <div className="grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-3">
+                 <div className="space-y-2">
+                    <Label>আদায়ের তারিখ</Label>
+                    <Input value={editingCollection ? format(new Date(editingCollection.date), 'dd/MM/yyyy') : ''} readOnly disabled />
+                 </div>
+
+                 <Controller
+                    control={editForm.control}
+                    name="monthly_fee_month"
+                    render={({ field }) => (
+                         <div className="space-y-2">
+                            <Label>মাসিক বেতন</Label>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger><SelectValue placeholder="মাস নির্বাচন করুন" /></SelectTrigger>
+                                <SelectContent>
+                                    {['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'].map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                         </div>
+                    )}
+                 />
+                 <Controller
+                    control={editForm.control}
+                    name="monthly_fee"
+                    render={({ field }) => (
+                         <div className="space-y-2">
+                            <Label>মাসিক বেতনের পরিমাণ</Label>
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                         </div>
+                    )}
+                 />
+
+                 <Controller
+                    control={editForm.control}
+                    name="exam_fee_type"
+                    render={({ field }) => (
+                         <div className="space-y-2">
+                            <Label>পরীক্ষার ফি</Label>
+                             <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger><SelectValue placeholder="পরীক্ষার ধরন" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="অর্ধ-বার্ষিক">অর্ধ-বার্ষিক পরীক্ষা</SelectItem>
+                                    <SelectItem value="বার্ষিক">বার্ষিক পরীক্ষা</SelectItem>
+                                    <SelectItem value="প্রাক-নির্বাচনী">প্রাক-নির্বাচনী পরীক্ষা</SelectItem>
+                                    <SelectItem value="নির্বাচনী">নির্বাচনী পরীক্ষা</SelectItem>
+                                </SelectContent>
+                            </Select>
+                         </div>
+                    )}
+                 />
+                  <Controller
+                    control={editForm.control}
+                    name="exam_fee"
+                    render={({ field }) => (
+                         <div className="space-y-2">
+                             <Label>পরীক্ষার ফি-এর পরিমাণ</Label>
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                         </div>
+                    )}
+                 />
+                 <div></div>
+
+                 <Controller
+                    control={editForm.control}
+                    name="admission_fee"
+                    render={({ field }) => (
+                         <div className="space-y-2">
+                            <Label>ভর্তি ফি</Label>
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                         </div>
+                    )}
+                 />
+                 <Controller
+                    control={editForm.control}
+                    name="session_charge"
+                    render={({ field }) => (
+                         <div className="space-y-2">
+                            <Label>সেশন চার্জ</Label>
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                         </div>
+                    )}
+                 />
+                 <Controller
+                    control={editForm.control}
+                    name="others_fee"
+                    render={({ field }) => (
+                         <div className="space-y-2">
+                            <Label>অন্যান্য ফি</Label>
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                         </div>
+                    )}
+                 />
+               </div>
+
+                <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+                    <div className="space-y-2">
+                        <Label className="text-lg">সর্বমোট আদায়</Label>
+                        <div className="text-2xl font-bold text-primary p-2 border rounded-md bg-muted">৳ {new Intl.NumberFormat('bn-BD').format(editTotalFee)}</div>
+                    </div>
+
+                     <Controller
+                        control={editForm.control}
+                        name="collectorId"
+                        render={({ field }) => (
+                             <div className="space-y-2">
+                                <Label className="text-lg">আদায়কারী</Label>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <SelectTrigger><SelectValue placeholder="আদায়কারীর নাম" /></SelectTrigger>
+                                    <SelectContent>
+                                        {loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> :
+                                         staffList && staffList.length > 0 ? staffList.map(staff => (
+                                            <SelectItem key={staff.id} value={staff.id}>{staff.name}</SelectItem>
+                                        )) : <SelectItem value="no-staff" disabled>কোনো স্টাফ পাওয়া যায়নি</SelectItem>}
+                                    </SelectContent>
+                                </Select>
+                             </div>
+                        )}
+                     />
+                </div>
+            <DialogFooter className="justify-end px-0 pt-6">
+                <DialogClose asChild>
+                    <Button type="button" variant="secondary">বাতিল</Button>
+                </DialogClose>
+                <Button type="submit" disabled={editForm.formState.isSubmitting}>
+                    {editForm.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <Save />}
+                    আপডেট করুন
+                </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
       {/* Collection History Card */}
       <Card>
           <CardHeader className="flex flex-row items-center justify-between">
@@ -457,7 +691,7 @@ export default function AccountsPage() {
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
                                             <Button variant="outline" size="sm" onClick={() => showPlaceholderToast('রসিদ প্রিন্ট')}><Printer className="mr-1 h-3 w-3" />রসিদ</Button>
-                                            <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট')}><Edit className="h-4 w-4" /></Button>
+                                            <Button variant="ghost" size="icon" onClick={() => handleEditClick(item)}><Edit className="h-4 w-4" /></Button>
                                             <AlertDialog>
                                               <AlertDialogTrigger asChild>
                                                 <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
