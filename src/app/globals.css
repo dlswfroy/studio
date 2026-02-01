@@ -85,4 +85,30 @@
     @apply bg-background text-foreground font-body;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+
+  @media print {
+    body {
+      background-color: white;
+    }
+    /* Hide everything by default */
+    body * {
+      visibility: hidden;
+    }
+    /* Make the receipt and its children visible */
+    #printable-receipt, #printable-receipt * {
+      visibility: visible;
+    }
+    /* Style the receipt for printing */
+    #printable-receipt {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      box-shadow: none;
+      border-radius: 0;
+      padding: 1rem;
+    }
+  }
 }

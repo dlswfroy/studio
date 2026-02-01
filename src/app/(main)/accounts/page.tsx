@@ -5,12 +5,14 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
+import Image from 'next/image';
 
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -30,6 +32,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableFooter,
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { Search, Save, Printer, Download, Edit, Trash2, Loader2 } from 'lucide-react';
@@ -53,11 +56,13 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
+  DialogFooter as DialogFooterComponent, // Renamed to avoid conflict with TableFooter
   DialogClose,
 } from "@/components/ui/dialog";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { useSchoolConfig } from '@/context/school-config-context';
+
 
 // Schema for the collection form
 const collectionSchema = z.object({
@@ -90,6 +95,7 @@ const classOptions = [
 
 export default function AccountsPage() {
   const { toast } = useToast();
+  const { config } = useSchoolConfig();
   const [searchClass, setSearchClass] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [studentName, setStudentName] = useState('');
@@ -98,6 +104,9 @@ export default function AccountsPage() {
 
   const [editingCollection, setEditingCollection] = useState<Collection | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  
+  const [receiptData, setReceiptData] = useState<Collection | null>(null);
+  const [isReceiptDialogOpen, setIsReceiptDialogOpen] = useState(false);
 
   const firestore = useFirestore();
   const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
@@ -305,11 +314,9 @@ export default function AccountsPage() {
     return collectionHistory?.filter(item => item.class === historyClassFilter);
   }, [collectionHistory, historyClassFilter]);
 
-  const showPlaceholderToast = (featureName: string) => {
-    toast({
-        title: 'শীঘ্রই আসছে!',
-        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
-    });
+  const handleReceiptClick = (collectionItem: Collection) => {
+    setReceiptData(collectionItem);
+    setIsReceiptDialogOpen(true);
   };
 
   return (
@@ -616,7 +623,7 @@ export default function AccountsPage() {
                         )}
                      />
                 </div>
-            <DialogFooter className="justify-end px-0 pt-6">
+            <DialogFooterComponent className="justify-end px-0 pt-6">
                 <DialogClose asChild>
                     <Button type="button" variant="secondary">বাতিল</Button>
                 </DialogClose>
@@ -624,7 +631,7 @@ export default function AccountsPage() {
                     {editForm.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <Save />}
                     আপডেট করুন
                 </Button>
-            </DialogFooter>
+            </DialogFooterComponent>
           </form>
         </DialogContent>
       </Dialog>
@@ -690,7 +697,7 @@ export default function AccountsPage() {
                                     <TableCell>{item.collectorName}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
-                                            <Button variant="outline" size="sm" onClick={() => showPlaceholderToast('রসিদ প্রিন্ট')}><Printer className="mr-1 h-3 w-3" />রসিদ</Button>
+                                            <Button variant="outline" size="sm" onClick={() => handleReceiptClick(item)}><Printer className="mr-1 h-3 w-3" />রসিদ</Button>
                                             <Button variant="ghost" size="icon" onClick={() => handleEditClick(item)}><Edit className="h-4 w-4" /></Button>
                                             <AlertDialog>
                                               <AlertDialogTrigger asChild>
@@ -717,6 +724,99 @@ export default function AccountsPage() {
               </div>
           </CardContent>
       </Card>
+      
+      {/* Receipt Dialog */}
+      <Dialog open={isReceiptDialogOpen} onOpenChange={setIsReceiptDialogOpen}>
+        <DialogContent className="sm:max-w-lg p-0" id="printable-receipt">
+            <div className="p-6 space-y-4">
+                <div className="text-center space-y-2">
+                    <Image src={config.logo} alt="School Logo" width={60} height={60} className="mx-auto rounded-full" data-ai-hint="school logo" />
+                    <h2 className="text-2xl font-bold font-headline text-primary">{config.name}</h2>
+                    <p className="text-sm text-muted-foreground">{config.addr}</p>
+                    <p className="text-sm text-muted-foreground">মোবাইল: {config.mobile}</p>
+                    <h3 className="font-bold text-lg border-y py-1 mt-2">আদায় রসিদ</h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div><strong>রসিদ নং:</strong> {receiptData?.id.slice(-6).toUpperCase()}</div>
+                    <div className="text-right"><strong>আদায়ের তারিখ:</strong> {receiptData ? format(new Date(receiptData.date), 'dd/MM/yyyy') : ''}</div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 text-sm">
+                    <div>
+                        <p><strong>ছাত্রের নাম:</strong> {receiptData?.studentName}</p>
+                        <p><strong>শ্রেণি:</strong> {classOptions.find(c => c.value === receiptData?.class)?.label}, <strong>রোল:</strong> {receiptData?.roll}</p>
+                    </div>
+                </div>
+
+                <div>
+                    <Table className="mt-2 text-sm">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>বিবরণ</TableHead>
+                                <TableHead className="text-right">পরিমাণ (৳)</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {receiptData?.monthly_fee && receiptData.monthly_fee > 0 && (
+                                <TableRow>
+                                    <TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell>
+                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee)}</TableCell>
+                                </TableRow>
+                            )}
+                            {receiptData?.exam_fee && receiptData.exam_fee > 0 && (
+                                <TableRow>
+                                    <TableCell>পরীক্ষার ফি ({receiptData.exam_fee_type})</TableCell>
+                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee)}</TableCell>
+                                </TableRow>
+                            )}
+                            {receiptData?.admission_fee && receiptData.admission_fee > 0 && (
+                                <TableRow>
+                                    <TableCell>ভর্তি ফি</TableCell>
+                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell>
+                                </TableRow>
+                            )}
+                            {receiptData?.session_charge && receiptData.session_charge > 0 && (
+                                <TableRow>
+                                    <TableCell>সেশন চার্জ</TableCell>
+                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_charge)}</TableCell>
+                                </TableRow>
+                            )}
+                            {receiptData?.others_fee && receiptData.others_fee > 0 && (
+                                <TableRow>
+                                    <TableCell>অন্যান্য ফি</TableCell>
+                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow className="font-bold text-base">
+                                <TableCell>সর্বমোট</TableCell>
+                                <TableCell className="text-right">৳ {receiptData ? new Intl.NumberFormat('bn-BD').format(receiptData.total) : '0'}</TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                </div>
+
+                <div className="flex justify-between pt-16 text-sm">
+                    <div className="w-40 text-center">
+                        <hr className="border-t border-dashed border-foreground mb-1" />
+                        <p>আদায়কারীর স্বাক্ষর</p>
+                    </div>
+                    <div className="w-40 text-center">
+                        <hr className="border-t border-dashed border-foreground mb-1" />
+                        <p>প্রধান শিক্ষকের স্বাক্ষর</p>
+                    </div>
+                </div>
+            </div>
+            <DialogFooterComponent className="p-4 bg-muted/50 print:hidden">
+                <Button variant="outline" onClick={() => setIsReceiptDialogOpen(false)}>বন্ধ করুন</Button>
+                <Button onClick={() => window.print()}>
+                    <Printer className="mr-2 h-4 w-4" /> প্রিন্ট করুন
+                </Button>
+            </DialogFooterComponent>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
