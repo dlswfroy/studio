@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -5,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc, orderBy } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
 
@@ -101,7 +102,7 @@ export default function AddStudentPage() {
   
   const [parsedStudents, setParsedStudents] = useState<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[]>([]);
   const [isExcelUploadDialogOpen, setIsExcelUploadDialogOpen] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isUploading, setIsUploading] = useState(isUploading);
   const [uploadVersion, setUploadVersion] = useState(0);
   const [generatedId, setGeneratedId] = useState<string | null>(null);
 
@@ -109,7 +110,7 @@ export default function AddStudentPage() {
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-  const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students')) : null), [firestore, uploadVersion]);
+    const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, uploadVersion]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 
@@ -129,6 +130,8 @@ export default function AddStudentPage() {
       mobile: '',
       f_nid: '',
       m_nid: '',
+      gender: undefined,
+      religion: undefined,
       group: 'প্রযোজ্য নয়',
       cur_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
       per_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
@@ -308,18 +311,39 @@ export default function AddStudentPage() {
                 const json = XLSX.utils.sheet_to_json(worksheet);
 
                 const religionMap: { [key: string]: 'ইসলাম' | 'হিন্দু' | 'খ্রিষ্টান' } = {
-                    'islam': 'ইসলাম',
-                    'hindu': 'হিন্দু',
-                    'christian': 'খ্রিষ্টান',
+                    'islam': 'ইসলাম', 'ইসলাম': 'ইসলাম',
+                    'hindu': 'হিন্দু', 'হিন্দু ধর্ম': 'হিন্দু',
+                    'christian': 'খ্রিষ্টান', 'খ্রিস্টান': 'খ্রিষ্টান',
                 };
                 const genderMap: { [key: string]: 'পুরুষ' | 'মহিলা' } = {
-                    'male': 'পুরুষ',
-                    'female': 'মহিলা',
+                    'male': 'পুরুষ', 'm': 'পুরুষ', 'পুরুষ': 'পুরুষ',
+                    'female': 'মহিলা', 'f': 'মহিলা', 'মহিলা': 'মহিলা',
+                };
+                const groupMap: { [key: string]: 'প্রযোজ্য নয়' | 'বিজ্ঞান' | 'মানবিক' } = {
+                    'n/a': 'প্রযোজ্য নয়', 'na': 'প্রযোজ্য নয়', 'প্রযোজ্য নয়': 'প্রযোজ্য নয়', 'প্রযোজ্য নয়': 'প্রযোজ্য নয়', 'not applicable': 'প্রযোজ্য নয়',
+                    'science': 'বিজ্ঞান', 'বিজ্ঞান': 'বিজ্ঞান',
+                    'humanities': 'মানবিক', 'arts': 'মানবিক', 'মানবিক': 'মানবিক',
                 };
                 
                 const studentsToUpload = json.map((row: any): Partial<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>> => {
                     const religionExcel = String(row['ধর্ম'] || '').trim().toLowerCase();
                     const genderExcel = String(row['লিঙ্গ'] || '').trim().toLowerCase();
+                    const groupExcel = String(row['গ্রুপ'] || '').trim().toLowerCase();
+
+                    const dobValue = row['জন্ম তারিখ'];
+                    let formattedDob = '';
+                    if (dobValue) {
+                        if (dobValue instanceof Date && !isNaN(dobValue.getTime())) {
+                            formattedDob = format(dobValue, 'MM/dd/yyyy');
+                        } else {
+                            const parsedDate = new Date(dobValue);
+                            if (!isNaN(parsedDate.getTime())) {
+                                formattedDob = format(parsedDate, 'MM/dd/yyyy');
+                            } else {
+                                formattedDob = String(dobValue);
+                            }
+                        }
+                    }
                     
                     return {
                         roll: String(row['রোল'] || ''),
@@ -330,14 +354,14 @@ export default function AddStudentPage() {
                         f_name_en: String(row['পিতার নাম (ইংরেজি)'] || ''),
                         m_name_bn: String(row['মাতার নাম (বাংলা)'] || ''),
                         m_name_en: String(row['মাতার নাম (ইংরেজি)'] || ''),
-                        dob: row['জন্ম তারিখ'] instanceof Date ? format(row['জন্ম তারিখ'], 'MM/dd/yyyy') : String(row['জন্ম তারিখ'] || ''),
+                        dob: formattedDob,
                         brn: String(row['জন্ম নিবন্ধন নম্বর'] || ''),
-                        mobile: String(row['মোবাইল'] || ''),
+                        mobile: String(row['মোবাইল'] || '').replace(/\s+/g, ''),
                         f_nid: String(row['পিতার NID'] || ''),
                         m_nid: String(row['মাতার NID'] || ''),
-                        gender: genderMap[genderExcel] || row['লিঙ্গ'],
-                        religion: religionMap[religionExcel] || row['ধর্ম'],
-                        group: row['গ্রুপ'] || 'প্রযোজ্য নয়',
+                        gender: genderMap[genderExcel],
+                        religion: religionMap[religionExcel],
+                        group: groupMap[groupExcel] || 'প্রযোজ্য নয়',
                         cur_addr: {
                             vill: String(row['বর্তমান গ্রাম'] || ''),
                             uni: String(row['বর্তমান ইউনিয়ন'] || ''),
@@ -945,3 +969,5 @@ export default function AddStudentPage() {
     </div>
   );
 }
+
+    
