@@ -236,12 +236,12 @@ function MarksEntryJunior() {
         const studentsForForm = students.map(s => {
             const existingResult = resultsMap.get(s.id);
             const existingMarks = existingResult?.subjects?.[selectedSubject];
-            return { 
-                id: s.id, 
-                roll: s.roll, 
+            return {
+                id: s.id,
+                roll: s.roll,
                 name: s.name_bn,
-                written: existingMarks?.written,
-                mcq: existingMarks?.mcq
+                written: existingMarks?.written ?? '',
+                mcq: existingMarks?.mcq ?? ''
             };
         });
         replace(studentsForForm);
@@ -421,7 +421,7 @@ function MarksEntrySenior() {
         const studentsForForm = students.map(s => {
             const existingResult = resultsMap.get(s.id);
             const existingMarks = existingResult?.subjects?.[selectedSubject];
-            return { id: s.id, roll: s.roll, name: s.name_bn, written: existingMarks?.written, mcq: existingMarks?.mcq, practical: existingMarks?.practical };
+            return { id: s.id, roll: s.roll, name: s.name_bn, written: existingMarks?.written ?? '', mcq: existingMarks?.mcq ?? '', practical: existingMarks?.practical ?? '' };
         });
         replace(studentsForForm);
 
@@ -698,9 +698,9 @@ function ResultsView() {
       setEditingResult(result);
       const subjectArray = subjectsForTable.map(subName => ({
           name: subName,
-          written: result.subjects[subName]?.written || undefined,
-          mcq: result.subjects[subName]?.mcq || undefined,
-          practical: result.subjects[subName]?.practical || undefined,
+          written: result.subjects[subName]?.written ?? '',
+          mcq: result.subjects[subName]?.mcq ?? '',
+          practical: result.subjects[subName]?.practical ?? '',
       }));
       editForm.reset({ subjects: subjectArray });
       setIsEditDialogOpen(true);
