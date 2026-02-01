@@ -63,7 +63,12 @@ function AppHeaderSkeleton() {
                   <Skeleton className="hidden h-7 w-48 sm:block" />
               </div>
               <div className="hidden flex-1 items-center gap-1 md:flex">
-                  {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-9 w-24" />)}
+                  <Skeleton className="h-9 w-24" />
+                  <Skeleton className="h-9 w-32" />
+                  <Skeleton className="h-9 w-40" />
+                  <Skeleton className="h-9 w-32" />
+                  <Skeleton className="h-9 w-36" />
+                  <Skeleton className="h-9 w-20" />
               </div>
               <div className="ml-auto hidden items-center md:flex">
                   <Skeleton className="h-9 w-28" />
