@@ -89,53 +89,41 @@
   @media print {
     body {
         background-color: white !important;
-    }
-
-    /* 1. Hide the main Next.js app container */
-    body > #__next {
-        display: none;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
     }
     
-    /* 2. Hide any other direct children of body that are not our portal */
-    body > div:not([data-radix-portal]):not(#__next) {
-        display: none;
-    }
-
-    /* 3. Hide the dialog's overlay */
+    body > #__next,
+    body > div:not([data-radix-portal]):not(#__next),
     [data-radix-dialog-overlay] {
         display: none;
     }
 
-    /* 4. Reset the dialog's styles to make it a simple block element for printing */
-    #printable-receipt {
+    #printable-receipt,
+    #printable-marksheet {
         position: static !important;
         width: 100% !important;
         max-width: 100% !important;
         height: auto !important;
-        
-        /* Remove dialog appearance */
         box-shadow: none !important;
         border: none !important;
         border-radius: 0 !important;
-        
-        /* Reset positioning transforms */
         transform: none !important;
-
-        /* Add some padding for the print */
-        padding: 1.5rem !important;
+        padding: 1rem !important;
     }
-
-    /* 5. Ensure the scrollable container inside the dialog becomes non-scrollable */
-    #printable-receipt > div {
+    
+    #printable-receipt > div,
+    #printable-marksheet > div {
         max-height: none !important;
     }
     
-    #printable-receipt .overflow-y-auto {
+    #printable-receipt .overflow-y-auto,
+    #printable-marksheet .overflow-y-auto {
         overflow-y: visible !important;
     }
 
-    /* 6. Hide the footer with print/close buttons */
-    #printable-receipt .printable-receipt-footer {
+    #printable-receipt .printable-receipt-footer,
+    #printable-marksheet .printable-marksheet-footer {
         display: none !important;
     }
   }
