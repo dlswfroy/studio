@@ -19,6 +19,7 @@ export function useCollection<T>(q: Query<DocumentData> | null | undefined) {
       return;
     }
     setLoading(true);
+    setData(null); // Clear previous data when a new query starts
     const unsubscribe = onSnapshot(
       memoizedQuery,
       (querySnapshot) => {
