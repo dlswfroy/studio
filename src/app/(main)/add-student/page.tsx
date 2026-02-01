@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc, orderBy } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
 
@@ -33,7 +33,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { UserPlus, FileUp, Download, Save, List, Edit, Trash2, Loader2 } from 'lucide-react';
+import { UserPlus, FileUp, Download, Save, List, Edit, Trash2, Loader2, Calendar, User } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { DatePicker } from '@/components/ui/datepicker';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -109,16 +109,30 @@ export default function AddStudentPage() {
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-  const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
+  const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('createdAt', 'desc')) : null), [firestore]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 
   const form = useForm<z.infer<typeof studentSchema>>({
     resolver: zodResolver(studentSchema),
     defaultValues: {
+      roll: '',
+      class: '',
+      name_bn: '',
+      name_en: '',
+      f_name_bn: '',
+      f_name_en: '',
+      m_name_bn: '',
+      m_name_en: '',
+      dob: '',
+      brn: '',
+      mobile: '',
+      f_nid: '',
+      m_nid: '',
       group: 'প্রযোজ্য নয়',
       cur_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
       per_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
+      photo: undefined,
     },
   });
 
@@ -461,7 +475,10 @@ export default function AddStudentPage() {
                                 {photoPreview ? (
                                     <Image src={photoPreview} alt="Student" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="student portrait" />
                                 ) : (
-                                    <span className="text-xs text-muted-foreground p-2 text-center">ছবি প্রিভিউ</span>
+                                   <div className='flex flex-col items-center gap-2 text-muted-foreground'>
+                                     <User className="w-8 h-8" />
+                                     <span className="text-xs text-center">ছবি প্রিভিউ</span>
+                                   </div>
                                 )}
                            </div>
                            <Button type="button" size="sm" variant="outline" asChild>
