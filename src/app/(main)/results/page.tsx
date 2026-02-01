@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -32,6 +32,7 @@ import {
   TableFooter,
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,7 @@ import type { Student, Result, Mark } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, getDocs, query, where, writeBatch, doc, deleteDoc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query, where, writeBatch, doc, deleteDoc, getDoc, updateDoc } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,6 +63,7 @@ import {
 } from "@/components/ui/dialog";
 import { useSchoolConfig } from '@/context/school-config-context';
 import { format } from 'date-fns';
+import { Form } from '@/components/ui/form';
 
 
 // Schemas and Constants
@@ -76,7 +78,17 @@ const marksEntrySchema = z.object({
   }))
 });
 
+const editResultSchema = z.object({
+  subjects: z.array(z.object({
+    name: z.string(),
+    written: z.coerce.number().optional(),
+    mcq: z.coerce.number().optional(),
+    practical: z.coerce.number().optional(),
+  }))
+});
+
 type MarksEntryFormData = z.infer<typeof marksEntrySchema>;
+type EditResultFormData = z.infer<typeof editResultSchema>;
 
 const classOptions = [
     { value: '6', label: 'ষষ্ঠ' },
@@ -558,6 +570,14 @@ function ResultsView() {
     const [marksheetData, setMarksheetData] = useState<Result | null>(null);
     const [studentForMarksheet, setStudentForMarksheet] = useState<Student | null>(null);
     const [isMarksheetOpen, setIsMarksheetOpen] = useState(false);
+    
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [editingResult, setEditingResult] = useState<Result | null>(null);
+
+    const editForm = useForm<EditResultFormData>({
+      resolver: zodResolver(editResultSchema),
+    });
+    const { fields: editFields, replace: replaceEditFields } = useFieldArray({ control: editForm.control, name: 'subjects' });
 
 
     const getOverallGrade = (gpa: number) => {
@@ -609,10 +629,12 @@ function ResultsView() {
             const processedResults = fetchedResults.map(res => {
                 let totalMarks = 0;
                 let totalPoints = 0;
+                let subjectCount = 0;
                 
                 const failedSubjectsCount = studentSubjects.reduce((acc, subject) => {
                     const subjectMark = res.subjects[subject];
                     if (subjectMark) {
+                        subjectCount++;
                         totalMarks += subjectMark.total;
                         totalPoints += subjectMark.point;
                         if (subjectMark.grade === 'F') {
@@ -623,7 +645,7 @@ function ResultsView() {
                 }, 0);
 
                 const isFail = failedSubjectsCount > 0;
-                const gpa = isFail ? 0.0 : totalPoints / studentSubjects.length;
+                const gpa = isFail || subjectCount === 0 ? 0.0 : totalPoints / subjectCount;
                 const finalGrade = getOverallGrade(gpa);
                 const status = isFail ? 'ফেল' : 'পাস';
 
@@ -671,6 +693,46 @@ function ResultsView() {
             toast({ variant: "destructive", title: "মুছে ফেলা যায়নি", description: "ফলাফলটি মোছার সময় একটি সমস্যা হয়েছে।" });
         }
     };
+
+    const handleEditClick = (result: Result) => {
+      setEditingResult(result);
+      const subjectArray = subjectsForTable.map(subName => ({
+          name: subName,
+          written: result.subjects[subName]?.written || undefined,
+          mcq: result.subjects[subName]?.mcq || undefined,
+          practical: result.subjects[subName]?.practical || undefined,
+      }));
+      editForm.reset({ subjects: subjectArray });
+      setIsEditDialogOpen(true);
+    };
+
+    const handleUpdateResult = async (data: EditResultFormData) => {
+      if (!firestore || !editingResult) return;
+  
+      const updatedSubjects: { [key: string]: Mark } = {};
+      data.subjects.forEach(sub => {
+          const written = sub.written || 0;
+          const mcq = sub.mcq || 0;
+          const practical = sub.practical || 0;
+          const total = written + mcq + practical;
+          const { grade, point } = getGradeAndPoint(total);
+          updatedSubjects[sub.name] = { written, mcq, practical, total, grade, point };
+      });
+      
+      const docRef = doc(firestore, 'results', editingResult.id);
+      
+      try {
+          await updateDoc(docRef, { subjects: updatedSubjects });
+          toast({ title: "ফলাফল আপডেট হয়েছে", description: `${editingResult.studentName}-এর ফলাফল সফলভাবে আপডেট করা হয়েছে।` });
+          setIsEditDialogOpen(false);
+          setEditingResult(null);
+          handleGenerateResults(); // Refresh table
+      } catch (e: any) {
+          console.error(e);
+          toast({ variant: "destructive", title: "আপডেট করা যায়নি", description: e.message });
+      }
+    };
+
     
     const handlePrintMarksheet = async (result: Result) => {
         if (!firestore) return;
@@ -733,7 +795,7 @@ function ResultsView() {
                               <TableRow>
                                   <TableHead>রোল</TableHead>
                                   <TableHead>নাম</TableHead>
-                                  {subjectsForTable.map(sub => <TableHead key={sub} className="whitespace-nowrap">{sub}</TableHead>)}
+                                  {subjectsForTable.map(sub => <TableHead key={sub} className="whitespace-nowrap text-center">{sub}</TableHead>)}
                                   <TableHead className="whitespace-nowrap">মোট নম্বর</TableHead>
                                   <TableHead className="whitespace-nowrap">মোট পয়েন্ট (GPA)</TableHead>
                                   <TableHead>গ্রেড</TableHead>
@@ -748,11 +810,21 @@ function ResultsView() {
                                   <TableRow key={res.id}>
                                       <TableCell>{res.roll}</TableCell>
                                       <TableCell className="whitespace-nowrap">{res.studentName}</TableCell>
-                                      {subjectsForTable.map(sub => (
-                                          <TableCell key={sub} className={cn("whitespace-nowrap text-center", res.subjects[sub]?.grade === 'F' && "text-red-600 font-bold")}>
-                                              {res.subjects[sub] ? `${res.subjects[sub].total} (${res.subjects[sub].grade})` : '-'}
-                                          </TableCell>
-                                      ))}
+                                      {subjectsForTable.map(sub => {
+                                          const subjectData = res.subjects[sub];
+                                          return (
+                                              <TableCell key={sub} className={cn("whitespace-nowrap text-center", subjectData?.grade === 'F' && "text-red-600 font-bold")}>
+                                                  {subjectData ? (
+                                                      <div>
+                                                          <div className='font-semibold'>{`${subjectData.total} (${subjectData.grade})`}</div>
+                                                          <div className="text-xs text-muted-foreground">
+                                                              {`W:${subjectData.written ?? '-'} M:${subjectData.mcq ?? '-'} P:${subjectData.practical ?? '-'}`}
+                                                          </div>
+                                                      </div>
+                                                  ) : '-'}
+                                              </TableCell>
+                                          );
+                                      })}
                                       <TableCell className="font-bold text-center">{res.totalMarks}</TableCell>
                                       <TableCell className="font-bold text-center">{res.gpa?.toFixed(2)}</TableCell>
                                       <TableCell className="font-bold text-center">{res.finalGrade}</TableCell>
@@ -765,7 +837,7 @@ function ResultsView() {
                                       <TableCell className="font-bold text-center">{res.meritPosition}</TableCell>
                                       <TableCell className="text-right">
                                           <div className="flex justify-end gap-2">
-                                              <Button variant="ghost" size="icon" onClick={() => toast({ title: 'নির্মাণাধীন', description: 'নির্দিষ্ট ছাত্রের ফলাফল সম্পাদনা করার সুবিধা শীঘ্রই যোগ করা হবে।' })}><Edit className="h-4 w-4" /></Button>
+                                              <Button variant="ghost" size="icon" onClick={() => handleEditClick(res)}><Edit className="h-4 w-4" /></Button>
                                               <AlertDialog>
                                                 <AlertDialogTrigger asChild>
                                                     <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
@@ -797,6 +869,69 @@ function ResultsView() {
                 )}
             </CardContent>
             
+            {/* Edit Result Dialog */}
+            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+              <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>ফলাফল সম্পাদনা</DialogTitle>
+                  <DialogDescription>
+                    {editingResult?.studentName} (রোল: {editingResult?.roll}) এর ফলাফল পরিবর্তন করুন।
+                  </DialogDescription>
+                </DialogHeader>
+                <Form {...editForm}>
+                  <form onSubmit={editForm.handleSubmit(handleUpdateResult)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-6 pl-2">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>বিষয়</TableHead>
+                            <TableHead>লিখিত</TableHead>
+                            <TableHead>বহুনির্বাচনী</TableHead>
+                            <TableHead>ব্যবহারিক</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {editFields.map((field, index) => (
+                            <TableRow key={field.id}>
+                              <TableCell className="font-semibold">{field.name}</TableCell>
+                              <TableCell>
+                                <Controller
+                                  control={editForm.control}
+                                  name={`subjects.${index}.written`}
+                                  render={({ field: cField }) => <Input type="number" {...cField} />}
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Controller
+                                  control={editForm.control}
+                                  name={`subjects.${index}.mcq`}
+                                  render={({ field: cField }) => <Input type="number" {...cField} />}
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Controller
+                                  control={editForm.control}
+                                  name={`subjects.${index}.practical`}
+                                  render={({ field: cField }) => <Input type="number" {...cField} />}
+                                />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <DialogFooterComponent className="pt-4">
+                          <Button type="button" variant="secondary" onClick={() => setIsEditDialogOpen(false)}>বাতিল</Button>
+                          <Button type="submit" disabled={editForm.formState.isSubmitting}>
+                              {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2" />}
+                              আপডেট করুন
+                          </Button>
+                      </DialogFooterComponent>
+                  </form>
+                </Form>
+              </DialogContent>
+            </Dialog>
+
+
+            {/* Marksheet Dialog */}
             <Dialog open={isMarksheetOpen} onOpenChange={setIsMarksheetOpen}>
               <DialogContent className="sm:max-w-4xl p-0" id="printable-marksheet">
                 <DialogHeader className="sr-only">
@@ -860,9 +995,9 @@ function ResultsView() {
                                             <TableRow key={sub}>
                                                 <TableCell>{101 + index}</TableCell>
                                                 <TableCell>{sub}</TableCell>
-                                                <TableCell className="text-center">{subjectData.written || '-'}</TableCell>
-                                                <TableCell className="text-center">{subjectData.mcq || '-'}</TableCell>
-                                                <TableCell className="text-center">{subjectData.practical || '-'}</TableCell>
+                                                <TableCell className="text-center">{subjectData.written ?? '-'}</TableCell>
+                                                <TableCell className="text-center">{subjectData.mcq ?? '-'}</TableCell>
+                                                <TableCell className="text-center">{subjectData.practical ?? '-'}</TableCell>
                                                 <TableCell className="text-center font-semibold">{subjectData.total}</TableCell>
                                                 <TableCell className="text-center font-semibold">{subjectData.grade}</TableCell>
                                                 <TableCell className="text-center font-semibold">{subjectData.point.toFixed(2)}</TableCell>
@@ -888,7 +1023,7 @@ function ResultsView() {
                            </Card>
                            <Card className="col-span-3 lg:col-span-1 flex flex-col justify-center items-center bg-muted/50">
                                 <CardContent className="p-4 text-center">
-                                    <p className="text-muted-foreground">চূড়ান্ত গ্রেড</p>
+                                    <p className="text-muted-foreground"> চূড়ান্ত গ্রেড</p>
                                     <p className="text-6xl font-bold text-primary">{marksheetData.finalGrade}</p>
                                 </CardContent>
                            </Card>
