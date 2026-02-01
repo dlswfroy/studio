@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, getDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
 
@@ -103,6 +103,7 @@ export default function AddStudentPage() {
   const [parsedStudents, setParsedStudents] = useState<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[]>([]);
   const [isExcelUploadDialogOpen, setIsExcelUploadDialogOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [generatedId, setGeneratedId] = useState<string | null>(null);
 
 
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
@@ -121,6 +122,20 @@ export default function AddStudentPage() {
       per_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
     },
   });
+
+  const watchClass = form.watch('class');
+  const watchRoll = form.watch('roll');
+
+  useEffect(() => {
+    if (watchClass && watchRoll) {
+      const year = new Date().getFullYear().toString().slice(-2);
+      const paddedClass = String(watchClass).padStart(2, '0');
+      const paddedRoll = String(watchRoll).padStart(3, '0');
+      setGeneratedId(`${year}${paddedClass}${paddedRoll}`);
+    } else {
+      setGeneratedId(null);
+    }
+  }, [watchClass, watchRoll]);
 
   const editForm = useForm<z.infer<typeof studentSchema>>({
     resolver: zodResolver(studentSchema),
@@ -152,24 +167,44 @@ export default function AddStudentPage() {
   };
 
   const onSubmit = async (data: z.infer<typeof studentSchema>) => {
-    if (!studentsCollection) {
+    if (!studentsCollection || !firestore) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
       return;
     }
     
     try {
+      const { photo, ...studentData } = data;
+
+      // Generate custom ID
+      const year = new Date().getFullYear().toString().slice(-2);
+      const paddedClass = String(studentData.class).padStart(2, '0');
+      const paddedRoll = String(studentData.roll).padStart(3, '0');
+      const customId = `${year}${paddedClass}${paddedRoll}`;
+      
+      const studentDocRef = doc(firestore, 'students', customId);
+      const docSnap = await getDoc(studentDocRef);
+
+      if (docSnap.exists()) {
+        toast({
+          variant: 'destructive',
+          title: 'রোল নম্বরটি ইতিমধ্যে ব্যবহৃত',
+          description: `এই শ্রেণির (${studentData.class}) জন্য এই রোল (${studentData.roll}) নম্বরটি ইতিমধ্যে অন্য ছাত্রকে দেওয়া হয়েছে।`,
+        });
+        return;
+      }
+
       // In a real app, you'd upload the photo to Firebase Storage first and get the URL
       // For now, we'll save a placeholder.
-      const { photo, ...studentData } = data;
-      const docRef = await addDoc(studentsCollection, {
+      await setDoc(studentDocRef, {
         ...studentData,
         photo: studentPhotoPlaceholder, // Replace with actual photo URL after upload
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+
       toast({
         title: 'সফল হয়েছে',
-        description: `শিক্ষার্থী ${data.name_bn} এর তথ্য সফলভাবে ডাটাবেজে সেভ হয়েছে।`,
+        description: `শিক্ষার্থী ${data.name_bn} (আইডি: ${customId}) এর তথ্য সফলভাবে ডাটাবেজে সেভ হয়েছে।`,
       });
       form.reset();
       setPhotoPreview(null);
@@ -415,7 +450,7 @@ export default function AddStudentPage() {
                         <div className="md:col-span-2 space-y-4">
                            <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 text-center">
                                 <p className="text-sm font-medium text-primary">স্বয়ংক্রিয় ছাত্র আইডি</p>
-                                <p className="text-2xl font-bold font-mono tracking-widest text-primary">ডাটাবেজ দ্বারা তৈরি হবে</p>
+                                <p className="text-2xl font-bold font-mono tracking-widest text-primary">{generatedId || 'রোল ও শ্রেণি পূরণ করুন'}</p>
                            </div>
                         </div>
                     </div>
