@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { format } from 'date-fns';
+import { format, formatISO, parse } from 'date-fns';
 import { bn } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
@@ -50,7 +50,7 @@ import {
 import { DatePicker } from '@/components/ui/datepicker';
 import type { Student } from '@/lib/types';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const attendanceSchema = z.object({
   students: z.array(
@@ -80,7 +80,7 @@ function AttendanceTaking() {
   const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'MM/dd/yyyy'));
   const { toast } = useToast();
   
-  const dateObj = new Date(selectedDate);
+  const dateObj = parse(selectedDate, 'MM/dd/yyyy', new Date());
   const isHoliday = !isNaN(dateObj.getTime()) && dateObj.getDay() === 5; // Friday is holiday in Bangladesh
 
   const firestore = useFirestore();
@@ -121,13 +121,37 @@ function AttendanceTaking() {
      setValue('students', updatedStudents);
   };
 
-  const onSubmit = (data: AttendanceFormData) => {
-    showPlaceholderToast('হাজিরা সেভ');
-    console.log({ class: selectedClass, date: new Date(selectedDate), attendance: data });
-    toast({
-      title: 'হাজিরা সেভ হয়েছে (সিমুলেশন)',
-      description: `শ্রেণি ${selectedClass}-এর ${format(new Date(selectedDate), 'P', { locale: bn })} তারিখের হাজিরা সফলভাবে সেভ করা হয়েছে।`,
+  const onSubmit = async (data: AttendanceFormData) => {
+    if (!firestore || !selectedClass || !selectedDate) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও তারিখ নির্বাচন করুন।'});
+        return;
+    }
+    
+    const dateObj = parse(selectedDate, 'MM/dd/yyyy', new Date());
+    const docId = `${format(dateObj, 'yyyy-MM-dd')}_${selectedClass}`;
+    const attendanceDocRef = doc(firestore, 'attendance', docId);
+
+    const studentStatusMap: { [studentId: string]: 'present' | 'absent' } = {};
+    data.students.forEach(student => {
+        studentStatusMap[student.id] = student.status;
     });
+
+    try {
+        await setDoc(attendanceDocRef, {
+            date: formatISO(dateObj, { representation: 'date' }), // 'YYYY-MM-DD'
+            classId: selectedClass,
+            studentStatus: studentStatusMap,
+            createdAt: serverTimestamp(),
+        }, { merge: true });
+
+        toast({
+          title: 'হাজিরা সেভ হয়েছে',
+          description: `শ্রেণি ${selectedClass}-এর ${format(dateObj, 'P', { locale: bn })} তারিখের হাজিরা সফলভাবে সেভ করা হয়েছে।`,
+        });
+
+    } catch (error: any) {
+         toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: error.message });
+    }
   };
   
   return (
@@ -234,10 +258,10 @@ function AttendanceTaking() {
 }
 
 function AttendanceReport() {
+    const { toast } = useToast();
     const [filterClass, setFilterClass] = useState<string>('');
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
-    const { toast } = useToast();
 
     const showPlaceholderToast = (featureName: string) => {
         toast({

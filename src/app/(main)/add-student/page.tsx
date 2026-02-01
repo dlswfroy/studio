@@ -105,12 +105,13 @@ export default function AddStudentPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadVersion, setUploadVersion] = useState(0);
   const [generatedId, setGeneratedId] = useState<string | null>(null);
+  const [editPhotoPreview, setEditPhotoPreview] = useState<string | null>(null);
 
 
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-    const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, uploadVersion]);
+  const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, uploadVersion]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 
@@ -175,12 +176,19 @@ export default function AddStudentPage() {
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      // Note: File upload to Firebase Storage is a separate, more complex task.
-      // For now, we're just handling the preview. The 'photo' field will be a URL.
       form.setValue('photo', file);
       setPhotoPreview(URL.createObjectURL(file));
     }
   };
+  
+  const handleEditPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      editForm.setValue('photo', file);
+      setEditPhotoPreview(URL.createObjectURL(file));
+    }
+  };
+
 
   const onSubmit = async (data: z.infer<typeof studentSchema>) => {
     if (!firestore) {
@@ -191,7 +199,6 @@ export default function AddStudentPage() {
     try {
       const { photo, ...restOfData } = data;
 
-      // Sanitize optional fields to prevent Firestore 'undefined' error
       const studentData = {
         ...restOfData,
         brn: restOfData.brn || '',
@@ -199,7 +206,6 @@ export default function AddStudentPage() {
         m_nid: restOfData.m_nid || '',
       };
 
-      // Generate custom ID
       const year = new Date().getFullYear().toString().slice(-2);
       const paddedClass = String(studentData.class).padStart(2, '0');
       const paddedRoll = String(studentData.roll).padStart(3, '0');
@@ -217,12 +223,10 @@ export default function AddStudentPage() {
         return;
       }
 
-      // In a real app, you'd upload the photo to Firebase Storage first and get the URL
-      // For now, we'll save a placeholder.
       await setDoc(studentDocRef, {
         ...studentData,
         id: customId,
-        photo: studentPhotoPlaceholder, // Replace with actual photo URL after upload
+        photo: studentPhotoPlaceholder, 
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -246,34 +250,39 @@ export default function AddStudentPage() {
     if (!firestore || !editingStudent) return;
 
     try {
-      const studentDocRef = doc(firestore, 'students', editingStudent.id);
-      const { photo, ...restOfData } = data;
+        const studentDocRef = doc(firestore, 'students', editingStudent.id);
 
-      // Sanitize optional fields before updating
-      const dataToUpdate = {
-        ...restOfData,
-        brn: restOfData.brn || '',
-        f_nid: restOfData.f_nid || '',
-        m_nid: restOfData.m_nid || '',
-        updatedAt: serverTimestamp(),
-      };
+        const photoUrl = data.photo instanceof File
+            ? studentPhotoPlaceholder // Simulate upload and getting a new URL
+            : editingStudent.photo;   // Keep old photo if not changed
 
-      await updateDoc(studentDocRef, dataToUpdate);
+        const { photo, ...restOfData } = data;
 
-      toast({
-        title: 'সফল হয়েছে',
-        description: `শিক্ষার্থী ${data.name_bn} এর তথ্য আপডেট হয়েছে।`,
-      });
-      setIsEditDialogOpen(false);
-      setEditingStudent(null);
+        const dataToUpdate = {
+            ...restOfData,
+            photo: photoUrl,
+            brn: restOfData.brn || '',
+            f_nid: restOfData.f_nid || '',
+            m_nid: restOfData.m_nid || '',
+            updatedAt: serverTimestamp(),
+        };
+
+        await updateDoc(studentDocRef, dataToUpdate as any);
+
+        toast({
+            title: 'সফল হয়েছে',
+            description: `শিক্ষার্থী ${data.name_bn} এর তথ্য আপডেট হয়েছে।`,
+        });
+        setIsEditDialogOpen(false);
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'আপডেট করা যায়নি',
-        description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
-      });
+        toast({
+            variant: 'destructive',
+            title: 'আপডেট করা যায়নি',
+            description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+        });
     }
   };
+
 
   const handleDeleteStudent = async (studentId: string) => {
      if (!firestore) return;
@@ -295,6 +304,7 @@ export default function AddStudentPage() {
 
   const handleEditClick = (student: Student) => {
     setEditingStudent(student);
+    setEditPhotoPreview(student.photo || null);
     setIsEditDialogOpen(true);
   }
 
@@ -693,7 +703,13 @@ export default function AddStudentPage() {
       </Form>
       
       {/* Edit Student Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <Dialog open={isEditDialogOpen} onOpenChange={(isOpen) => {
+            setIsEditDialogOpen(isOpen);
+            if (!isOpen) {
+                setEditPhotoPreview(null);
+                setEditingStudent(null);
+            }
+        }}>
         <DialogContent className="sm:max-w-[800px]">
           <DialogHeader>
             <DialogTitle>শিক্ষার্থীর তথ্য সম্পাদনা করুন</DialogTitle>
@@ -703,6 +719,24 @@ export default function AddStudentPage() {
           </DialogHeader>
           <Form {...editForm}>
             <form onSubmit={editForm.handleSubmit(handleUpdateStudent)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-6 pl-2">
+                 <div className="flex flex-col items-center gap-4 py-4">
+                    <div className="relative w-32 h-32 rounded-lg border-2 border-dashed bg-muted flex items-center justify-center">
+                        {editPhotoPreview ? (
+                            <Image src={editPhotoPreview} alt="Student" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="student portrait" />
+                        ) : (
+                            <div className='flex flex-col items-center gap-2 text-muted-foreground'>
+                                <User className="w-8 h-8" />
+                                <span className="text-xs text-center">ছবি প্রিভিউ</span>
+                            </div>
+                        )}
+                    </div>
+                    <Button type="button" size="sm" variant="outline" asChild>
+                        <label htmlFor="edit-photo-upload" className="cursor-pointer">
+                        <UserPlus className="mr-2 h-4 w-4" /> ছবি পরিবর্তন
+                        </label>
+                    </Button>
+                    <Input id="edit-photo-upload" type="file" className="hidden" accept="image/*" onChange={handleEditPhotoChange} />
+                </div>
                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <FormField control={editForm.control} name="roll" render={({ field }) => (
                         <FormItem><FormLabel>রোল নং</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
@@ -969,9 +1003,3 @@ export default function AddStudentPage() {
     </div>
   );
 }
-
-    
-
-    
-
-    

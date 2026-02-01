@@ -5,17 +5,10 @@ import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, Cart
 import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useFirestore } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
-import type { Student, Staff, Collection } from '@/lib/types';
+import { collection, query, where } from 'firebase/firestore';
+import type { Student, Staff, Collection, Attendance } from '@/lib/types';
 import { useMemo } from 'react';
-
-const initialChartData = [
-  { name: '৬ষ্ঠ', উপস্থিত: 0, অনুপস্থিত: 0 },
-  { name: '৭ম', উপস্থিত: 0, অনুপস্থিত: 0 },
-  { name: '৮ম', উপস্থিত: 0, অনুপস্থিত: 0 },
-  { name: '৯ম', উপস্থিত: 0, অনুপস্থিত: 0 },
-  { name: '১০ম', উপস্থিত: 0, অনুপস্থিত: 0 },
-];
+import { format } from 'date-fns';
 
 export default function DashboardPage() {
     const firestore = useFirestore();
@@ -28,6 +21,11 @@ export default function DashboardPage() {
 
     const collectionsQuery = useMemo(() => (firestore ? collection(firestore, 'collections') : null), [firestore]);
     const { data: collections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
+
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const attendanceQuery = useMemo(() => (firestore ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null), [firestore, today]);
+    const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
+
 
     const { todaysCollection, monthlyCollection } = useMemo(() => {
         if (!collections) return { todaysCollection: 0, monthlyCollection: 0 };
@@ -53,7 +51,45 @@ export default function DashboardPage() {
 
     }, [collections]);
 
-    // Attendance data is not yet available, so chart will remain static for now.
+    const { chartData, totalPresent, totalAbsent } = useMemo(() => {
+        const classNames: {[key: string]: string} = { '6': '৬ষ্ঠ', '7': '৭ম', '8': '৮ম', '9': '৯ম', '10': '১০ম' };
+        
+        let data = [
+          { name: '৬ষ্ঠ', উপস্থিত: 0, অনুপস্থিত: 0 },
+          { name: '৭ম', উপস্থিত: 0, অনুপস্থিত: 0 },
+          { name: '৮ম', উপস্থিত: 0, অনুপস্থিত: 0 },
+          { name: '৯ম', উপস্থিত: 0, অনুপস্থিত: 0 },
+          { name: '১০ম', উপস্থিত: 0, অনুপস্থিত: 0 },
+        ];
+        let presentCount = 0;
+        let absentCount = 0;
+
+        if (todaysAttendance && students) {
+            const studentCountByClass: {[key: string]: number} = {};
+            students.forEach(s => {
+                studentCountByClass[s.class] = (studentCountByClass[s.class] || 0) + 1;
+            });
+
+            todaysAttendance.forEach(record => {
+                const classData = data.find(c => c.name === classNames[record.classId]);
+                const totalInClass = studentCountByClass[record.classId] || 0;
+                
+                if (classData) {
+                    const presentInClass = Object.values(record.studentStatus).filter(s => s === 'present').length;
+                    const absentInClass = totalInClass - presentInClass;
+                    
+                    classData.উপস্থিত = presentInClass;
+                    classData.অনুপস্থিত = absentInClass > 0 ? absentInClass : 0;
+
+                    presentCount += classData.উপস্থিত;
+                    absentCount += classData.অনুপস্থিত;
+                }
+            });
+        }
+        
+        return { chartData: data, totalPresent: presentCount, totalAbsent: absentCount };
+
+    }, [students, todaysAttendance]);
 
   return (
     <div className="space-y-6">
@@ -76,16 +112,16 @@ export default function DashboardPage() {
                 <div className='text-center'>
                     <div className="flex items-center justify-center gap-2">
                         <UserCheck className="h-5 w-5 text-green-500" />
-                        <span className="text-2xl font-bold">0</span>
+                         {(loadingStudents || loadingAttendance) ? <Loader2 className="h-6 w-6 animate-spin" /> : <span className="text-2xl font-bold">{totalPresent}</span>}
                     </div>
-                    <p className="text-xs text-muted-foreground">আজ উপস্থিত (শীঘ্রই আসছে)</p>
+                    <p className="text-xs text-muted-foreground">আজ উপস্থিত</p>
                 </div>
                 <div className='text-center'>
                     <div className="flex items-center justify-center gap-2">
                         <UserX className="h-5 w-5 text-red-500" />
-                        <span className="text-2xl font-bold">0</span>
+                        {(loadingStudents || loadingAttendance) ? <Loader2 className="h-6 w-6 animate-spin" /> : <span className="text-2xl font-bold">{totalAbsent}</span>}
                     </div>
-                    <p className="text-xs text-muted-foreground">আজ অনুপস্থিত (শীঘ্রই আসছে)</p>
+                    <p className="text-xs text-muted-foreground">আজ অনুপস্থিত</p>
                 </div>
             </div>
           </CardContent>
@@ -127,12 +163,17 @@ export default function DashboardPage() {
       
       <Card>
           <CardHeader>
-              <CardTitle>শ্রেণিভিত্তিক উপস্থিতি হার (লাইভ)</CardTitle>
-               <CardDescription>এই ফিচারটি খুব শীঘ্রই আসছে।</CardDescription>
+              <CardTitle>শ্রেণিভিত্তিক উপস্থিতি হার (আজ)</CardTitle>
+               <CardDescription>আজকের হাজিরা নেওয়া হয়েছে এমন শ্রেণির লাইভ তথ্য।</CardDescription>
           </CardHeader>
           <CardContent className="h-80">
+            {(loadingStudents || loadingAttendance) ? (
+                <div className="flex h-full items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+             ) : (
                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={initialChartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                  <BarChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
                     <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
@@ -142,6 +183,7 @@ export default function DashboardPage() {
                     <Bar dataKey="অনুপস্থিত" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
+            )}
           </CardContent>
       </Card>
 

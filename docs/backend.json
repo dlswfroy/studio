@@ -84,6 +84,24 @@
         "others_fee": { "type": "number" }
       },
       "required": ["studentId", "studentName", "class", "roll", "date", "collectorId", "collectorName", "total"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Represents a single day's attendance for a class.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "classId": { "type": "string" },
+        "studentStatus": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["present", "absent"]
+          }
+        }
+      },
+      "required": ["date", "classId", "studentStatus"]
     }
   },
   "auth": {
@@ -101,6 +119,10 @@
     "/collections/{collectionId}": {
       "schema": { "$ref": "#/entities/Collection" },
       "description": "Stores individual fee collection records."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Stores daily attendance records for each class."
     }
   }
 }

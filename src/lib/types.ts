@@ -80,6 +80,13 @@ export type Collection = {
   createdAt?: Timestamp | FieldValue;
 };
 
+export type Attendance = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  classId: string;
+  studentStatus: { [studentId: string]: 'present' | 'absent' };
+  createdAt?: Timestamp | FieldValue;
+};
 
 export type AttendanceLog = {
   [key: string]: 'P' | 'A'; // key is studentId
