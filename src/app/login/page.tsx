@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useFirestore, useAuth } from "@/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 
 export default function LoginPage() {
   const { config } = useSchoolConfig();
@@ -28,7 +28,6 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Clear any previous session on component mount for a clean login.
     try {
       localStorage.removeItem('userSession');
     } catch (error) {
@@ -53,34 +52,34 @@ export default function LoginPage() {
       setIsLoggingIn(false);
       return;
     }
+    
+    const userEmail = email.trim().toLowerCase();
 
     try {
-      // Step 1: Attempt to sign in with Firebase Auth
+      // Step 1: Fetch system config first to know the admin email and lock status
+      const configDocRef = doc(firestore, 'systemConfig', 'main');
+      const configDoc = await getDoc(configDocRef);
+      
+      if (!configDoc.exists()) {
+        throw new Error("সিস্টেম কনফিগারেশন লোড করা যায়নি। অনুগ্রহ করে অ্যাডমিনকে জানান।");
+      }
+      
+      const systemConfig = configDoc.data() as SystemConfig;
+      const adminEmail = systemConfig.adminEmail?.trim().toLowerCase();
+
+      // Step 2: Attempt to sign in with Firebase Auth
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // Step 2: Fetch system config to check for admin and lock status
-      const configDocRef = doc(firestore, 'systemConfig', 'main');
-      const configDoc = await getDoc(configDocRef);
-      const systemConfig = configDoc.exists() ? configDoc.data() as SystemConfig : null;
-
-      if (!systemConfig) {
-        await auth.signOut();
-        throw new Error("সিস্টেম কনফিগারেশন লোড করা যায়নি।");
-      }
-      
-      const userEmail = user.email?.trim().toLowerCase();
-      const adminEmail = systemConfig.adminEmail?.trim().toLowerCase();
-
       // Step 3: Check if the logged-in user is the admin
-      if (userEmail && adminEmail && userEmail === adminEmail) {
+      if (userEmail === adminEmail) {
         toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
-        localStorage.removeItem('userSession'); // Ensure no staff session exists
+        localStorage.removeItem('userSession');
         router.push('/dashboard');
-        return;
+        return; // Important to return here
       }
       
-      // Step 4: If not admin, check for lock status
+      // Step 4: If not admin, check for system lock
       if (systemConfig.isLocked) {
         await auth.signOut(); // Log out the user as they are not the admin during a lock
         toast({
@@ -113,28 +112,53 @@ export default function LoginPage() {
       router.push('/dashboard');
 
     } catch (error: any) {
-      let description = 'একটি অপ্রত্যাশিত সমস্যা হয়েছে।';
-      if (error.code) {
-        switch (error.code) {
-          case 'auth/invalid-credential':
-          case 'auth/user-not-found':
-          case 'auth/wrong-password':
-            description = 'আপনার দেওয়া ইমেল বা পাসওয়ার্ড সঠিক নয়।';
-            break;
-          case 'auth/invalid-email':
-            description = 'অনুগ্রহ করে একটি সঠিক ইমেল ঠিকানা দিন।';
-            break;
-          case 'auth/network-request-failed':
-            description = 'নেটওয়ার্ক সমস্যা। আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন।';
-            break;
-          default:
-            description = error.message;
-            break;
+        // This is the special "first admin login" handler
+        if (error.code === 'auth/user-not-found') {
+            const configDocRef = doc(firestore, 'systemConfig', 'main');
+            const configDoc = await getDoc(configDocRef);
+            if (configDoc.exists()) {
+                const systemConfig = configDoc.data() as SystemConfig;
+                const adminEmail = systemConfig.adminEmail?.trim().toLowerCase();
+
+                if (userEmail === adminEmail) {
+                     try {
+                        // This is the first login for the admin. Let's create the account.
+                        await createUserWithEmailAndPassword(auth, email, password);
+                        
+                        toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট তৈরি ও লগইন সফল হয়েছে!" });
+                        localStorage.removeItem('userSession');
+                        router.push('/dashboard');
+                        return; // Exit after successful creation
+                    } catch (creationError: any) {
+                        toast({ variant: 'destructive', title: 'অ্যাডমিন অ্যাকাউন্ট তৈরি করা যায়নি', description: `একটি সমস্যা হয়েছে: ${creationError.message}` });
+                    }
+                }
+            }
         }
-      } else {
-        description = error.message;
-      }
-      toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description });
+
+        // Generic error handler for all other cases
+        let description = 'একটি অপ্রত্যাশিত সমস্যা হয়েছে।';
+        if (error.code) {
+            switch (error.code) {
+            case 'auth/invalid-credential':
+            case 'auth/wrong-password':
+                description = 'আপনার দেওয়া ইমেল বা পাসওয়ার্ড সঠিক নয়।';
+                break;
+            case 'auth/invalid-email':
+                description = 'অনুগ্রহ করে একটি সঠিক ইমেল ঠিকানা দিন।';
+                break;
+            case 'auth/network-request-failed':
+                description = 'নেটওয়ার্ক সমস্যা। আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন।';
+                break;
+            default:
+                description = error.message;
+                break;
+            }
+        } else {
+            description = error.message;
+        }
+        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description });
+
     } finally {
       setIsLoggingIn(false);
     }
