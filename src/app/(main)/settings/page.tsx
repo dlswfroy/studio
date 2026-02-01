@@ -5,8 +5,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useDoc } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useAuth } from '@/firebase';
 import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc } from 'firebase/firestore';
+import { getAuth, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -130,19 +131,20 @@ function InstitutionSettings() {
 function AdminControl() {
   const { toast } = useToast();
   const firestore = useFirestore();
+  const auth = useAuth();
 
   const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
   const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
 
   const [isLocked, setIsLocked] = useState(false);
-  const [adminId, setAdminId] = useState('');
-  const [adminPass, setAdminPass] = useState('');
-  const [verificationEmail, setVerificationEmail] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
 
   useEffect(() => {
     if (systemConfig) {
-      setIsLocked(systemConfig.isLocked || false);
-      setAdminId(systemConfig.adminId || '');
+      setIsLocked(systemConfig.isLocked ?? false);
+      setAdminEmail(systemConfig.adminEmail || '');
+      setNewAdminEmail(systemConfig.adminEmail || '');
     }
   }, [systemConfig]);
 
@@ -154,6 +156,9 @@ function AdminControl() {
         title: "সফল হয়েছে",
         description: "সিস্টেম কনফিগারেশন সফলভাবে আপডেট হয়েছে।",
       });
+      if (updateData.adminEmail) {
+        setAdminEmail(updateData.adminEmail);
+      }
     } catch (e: any) {
       toast({
         variant: "destructive",
@@ -167,19 +172,18 @@ function AdminControl() {
     setIsLocked(checked);
     handleUpdateConfig({ isLocked: checked });
   };
-
-  const handleSaveAdminCredentials = () => {
-    if (!adminId || !adminPass) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড উভয়ই দিন।' });
-      return;
+  
+  const handleSaveAdminEmail = () => {
+    if (!newAdminEmail) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অ্যাডমিনের ইমেল খালি রাখা যাবে না।' });
+        return;
     }
-    const updateData: Partial<SystemConfig> = { adminId: adminId.trim() };
-    if (adminPass) {
-      updateData.adminPass = adminPass;
-    }
-    handleUpdateConfig(updateData);
-    setAdminPass('');
+    handleUpdateConfig({ adminEmail: newAdminEmail });
   };
+
+  const handlePasswordReset = () => {
+      toast({title: "নির্দেশনা", description: "পাসওয়ার্ড রিসেট করার জন্য লগইন পেজে 'পাসওয়ার্ড ভুলে গেছেন?' লিঙ্কে ক্লিক করুন। Firebase-এর এই ফিচারটি বর্তমানে এখানে ইন্টিগ্রেট করা হয়নি।"});
+  }
 
   if (loadingConfig) {
     return <div className="flex items-center justify-center p-6"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -195,34 +199,23 @@ function AdminControl() {
         <Switch id="software-lock" checked={isLocked} onCheckedChange={handleLockChange} />
       </div>
       
-      {isLocked ? (
-        <div className="space-y-4 rounded-lg border border-primary/20 bg-primary/5 p-4">
-          <h3 className="font-semibold text-primary">প্রধান লগইন সেটআপ</h3>
+      <div className="space-y-4 rounded-lg border p-4">
+          <h3 className="font-semibold text-primary">প্রধান অ্যাডমিন সেটআপ</h3>
           <div className="space-y-2">
-            <Label htmlFor="adminId">ইউজার আইডি</Label>
-            <Input id="adminId" placeholder="প্রধান অ্যাডমিনের ইউজার আইডি" value={adminId} onChange={(e) => setAdminId(e.target.value)} />
+            <Label htmlFor="adminEmail">অ্যাডমিনের ইমেল</Label>
+            <div className="flex gap-2">
+                <Input id="adminEmail" placeholder="প্রধান অ্যাডমিনের ইমেল" value={newAdminEmail} onChange={(e) => setNewAdminEmail(e.target.value)} />
+                <Button onClick={handleSaveAdminEmail}>ইমেল সেভ করুন</Button>
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="adminPass">পাসওয়ার্ড</Label>
-            <Input id="adminPass" type="password" placeholder="নতুন পাসওয়ার্ড দিন" value={adminPass} onChange={(e) => setAdminPass(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="adminEmail">ভেরিফিকেশন ইমেল</Label>
-            <Input id="adminEmail" type="email" placeholder="পাসওয়ার্ড পুনরুদ্ধারের জন্য ইমেল (ঐচ্ছিক)" value={verificationEmail} onChange={(e) => setVerificationEmail(e.target.value)} />
-          </div>
-           <div className="flex flex-col sm:flex-row gap-2">
-             <Button className="flex-1" onClick={handleSaveAdminCredentials}>আইডি ও পাসওয়ার্ড সেট করুন</Button>
-             <Button variant="link" className="flex-1">পাসওয়ার্ড ভুলে গেছেন?</Button>
+           <div className="flex items-center gap-2">
+             <Button variant="link" className="p-0 h-auto" onClick={handlePasswordReset}>অ্যাডমিনের পাসওয়ার্ড রিসেট করুন</Button>
            </div>
         </div>
-      ) : (
-        <div className="rounded-lg border border-dashed p-6 text-center">
-            <p className="text-muted-foreground">সিস্টেম বর্তমানে আনলক করা আছে। স্টাফরা তাদের নিজ নিজ আইডি দিয়ে লগইন করতে পারবে।</p>
-        </div>
-      )}
     </CardContent>
   );
 }
+
 
 function PermissionsTable() {
   const permissions = ['ড্যাসবোর্ড', 'শিক্ষার্থীর তথ্য', 'নতুন শিক্ষার্থী যোগ', 'ডিজিটাল হাজিরা', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড তৈরি', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
@@ -236,19 +229,13 @@ function PermissionsTable() {
 
   useEffect(() => {
     if (staffList) {
-      setLocalStaffData(staffList.map(s => ({ ...s, userPass: '' }))); // Don't pre-fill password fields
+      setLocalStaffData(staffList);
     }
   }, [staffList]);
 
-  const handleInputChange = (staffId: string, field: 'userId' | 'userPass', value: string) => {
-    setLocalStaffData(prev => prev.map(staff =>
-      staff.id === staffId ? { ...staff, [field]: value } : staff
-    ));
-  };
-
-  const handlePermissionChange = (staffId: string, permission: string, checked: boolean) => {
+  const handlePermissionChange = (staffUid: string, permission: string, checked: boolean) => {
     setLocalStaffData(prev => prev.map(staff => {
-      if (staff.id === staffId) {
+      if (staff.uid === staffUid) {
         const currentPermissions = staff.permissions || [];
         const newPermissions = checked
           ? [...currentPermissions, permission]
@@ -259,28 +246,20 @@ function PermissionsTable() {
     }));
   };
 
-  const handleUpdate = async (staffId: string) => {
+  const handleUpdate = async (staffUid: string) => {
     if (!firestore) return;
-    const staffMember = localStaffData.find(s => s.id === staffId);
+    const staffMember = localStaffData.find(s => s.uid === staffUid);
     if (!staffMember) return;
 
     setIsSaving(true);
-    const { name, userId, userPass, permissions } = staffMember;
+    const { name, permissions } = staffMember;
     
-    const dataToUpdate: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
-      userId: userId ? userId.trim() : '',
-      permissions,
-    };
-    if (userPass) {
-      dataToUpdate.userPass = userPass;
-    }
-
     try {
-        const docRef = doc(firestore, 'staff', staffId);
-        await updateDoc(docRef, dataToUpdate as any);
+        const docRef = doc(firestore, 'staff', staffUid);
+        await updateDoc(docRef, { permissions });
         toast({
             title: "আপডেট সফল হয়েছে",
-            description: `${name}-এর পারমিশন ও তথ্য সফলভাবে আপডেট হয়েছে।`,
+            description: `${name}-এর পারমিশন সফলভাবে আপডেট হয়েছে।`,
         });
     } catch(e: any) {
         toast({
@@ -300,15 +279,8 @@ function PermissionsTable() {
     const batch = writeBatch(firestore);
 
     localStaffData.forEach(staff => {
-      const docRef = doc(firestore, 'staff', staff.id);
-      const updatePayload: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
-        userId: staff.userId ? staff.userId.trim() : '',
-        permissions: staff.permissions,
-      };
-      if (staff.userPass) {
-        updatePayload.userPass = staff.userPass;
-      }
-      batch.update(docRef, updatePayload as any);
+      const docRef = doc(firestore, 'staff', staff.uid);
+      batch.update(docRef, { permissions: staff.permissions });
     });
 
     try {
@@ -330,19 +302,12 @@ function PermissionsTable() {
 
   return (
     <CardContent>
-       <div className="mb-6 rounded-md border-l-4 border-destructive bg-destructive/10 p-4">
-        <h4 className="font-bold text-destructive">নিরাপত্তা সতর্কতা</h4>
-        <p className="text-sm text-destructive/80">
-          এই অংশে পাসওয়ার্ড সরাসরি ডাটাবেজে সেভ করা হয়, যা নিরাপদ নয়। এটি শুধুমাত্র ডেমো পারপাসে ব্যবহার করুন। প্রোডাকশন পরিবেশে এনক্রিপশন বা হ্যাশিং ব্যবহার করা আবশ্যক।
-        </p>
-      </div>
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>শিক্ষক/কর্মচারী</TableHead>
-              <TableHead>ইউজার আইডি</TableHead>
-              <TableHead>পাসওয়ার্ড</TableHead>
+              <TableHead>ইমেল</TableHead>
               {permissions.map(p => <TableHead key={p} className="text-center whitespace-nowrap">{p}</TableHead>)}
               <TableHead className="text-center">অ্যাকশন</TableHead>
             </TableRow>
@@ -350,23 +315,22 @@ function PermissionsTable() {
           <TableBody>
              {loadingStaff ? (
                 <TableRow>
-                    <TableCell colSpan={permissions.length + 4} className="h-24 text-center">
+                    <TableCell colSpan={permissions.length + 3} className="h-24 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
                 </TableRow>
             ) : localStaffData && localStaffData.length > 0 ? (
                 localStaffData.map(staff => (
-                  <TableRow key={staff.id}>
+                  <TableRow key={staff.uid}>
                     <TableCell className="font-semibold whitespace-nowrap">{staff.name}</TableCell>
-                    <TableCell><Input value={staff.userId} onChange={(e) => handleInputChange(staff.id, 'userId', e.target.value)} placeholder="ইউজার আইডি দিন" className="h-8 min-w-[120px]" /></TableCell>
-                    <TableCell><Input type="password" value={staff.userPass} onChange={(e) => handleInputChange(staff.id, 'userPass', e.target.value)} placeholder="নতুন পাসওয়ার্ড দিন" className="h-8 min-w-[120px]" /></TableCell>
+                    <TableCell className="whitespace-nowrap">{staff.email}</TableCell>
                     {permissions.map(p => (
                       <TableCell key={p} className="text-center">
-                        <Checkbox checked={(staff.permissions || []).includes(p)} onCheckedChange={(checked) => handlePermissionChange(staff.id, p, checked as boolean)}/>
+                        <Checkbox checked={(staff.permissions || []).includes(p)} onCheckedChange={(checked) => handlePermissionChange(staff.uid, p, checked as boolean)}/>
                       </TableCell>
                     ))}
                     <TableCell className="text-center">
-                      <Button size="sm" onClick={() => handleUpdate(staff.id)} disabled={isSaving}>
+                      <Button size="sm" onClick={() => handleUpdate(staff.uid)} disabled={isSaving}>
                          {isSaving ? <Loader2 className="mr-1 h-3 w-3 animate-spin"/> : <Edit className="mr-1 h-3 w-3" />} আপডেট
                       </Button>
                     </TableCell>
@@ -374,7 +338,7 @@ function PermissionsTable() {
                 ))
             ) : (
                 <TableRow>
-                    <TableCell colSpan={permissions.length + 4} className="h-24 text-center text-muted-foreground">
+                    <TableCell colSpan={permissions.length + 3} className="h-24 text-center text-muted-foreground">
                        স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'শিক্ষক ও কর্মচারী' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>
                 </TableRow>

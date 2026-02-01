@@ -54,12 +54,11 @@
         "dob": { "type": "string" },
         "doj": { "type": "string" },
         "photo": { "type": "string" },
-        "userId": { "type": "string" },
-        "userPass": { "type": "string" },
+        "email": { "type": "string", "format": "email", "description": "The staff member's unique email, used for login." },
         "isVerified": { "type": "boolean" },
         "permissions": { "type": "array", "items": { "type": "string" } }
       },
-      "required": ["name", "desig", "edu", "sub", "dob", "doj"]
+      "required": ["name", "desig", "edu", "sub", "dob", "doj", "email"]
     },
     "Collection": {
       "title": "Collection",
@@ -156,14 +155,13 @@
       "properties": {
         "id": { "type": "string" },
         "isLocked": { "type": "boolean" },
-        "adminId": { "type": "string" },
-        "adminPass": { "type": "string" }
+        "adminEmail": { "type": "string", "format": "email", "description": "The primary admin's email address for login." }
       },
-      "required": ["isLocked", "adminId", "adminPass"]
+      "required": ["isLocked", "adminEmail"]
     }
   },
   "auth": {
-    "providers": ["password"]
+    "providers": ["email"]
   },
   "firestore": {
     "/students/{studentId}": {

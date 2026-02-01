@@ -5,8 +5,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc } from 'firebase/firestore';
+import { useFirestore, useCollection, useAuth } from '@/firebase';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, setDoc } from 'firebase/firestore';
+import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -28,7 +29,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { UserPlus, Save, List, Edit, Trash2, Loader2 } from 'lucide-react';
+import { UserPlus, Save, List, Edit, Trash2, Loader2, AlertTriangle } from 'lucide-react';
 import type { Staff } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { DatePicker } from '@/components/ui/datepicker';
@@ -58,6 +59,8 @@ import {
 // Zod schema for validation
 const staffSchema = z.object({
   name: z.string().min(1, 'নাম আবশ্যক'),
+  email: z.string().email('সঠিক ইমেল দিন'),
+  password: z.string().min(6, 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'),
   desig: z.string().min(1, 'পদবী আবশ্যক'),
   edu: z.string().min(1, 'শিক্ষাগত যোগ্যতা আবশ্যক'),
   sub: z.string().min(1, 'পাঠদানের বিষয় আবশ্যক'),
@@ -77,6 +80,8 @@ export default function StaffPage() {
 
 
   const firestore = useFirestore();
+  const auth = useAuth();
+
   const staffQuery = useMemo(() => (firestore ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
@@ -84,6 +89,8 @@ export default function StaffPage() {
     resolver: zodResolver(staffSchema),
     defaultValues: {
       name: '',
+      email: '',
+      password: '',
       desig: '',
       edu: '',
       sub: '',
@@ -92,9 +99,11 @@ export default function StaffPage() {
       photo: '',
     },
   });
-
-  const editForm = useForm<z.infer<typeof staffSchema>>({
-    resolver: zodResolver(staffSchema),
+  
+  // Create a separate form for editing
+  const editStaffSchema = staffSchema.omit({ email: true, password: true });
+  const editForm = useForm<z.infer<typeof editStaffSchema>>({
+    resolver: zodResolver(editStaffSchema),
   });
 
   useEffect(() => {
@@ -131,51 +140,73 @@ export default function StaffPage() {
   };
 
   const onSubmit = async (data: z.infer<typeof staffSchema>) => {
-    const staffCollection = firestore ? collection(firestore, 'staff') : null;
-    if (!staffCollection) {
+    if (!firestore) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
       return;
     }
+    const authInstance = getAuth();
     
     try {
+      // Step 1: Create user in Firebase Auth
+      const userCredential = await createUserWithEmailAndPassword(authInstance, data.email, data.password);
+      const user = userCredential.user;
+
+      // Step 2: Create staff document in Firestore
+      const { password, ...staffData } = data; // Don't save password in Firestore
       const staffDataForDb = {
-        ...data,
+        ...staffData,
+        uid: user.uid,
         photo: data.photo || staffPhotoPlaceholder,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        // Default empty values for fields managed in settings
-        userId: '',
-        userPass: '',
         isVerified: false,
         permissions: []
       };
-      await addDoc(staffCollection, staffDataForDb);
+      
+      // We use setDoc here to use the auth UID as the document ID for easy mapping
+      await setDoc(doc(firestore, "staff", user.uid), staffDataForDb);
+
       toast({
         title: 'সফল হয়েছে',
         description: `স্টাফ ${data.name} এর তথ্য সফলভাবে সেভ হয়েছে।`,
       });
+
+      // VERY IMPORTANT: Inform the admin about the auth state change
+      toast({
+        variant: 'destructive',
+        title: 'গুরুত্বপূর্ণ সতর্কতা',
+        description: `আপনি বর্তমানে নতুন স্টাফ ${data.name} হিসেবে লগইন হয়ে গেছেন। অনুগ্রহ করে আবার আপনার অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।`,
+        duration: 10000,
+      });
+
       form.reset();
       setPhotoPreview(null);
     } catch (error: any) {
+       let description = 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।';
+       if (error.code === 'auth/email-already-in-use') {
+           description = 'এই ইমেল ঠিকানাটি ইতিমধ্যে অন্য ব্যবহারকারী ব্যবহার করছেন।';
+       } else if (error.message) {
+           description = error.message;
+       }
        toast({
         variant: 'destructive',
-        title: 'তথ্য সেভ করা যায়নি',
-        description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+        title: 'স্টাফ তৈরি করা যায়নি',
+        description: description,
       });
     }
   };
 
-  const handleUpdateStaff = async (data: z.infer<typeof staffSchema>) => {
+  const handleUpdateStaff = async (data: z.infer<typeof editStaffSchema>) => {
     if (!firestore || !editingStaff) return;
 
     try {
-      const staffDocRef = doc(firestore, 'staff', editingStaff.id);
+      const staffDocRef = doc(firestore, 'staff', editingStaff.uid);
       const dataToUpdate = {
         ...data,
         photo: data.photo || staffPhotoPlaceholder,
         updatedAt: serverTimestamp(),
       };
-      await updateDoc(staffDocRef, dataToUpdate);
+      await updateDoc(staffDocRef, dataToUpdate as any);
       toast({
         title: 'সফল হয়েছে',
         description: `স্টাফ ${data.name} এর তথ্য আপডেট হয়েছে।`,
@@ -191,13 +222,15 @@ export default function StaffPage() {
     }
   };
   
-  const handleDeleteStaff = async (staffId: string) => {
+  const handleDeleteStaff = async (staff: Staff) => {
      if (!firestore) return;
      try {
-        await deleteDoc(doc(firestore, 'staff', staffId));
+        // This is a simplified deletion. In a real app, you'd use a Firebase Function
+        // to delete the user from Firebase Auth as well.
+        await deleteDoc(doc(firestore, 'staff', staff.uid));
         toast({
             title: 'সফলভাবে মুছে ফেলা হয়েছে',
-            description: 'স্টাফের তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে।',
+            description: 'স্টাফের তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে। অথেন্টিকেশন থেকে সরাতে অ্যাডমিনের সাহায্য লাগবে।',
             variant: 'destructive'
         });
      } catch(error: any) {
@@ -224,9 +257,20 @@ export default function StaffPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>নতুন স্টাফ যোগ করুন</CardTitle>
-                    <CardDescription>নিচের ফর্মটি পূরণ করে নতুন স্টাফের তথ্য যোগ করুন।</CardDescription>
+                    <CardDescription>নিচের ফর্মটি পূরণ করে নতুন স্টাফের তথ্য যোগ করুন। এটি ফায়ারবেস অথেনটিকেশনে একটি নতুন ব্যবহারকারী তৈরি করবে।</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
+                    <div className="mb-6 rounded-md border-l-4 border-destructive bg-destructive/10 p-4">
+                      <div className="flex items-start">
+                        <AlertTriangle className="h-5 w-5 mr-3 mt-1 text-destructive" />
+                        <div>
+                          <h4 className="font-bold text-destructive">গুরুত্বপূর্ণ নোটিশ</h4>
+                          <p className="text-sm text-destructive/80">
+                            এখানে নতুন স্টাফ যোগ করলে আপনি অ্যাডমিন অ্যাকাউন্ট থেকে লগ আউট হয়ে যাবেন এবং নতুন তৈরি করা স্টাফ হিসেবে লগইন হয়ে যাবেন। কাজ চালিয়ে যেতে আপনাকে আবার অ্যাডমিন হিসেবে লগইন করতে হবে।
+                          </p>
+                        </div>
+                      </div>
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                         {/* Photo section */}
                         <div className="md:col-span-1 flex flex-col items-center gap-4">
@@ -249,6 +293,12 @@ export default function StaffPage() {
                         <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField control={form.control} name="name" render={({ field }) => (
                                 <FormItem><FormLabel>নাম</FormLabel><FormControl><Input placeholder="সম্পূর্ণ নাম" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={form.control} name="email" render={({ field }) => (
+                                <FormItem><FormLabel>ইমেল (লগইনের জন্য)</FormLabel><FormControl><Input type="email" placeholder="staff@example.com" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                             <FormField control={form.control} name="password" render={({ field }) => (
+                                <FormItem><FormLabel>পাসওয়ার্ড (লগইনের জন্য)</FormLabel><FormControl><Input type="password" placeholder="একটি শক্তিশালী পাসওয়ার্ড দিন" {...field} /></FormControl><FormMessage /></FormItem>
                             )}/>
                             <FormField control={form.control} name="desig" render={({ field }) => (
                                 <FormItem><FormLabel>পদবী</FormLabel><FormControl><Input placeholder="যেমন: সহকারী শিক্ষক" {...field} /></FormControl><FormMessage /></FormItem>
@@ -307,7 +357,6 @@ export default function StaffPage() {
         </form>
       </Form>
       
-      {/* Edit Staff Dialog */}
        <Dialog open={isEditDialogOpen} onOpenChange={(isOpen) => {
           setIsEditDialogOpen(isOpen);
           if (!isOpen) {
@@ -319,7 +368,7 @@ export default function StaffPage() {
           <DialogHeader>
             <DialogTitle>স্টাফের তথ্য সম্পাদনা</DialogTitle>
             <DialogDescription>
-              {editingStaff?.name}-এর তথ্য পরিবর্তন করে সেভ করুন।
+              {editingStaff?.name}-এর তথ্য পরিবর্তন করে সেভ করুন। ইমেল বা পাসওয়ার্ড পরিবর্তন করা যাবে না।
             </DialogDescription>
           </DialogHeader>
           <Form {...editForm}>
@@ -393,6 +442,7 @@ export default function StaffPage() {
                         <TableRow>
                             <TableHead>ছবি</TableHead>
                             <TableHead>নাম</TableHead>
+                            <TableHead>ইমেল</TableHead>
                             <TableHead>পদবী</TableHead>
                             <TableHead>শিক্ষাগত যোগ্যতা</TableHead>
                             <TableHead>পাঠদানের বিষয়</TableHead>
@@ -404,14 +454,14 @@ export default function StaffPage() {
                     <TableBody>
                          {loadingStaff && (
                             <TableRow>
-                                <TableCell colSpan={8} className="h-24 text-center">
+                                <TableCell colSpan={9} className="h-24 text-center">
                                     <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                                 </TableCell>
                             </TableRow>
                          )}
                          {!loadingStaff && staffList?.length === 0 && (
                              <TableRow>
-                                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                                     কোনো স্টাফের তথ্য পাওয়া যায়নি। নতুন স্টাফ যোগ করুন।
                                 </TableCell>
                             </TableRow>
@@ -429,6 +479,7 @@ export default function StaffPage() {
                                         />
                                     </TableCell>
                                     <TableCell className="font-medium whitespace-nowrap">{staff.name}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{staff.email}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.desig}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.edu}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.sub}</TableCell>
@@ -449,12 +500,12 @@ export default function StaffPage() {
                                                 <AlertDialogHeader>
                                                   <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
                                                   <AlertDialogDescription>
-                                                    এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে স্টাফের সকল তথ্য স্থায়ীভাবে মুছে ফেলবে।
+                                                    এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে স্টাফের সকল তথ্য স্থায়ীভাবে মুছে ফেলবে। এটি Auth থেকে ব্যবহারকারীকে মুছে ফেলবে না।
                                                   </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                   <AlertDialogCancel>বাতিল</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteStaff(staff.id)}>
+                                                  <AlertDialogAction onClick={() => handleDeleteStaff(staff)}>
                                                     মুছে ফেলুন
                                                   </AlertDialogAction>
                                                 </AlertDialogFooter>

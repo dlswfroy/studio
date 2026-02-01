@@ -13,8 +13,7 @@ export type SchoolConfig = {
 export type SystemConfig = {
   id: string;
   isLocked: boolean;
-  adminId: string;
-  adminPass: string;
+  adminEmail: string;
 };
 
 export type Student = {
@@ -51,7 +50,8 @@ export type Address = {
 };
 
 export type Staff = {
-  id: string;
+  id: string; // This is the Firestore document ID
+  uid: string; // This is the Firebase Auth user ID
   name: string;
   desig: string;
   edu: string;
@@ -59,8 +59,7 @@ export type Staff = {
   dob: string;
   doj: string;
   photo: string;
-  userId: string;
-  userPass: string;
+  email: string;
   isVerified: boolean;
   permissions: string[];
   createdAt: Timestamp | FieldValue;
