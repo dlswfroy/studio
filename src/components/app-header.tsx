@@ -21,6 +21,7 @@ import {
   LogOut,
   ChevronDown
 } from 'lucide-react';
+import { getAuth, signOut } from 'firebase/auth';
 
 import { useSchoolConfig } from '@/context/school-config-context';
 import { cn } from '@/lib/utils';
@@ -108,11 +109,19 @@ export function AppHeader() {
         // Default to all permissions on error for safety
         setUserPermissions(navItems.map(item => item.label));
     }
-  }, []);
+  }, [pathname]); // Re-check on every navigation
 
   const handleLogout = () => {
-    localStorage.removeItem('userSession');
-    router.push('/login');
+    const auth = getAuth();
+    signOut(auth).then(() => {
+        localStorage.removeItem('userSession');
+        router.push('/login');
+    }).catch((error) => {
+        console.error("Logout failed: ", error);
+        // Still attempt to clear local session and redirect
+        localStorage.removeItem('userSession');
+        router.push('/login');
+    });
   };
 
   const visibleNavItems = useMemo(() => {

@@ -11,7 +11,7 @@ import { LogIn, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useFirestore } from "@/firebase";
-import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDoc } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 
@@ -24,6 +24,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     // Clear any previous session on component mount for a clean login.
@@ -31,6 +32,8 @@ export default function LoginPage() {
       localStorage.removeItem('userSession');
     } catch (error) {
       console.error("Could not access localStorage to clear user session", error);
+    } finally {
+        setIsLoading(false);
     }
   }, []);
 
@@ -52,12 +55,13 @@ export default function LoginPage() {
     }
 
     try {
-      // 1. Attempt to sign in with Firebase Auth
+      // Step 1: Attempt to sign in with Firebase Auth
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // 2. Fetch system config to check for admin and lock status
-      const configDoc = await getDoc(doc(firestore, 'systemConfig', 'main'));
+      // Step 2: Fetch system config to check for admin and lock status
+      const configDocRef = doc(firestore, 'systemConfig', 'main');
+      const configDoc = await getDoc(configDocRef);
       const systemConfig = configDoc.exists() ? configDoc.data() as SystemConfig : null;
 
       if (!systemConfig) {
@@ -85,19 +89,19 @@ export default function LoginPage() {
       }
 
       // 5. If not locked and not admin, it must be a staff member. Find their details.
-      const staffQuery = query(collection(firestore, 'staff'), where('uid', '==', user.uid));
-      const staffSnapshot = await getDocs(staffQuery);
+      const staffDocRef = doc(firestore, 'staff', user.uid);
+      const staffDoc = await getDoc(staffDocRef);
 
-      if (staffSnapshot.empty) {
+
+      if (!staffDoc.exists()) {
         await auth.signOut();
         throw new Error("আপনার অ্যাকাউন্টটি স্টাফ হিসেবে রেজিস্টার করা নেই।");
       }
 
-      const staffMember = staffSnapshot.docs[0].data() as Staff;
+      const staffMember = { id: staffDoc.id, ...staffDoc.data() } as Staff;
       
       toast({ title: `স্বাগতম, ${staffMember.name}` });
       const userSession = {
-        id: staffSnapshot.docs[0].id,
         uid: user.uid,
         name: staffMember.name,
         permissions: staffMember.permissions || []
@@ -121,12 +125,22 @@ export default function LoginPage() {
             description = error.message;
             break;
         }
+      } else {
+        description = error.message;
       }
       toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description });
     } finally {
       setIsLoggingIn(false);
     }
   };
+  
+    if (isLoading) {
+    return (
+        <div className="flex min-h-screen items-center justify-center bg-background">
+            <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
