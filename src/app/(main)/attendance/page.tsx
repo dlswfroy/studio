@@ -47,6 +47,7 @@ import {
   BarChart,
   UserCheck,
 } from 'lucide-react';
+import { DatePicker } from '@/components/ui/datepicker';
 
 // NOTE: Student data is no longer mocked here. 
 // In a real app, you would fetch this data from your database.
@@ -136,10 +137,9 @@ function AttendanceTaking() {
               {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Input 
-            placeholder="mm/dd/yyyy" 
+          <DatePicker
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={setSelectedDate}
           />
         </div>
 
@@ -242,15 +242,15 @@ function AttendanceReport() {
                             {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                     <Input 
-                        placeholder="mm/dd/yyyy"
+                     <DatePicker 
                         value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                     />
-                     <Input 
+                        onChange={setStartDate}
                         placeholder="mm/dd/yyyy"
+                     />
+                     <DatePicker 
                         value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
+                        onChange={setEndDate}
+                        placeholder="mm/dd/yyyy"
                      />
                       <Button disabled={!filterClass || !startDate || !endDate}>
                         <Printer className="mr-2 h-4 w-4" /> রিপোর্ট প্রিন্ট করুন
@@ -331,10 +331,10 @@ function AddHoliday() {
             </CardHeader>
             <CardContent className="space-y-4">
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Input 
+                    <DatePicker 
                         placeholder="mm/dd/yyyy"
                         value={holidayDate}
-                        onChange={(e) => setHolidayDate(e.target.value)}
+                        onChange={setHolidayDate}
                     />
                     <Input placeholder="ছুটির কারণ" value={holidayReason} onChange={(e) => setHolidayReason(e.target.value)} />
                  </div>

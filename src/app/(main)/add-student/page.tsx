@@ -30,6 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { UserPlus, FileUp, Download, Save, List, Edit, Trash2 } from 'lucide-react';
 import type { Student } from '@/lib/types';
+import { DatePicker } from '@/components/ui/datepicker';
 
 
 // Zod schema for validation
@@ -213,15 +214,23 @@ export default function AddStudentPage() {
                          <FormField control={form.control} name="m_name_en" render={({ field }) => (
                             <FormItem><FormLabel>মাতার নাম (ইংরেজিতে)</FormLabel><FormControl><Input placeholder="באנגלית নাম" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
-                        <FormField control={form.control} name="dob" render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>জন্ম তারিখ</FormLabel>
-                              <FormControl>
-                                <Input placeholder="mm/dd/yyyy" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}/>
+                        <FormField
+                            control={form.control}
+                            name="dob"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>জন্ম তারিখ</FormLabel>
+                                <FormControl>
+                                  <DatePicker
+                                    placeholder="mm/dd/yyyy"
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
                          <FormField control={form.control} name="brn" render={({ field }) => (
                             <FormItem><FormLabel>জন্ম নিবন্ধন নম্বর</FormLabel><FormControl><Input placeholder="জন্ম নিবন্ধন নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>

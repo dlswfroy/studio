@@ -29,6 +29,7 @@ import Image from 'next/image';
 import { UserPlus, Save, List, Edit, Trash2 } from 'lucide-react';
 import type { Staff } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { DatePicker } from '@/components/ui/datepicker';
 
 
 // Zod schema for validation
@@ -119,24 +120,40 @@ export default function StaffPage() {
                              <FormField control={form.control} name="sub" render={({ field }) => (
                                 <FormItem><FormLabel>পাঠদানের বিষয়</FormLabel><FormControl><Input placeholder="যেমন: উচ্চতর গণিত" {...field} /></FormControl><FormMessage /></FormItem>
                             )}/>
-                            <FormField control={form.control} name="dob" render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>জন্ম তারিখ</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="mm/dd/yyyy" {...field} />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}/>
-                            <FormField control={form.control} name="doj" render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>যোগদানের তারিখ</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="mm/dd/yyyy" {...field} />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}/>
+                            <FormField
+                                control={form.control}
+                                name="dob"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>জন্ম তারিখ</FormLabel>
+                                    <FormControl>
+                                      <DatePicker
+                                        placeholder="mm/dd/yyyy"
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            <FormField
+                                control={form.control}
+                                name="doj"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>যোগদানের তারিখ</FormLabel>
+                                    <FormControl>
+                                      <DatePicker
+                                        placeholder="mm/dd/yyyy"
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
                         </div>
                     </div>
                 </CardContent>
