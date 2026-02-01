@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -31,7 +32,7 @@ import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useFirestore, useCollection } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
-import type { Student, Collection, Attendance } from '@/lib/types';
+import type { Student, Collection, Attendance, Result } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { format } from 'date-fns';
@@ -44,6 +45,64 @@ const classOptions = [
   { value: '9', label: 'নবম' },
   { value: '10', 'label': 'দশম' },
 ];
+
+const subjectTotalMarks: { [key: string]: number } = {
+  'বাংলা প্রথম': 100,
+  'বাংলা দ্বিতীয়': 50,
+  'ইংরেজি প্রথম': 100,
+  'ইংরেজি দ্বিতীয়': 50,
+  'গণিত': 100,
+  'বাংলাদেশ ও বিশ্ব পরিচয়': 100,
+  'বিজ্ঞান': 100,
+  'ধর্ম শিক্ষা': 100,
+  'ইসলাম ধর্ম ও নৈতিক শিক্ষা': 100,
+  'হিন্দু ধর্ম ও নৈতিক শিক্ষা': 100,
+  'খ্রিষ্ট ধর্ম ও নৈতিক শিক্ষা': 100,
+  'বৌদ্ধ ধর্ম ও নৈতিক শিক্ষা': 100,
+  'কৃষি শিক্ষা': 50,
+  'তথ্য ও যোগাযোগ প্রযুক্তি': 25,
+  'পদার্থ': 100,
+  'রসায়ন': 100,
+  'জীব বিজ্ঞান': 100,
+  'উচ্চতর গণিত': 100,
+  'ইতিহাস ও বিশ্ব সভ্যতা': 100,
+  'ভূগোল ও পরিবেশ': 100,
+  'পৌরনীতি ও নাগরিকতা': 100,
+  'ফিন্যান্স ও ব্যাংকিং': 100,
+  'ব্যবসায় উদ্যোগ': 100,
+  'হিসাববিজ্ঞান': 100,
+  'অর্থনীতি': 100,
+  'গার্হস্থ্য বিজ্ঞান': 100,
+  'বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা': 100,
+};
+
+const getPassMark = (subjectName: string) => {
+    const total = subjectTotalMarks[subjectName] || 100;
+    if (total === 100) return 33;
+    if (total === 50) return 17;
+    if (total === 25) return 8;
+    return Math.ceil(total * 0.33);
+};
+
+const getGradeAndPoint = (obtainedMarks: number, subjectName: string) => {
+    const totalMarksForSubject = subjectTotalMarks[subjectName] || 100;
+    const passMark = getPassMark(subjectName);
+
+    if (obtainedMarks < passMark) {
+        return { grade: 'F', point: 0.0 };
+    }
+
+    const percentage = totalMarksForSubject > 0 ? (obtainedMarks / totalMarksForSubject) * 100 : 0;
+    
+    if (percentage >= 80) return { grade: 'A+', point: 5.0 };
+    if (percentage >= 70) return { grade: 'A', point: 4.0 };
+    if (percentage >= 60) return { grade: 'A-', point: 3.5 };
+    if (percentage >= 50) return { grade: 'B', point: 3.0 };
+    if (percentage >= 40) return { grade: 'C', point: 2.0 };
+    
+    return { grade: 'D', point: 1.0 };
+};
+
 
 export default function StudentsPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -61,6 +120,9 @@ export default function StudentsPage() {
   
   const attendanceQuery = useMemo(() => (firestore ? collection(firestore, 'attendance') : null), [firestore]);
   const { data: allAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
+
+  const resultsQuery = useMemo(() => (firestore ? collection(firestore, 'results') : null), [firestore]);
+  const { data: allResults, loading: loadingResults } = useCollection<Result>(resultsQuery);
 
 
   const filteredStudents = useMemo(() => {
@@ -85,6 +147,56 @@ export default function StudentsPage() {
   
   const [attendanceReport, setAttendanceReport] = useState<any[]>([]);
   const [isAttendanceLoading, setIsAttendanceLoading] = useState(true);
+
+    const getOverallGrade = (gpa: number) => {
+        if (gpa === 5) return 'A+';
+        if (gpa >= 4) return 'A';
+        if (gpa >= 3.5) return 'A-';
+        if (gpa >= 3) return 'B';
+        if (gpa >= 2) return 'C';
+        if (gpa >= 1) return 'D';
+        return 'F';
+    };
+
+    const processedResults = useMemo(() => {
+        if (!allResults || !filteredStudents) return [];
+        const studentIds = filteredStudents.map(s => s.id);
+        const filtered = allResults.filter(r => studentIds.includes(r.studentId));
+
+        return filtered.map(res => {
+            const subjects = res.subjects || {};
+            let totalMarks = 0;
+            let totalPoints = 0;
+            let subjectCount = 0;
+            let isFail = false;
+
+            for (const subName in subjects) {
+                const subjectMark = subjects[subName];
+                if (subjectMark) {
+                    const { grade, point } = getGradeAndPoint(subjectMark.total, subName);
+                    totalMarks += subjectMark.total;
+                    totalPoints += point;
+                    if (grade === 'F') {
+                        isFail = true;
+                    }
+                    subjectCount++;
+                }
+            }
+            
+            const gpa = isFail || subjectCount === 0 ? 0.0 : totalPoints / subjectCount;
+            const finalGrade = getOverallGrade(gpa);
+            const status = isFail ? 'ফেল' : 'পাস';
+
+            return {
+                ...res,
+                totalMarks,
+                gpa,
+                finalGrade,
+                status,
+            };
+        }).sort((a,b) => a.roll.localeCompare(b.roll) || a.examType.localeCompare(b.examType));
+
+    }, [allResults, filteredStudents]);
 
   useEffect(() => {
     if (loadingAttendance || isLoading) {
@@ -313,14 +425,49 @@ export default function StudentsPage() {
            <Card>
                 <CardHeader>
                     <CardTitle>ফলাফল</CardTitle>
-                    <CardDescription>শিক্ষার্থীদের পরীক্ষার ফলাফল এখানে দেখানো হবে।</CardDescription>
+                    <CardDescription>অনুসন্ধানকৃত শিক্ষার্থীদের পরীক্ষার ফলাফল।</CardDescription>
                 </CardHeader>
-                <CardContent className="p-10 text-center">
-                    <BarChart className="mx-auto h-16 w-16 text-muted-foreground/50" />
-                    <h3 className="mt-4 text-lg font-semibold">ফিচারটি নির্মাণাধীন</h3>
-                    <p className="mt-2 text-muted-foreground">
-                        ফলাফল ম্যানেজমেন্ট সিস্টেমটি শীঘ্রই আসছে।
-                    </p>
+                <CardContent>
+                <div className="overflow-x-auto">
+                    <Table>
+                    <TableHeader>
+                        <TableRow>
+                        <TableHead>নাম</TableHead>
+                        <TableHead>রোল</TableHead>
+                        <TableHead>শ্রেণি</TableHead>
+                        <TableHead>পরীক্ষা</TableHead>
+                        <TableHead className="text-right">মোট নম্বর</TableHead>
+                        <TableHead className="text-right">GPA</TableHead>
+                        <TableHead>গ্রেড</TableHead>
+                        <TableHead>ফলাফল</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {(isLoading || loadingResults) ? (
+                            <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                        ) : processedResults.length === 0 ? (
+                        <TableRow>
+                            <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                            এই শিক্ষার্থীদের জন্য কোনো ফলাফল পাওয়া যায়নি।
+                            </TableCell>
+                        </TableRow>
+                        ) : (
+                        processedResults.map((result) => (
+                            <TableRow key={result.id}>
+                            <TableCell>{result.studentName}</TableCell>
+                            <TableCell>{result.roll}</TableCell>
+                            <TableCell>{classOptions.find(c => c.value === result.classId)?.label}</TableCell>
+                            <TableCell>{result.examType}</TableCell>
+                            <TableCell className="text-right font-medium">{result.totalMarks}</TableCell>
+                            <TableCell className="text-right font-medium">{result.gpa?.toFixed(2)}</TableCell>
+                            <TableCell className={cn("font-bold", result.status === 'ফেল' ? 'text-red-500' : 'text-green-600')}>{result.finalGrade}</TableCell>
+                            <TableCell className={cn("font-bold", result.status === 'ফেল' ? 'text-red-500' : 'text-green-600')}>{result.status}</TableCell>
+                            </TableRow>
+                        ))
+                        )}
+                    </TableBody>
+                    </Table>
+                </div>
                 </CardContent>
             </Card>
         </TabsContent>
