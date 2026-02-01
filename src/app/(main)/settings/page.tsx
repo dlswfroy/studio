@@ -5,8 +5,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useDoc } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc } from 'firebase/firestore';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -129,38 +129,36 @@ function InstitutionSettings() {
 
 function AdminControl() {
   const { toast } = useToast();
-  const firestore = useFirestore();
-
-  const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
-  const { data: systemConfig, loading: loadingConfig } = useDoc<{isLocked?: boolean, adminId?: string, adminPass?: string}>(configRef);
-
+  
   const [isLocked, setIsLocked] = useState(false);
   const [adminId, setAdminId] = useState('');
   const [adminPass, setAdminPass] = useState('');
   const [verificationEmail, setVerificationEmail] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (systemConfig) {
-      setIsLocked(systemConfig.isLocked || false);
-      setAdminId(systemConfig.adminId || '');
-    } else {
-      // Default state if no config in DB
-      setIsLocked(false);
-      setAdminId('');
+    try {
+      const lockStatus = localStorage.getItem('systemLock');
+      setIsLocked(lockStatus ? JSON.parse(lockStatus) : false);
+      const savedAdminId = localStorage.getItem('adminId');
+      setAdminId(savedAdminId || '');
+    } catch (e) {
+      console.error("Error reading from localStorage", e);
+    } finally {
+      setIsLoading(false);
     }
-  }, [systemConfig]);
+  }, []);
 
-  const handleLockChange = async (checked: boolean) => {
-    if (!configRef) return;
+  const handleLockChange = (checked: boolean) => {
     setIsLocked(checked);
     try {
-      await setDoc(configRef, { isLocked: checked }, { merge: true });
+      localStorage.setItem('systemLock', JSON.stringify(checked));
       toast({
         title: checked ? "সিস্টেম লক করা হয়েছে" : "সিস্টেম আনলক করা হয়েছে",
         description: checked ? "এখন শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।" : "এখন স্টাফরা তাদের নিজ নিজ আইডি দিয়ে লগইন করতে পারবে।"
       });
     } catch (error) {
-      console.error("Failed to write to firestore", error);
+      console.error("Failed to write to localStorage", error);
       toast({
         variant: "destructive",
         title: "সেভ করা যায়নি",
@@ -169,22 +167,22 @@ function AdminControl() {
     }
   };
 
-  const handleSaveAdminCredentials = async () => {
+  const handleSaveAdminCredentials = () => {
     if (!adminId || !adminPass) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড উভয়ই দিন।' });
       return;
     }
-    if (!configRef) return;
     try {
-      await setDoc(configRef, { adminId: adminId.trim(), adminPass: adminPass }, { merge: true });
+      localStorage.setItem('adminId', adminId.trim());
+      localStorage.setItem('adminPass', adminPass);
       toast({
         title: 'সফল হয়েছে',
         description: 'প্রধান অ্যাডমিনের তথ্য সফলভাবে সেভ হয়েছে।'
       });
       setAdminPass('');
     } catch (error) {
-      console.error("Failed to write to firestore", error);
-      toast({
+      console.error("Failed to write to localStorage", error);
+       toast({
         variant: "destructive",
         title: "সেভ করা যায়নি",
         description: "অ্যাডমিনের তথ্য সেভ করা যায়নি।",
@@ -192,7 +190,7 @@ function AdminControl() {
     }
   };
 
-  if (loadingConfig) {
+  if (isLoading) {
       return <div className="flex items-center justify-center p-6"><Loader2 className="h-8 w-8 animate-spin" /></div>
   }
 

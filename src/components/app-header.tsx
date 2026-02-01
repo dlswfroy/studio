@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -54,6 +55,14 @@ const navItems = [
 ];
 
 function AppHeaderSkeleton() {
+    const skeletonNavItems = [
+        { width: 'w-24' },
+        { width: 'w-32' },
+        { width: 'w-40' },
+        { width: 'w-32' },
+        { width: 'w-36' },
+        { width: 'w-20' },
+    ];
   return (
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="container flex h-16 items-center">
@@ -63,12 +72,9 @@ function AppHeaderSkeleton() {
                   <Skeleton className="hidden h-7 w-48 sm:block" />
               </div>
               <div className="hidden flex-1 items-center gap-1 md:flex">
-                  <Skeleton className="h-9 w-24" />
-                  <Skeleton className="h-9 w-32" />
-                  <Skeleton className="h-9 w-40" />
-                  <Skeleton className="h-9 w-32" />
-                  <Skeleton className="h-9 w-36" />
-                  <Skeleton className="h-9 w-20" />
+                  {skeletonNavItems.map((item, index) => (
+                      <Skeleton key={index} className={cn("h-9", item.width)} />
+                  ))}
               </div>
               <div className="ml-auto hidden items-center md:flex">
                   <Skeleton className="h-9 w-28" />
@@ -94,15 +100,15 @@ export function AppHeader() {
             const userData = JSON.parse(session);
             setUserPermissions(userData.permissions || []);
         } else {
-            // No specific user session, assume full permissions (admin or unlocked system)
+            // No session means it's an Admin, grant all permissions
             setUserPermissions(navItems.map(item => item.label));
         }
     } catch (e) {
         console.error("Failed to parse user session", e);
-        // Default to all permissions on error
+        // Default to all permissions on error for safety
         setUserPermissions(navItems.map(item => item.label));
     }
-  }, [pathname]); // Re-check on pathname change to ensure menu is correct
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem('userSession');
