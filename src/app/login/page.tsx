@@ -8,9 +8,9 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogIn, Loader2 } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore, useDoc } from "@/firebase";
+import { useFirestore } from "@/firebase";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
 
@@ -20,20 +20,16 @@ export default function LoginPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  // Use useDoc to get initial config for UI display, but fetch fresh on login
-  const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
-  const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
-
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   useEffect(() => {
-    // Clear any previous session on component mount
+    // Clear any previous session on component mount for a clean login.
     try {
       localStorage.removeItem('userSession');
     } catch (error) {
-      console.error("Could not remove user session from localStorage", error);
+      console.error("Could not access localStorage to clear user session", error);
     }
   }, []);
 
@@ -53,97 +49,76 @@ export default function LoginPage() {
       setIsLoggingIn(false);
       return;
     }
-    
-    // Fetch latest config on login click to ensure fresh data
+
     try {
-        const configDoc = await getDoc(doc(firestore, 'systemConfig', 'main'));
-        const liveSystemConfig = configDoc.exists() ? configDoc.data() as SystemConfig : null;
+      // Step 1: Fetch all necessary data directly from Firestore for freshness.
+      const configDoc = await getDoc(doc(firestore, 'systemConfig', 'main'));
+      const liveSystemConfig = configDoc.exists() ? configDoc.data() as SystemConfig : null;
 
-        if (!liveSystemConfig) {
-            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'সিস্টেম কনফিগারেশন লোড করা যায়নি।' });
-            setIsLoggingIn(false);
-            return;
-        }
-
-        // --- Case 1: System is LOCKED ---
-        if (liveSystemConfig.isLocked) {
-            if (trimmedUserId === liveSystemConfig.adminId) {
-                if (password === liveSystemConfig.adminPass) {
-                    // Admin login success
-                    toast({ title: "অ্যাডমিন লগইন সফল হয়েছে!" });
-                    localStorage.removeItem('userSession');
-                    router.push('/dashboard');
-                } else {
-                    // Wrong admin password
-                    toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
-                    setIsLoggingIn(false);
-                }
-            } else {
-                // Non-admin trying to log in while locked
-                toast({
-                    variant: 'destructive',
-                    title: 'সিস্টেম লক করা আছে',
-                    description: 'সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।',
-                });
-                setIsLoggingIn(false);
-            }
-        } 
-        // --- Case 2: System is UNLOCKED ---
-        else {
-            if (trimmedUserId === liveSystemConfig.adminId) {
-                // Admin trying to log in while unlocked
-                toast({
-                    variant: 'destructive',
-                    title: 'লগইন ত্রুটি',
-                    description: 'আপনি অ্যাডমিন আইডি দিয়ে লগইন করার চেষ্টা করছেন, কিন্তু সিস্টেমটি বর্তমানে আনলক করা আছে। অ্যাডমিন হিসেবে লগইন করতে, প্রথমে সেটিংসে গিয়ে সিস্টেমটি লক করুন।',
-                    duration: 7000,
-                });
-                setIsLoggingIn(false);
-                return;
-            }
-
-            // Proceed with staff login
-            const staffQuerySnapshot = await getDocs(collection(firestore, 'staff'));
-            const staffList = staffQuerySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Staff));
-            
-            const staffMember = staffList.find(staff => staff.userId === trimmedUserId);
-
-            if (!staffMember) {
-                toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ইউজার আইডিটি রেজিস্টার করা নেই।' });
-                setIsLoggingIn(false);
-                return;
-            }
-
-            if (!staffMember.userPass) {
-                toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ব্যবহারকারীর জন্য কোনো পাসওয়ার্ড সেট করা হয়নি। অনুগ্রহ করে সেটিংসে যান।' });
-                setIsLoggingIn(false);
-                return;
-            }
-            
-            if (staffMember.userPass === password) {
-                toast({ title: `স্বাগতম, ${staffMember.name}` });
-                
-                const userSession = {
-                    id: staffMember.id,
-                    name: staffMember.name,
-                    permissions: staffMember.permissions || []
-                };
-                localStorage.setItem('userSession', JSON.stringify(userSession));
-
-                router.push('/dashboard');
-            } else {
-                toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
-                setIsLoggingIn(false);
-            }
-        }
-    } catch (error) {
-        console.error("Login Error:", error);
-        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'লগইন করার সময় একটি অপ্রত্যাশিত সমস্যা হয়েছে।' });
+      if (!liveSystemConfig) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'সিস্টেম কনফিগারেশন লোড করা যায়নি।' });
         setIsLoggingIn(false);
+        return;
+      }
+      
+      // Step 2: Check if it's an Admin login attempt.
+      if (trimmedUserId === liveSystemConfig.adminId) {
+        if (password === liveSystemConfig.adminPass) {
+          // Admin login success
+          toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
+          localStorage.removeItem('userSession'); // Ensure no staff session exists
+          router.push('/dashboard');
+        } else {
+          // Wrong admin password
+          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
+        }
+        setIsLoggingIn(false);
+        return; // Stop further checks
+      }
+
+      // Step 3: If not Admin, proceed as a Staff login attempt.
+      // First, check if the system is locked for staff.
+      if (liveSystemConfig.isLocked) {
+        toast({
+          variant: 'destructive',
+          title: 'সিস্টেম লক করা আছে',
+          description: 'সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।',
+        });
+        setIsLoggingIn(false);
+        return;
+      }
+
+      // System is not locked, so fetch staff list and check credentials.
+      const staffQuerySnapshot = await getDocs(collection(firestore, 'staff'));
+      const staffList = staffQuerySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Staff));
+      
+      const staffMember = staffList.find(staff => staff.userId === trimmedUserId);
+
+      if (!staffMember) {
+        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ইউজার আইডিটি রেজিস্টার করা নেই।' });
+      } else if (!staffMember.userPass) {
+        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ব্যবহারকারীর জন্য কোনো পাসওয়ার্ড সেট করা হয়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।' });
+      } else if (staffMember.userPass === password) {
+        // Staff login success
+        toast({ title: `স্বাগতম, ${staffMember.name}` });
+        const userSession = {
+          id: staffMember.id,
+          name: staffMember.name,
+          permissions: staffMember.permissions || []
+        };
+        localStorage.setItem('userSession', JSON.stringify(userSession));
+        router.push('/dashboard');
+      } else {
+        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
+      }
+
+    } catch (error) {
+      console.error("Login Error:", error);
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'লগইন করার সময় একটি অপ্রত্যাশিত সমস্যা হয়েছে।' });
+    } finally {
+      setIsLoggingIn(false);
     }
   };
-
-  const pageIsLoading = loadingConfig;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -181,7 +156,7 @@ export default function LoginPage() {
             <CardHeader>
                 <CardTitle className="text-2xl font-headline text-center">সিস্টেম লগইন</CardTitle>
                 <CardDescription className="text-center">
-                  {loadingConfig ? 'লোড হচ্ছে...' : systemConfig?.isLocked ? "প্রধান অ্যাডমিনের আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।" : "আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।"}
+                  আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -195,8 +170,8 @@ export default function LoginPage() {
                   <Input id="password" type="password" placeholder="আপনার পাসওয়ার্ড লিখুন" required value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               
-              <Button className="w-full" onClick={handleLogin} disabled={isLoggingIn || pageIsLoading}>
-                  {(isLoggingIn || pageIsLoading) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
+              <Button className="w-full" onClick={handleLogin} disabled={isLoggingIn}>
+                  {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                   প্রবেশ করুন
               </Button>
 
