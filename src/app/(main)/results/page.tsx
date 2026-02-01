@@ -153,7 +153,7 @@ function MarksEntryJunior() {
           </Select>
           <Select onValueChange={setSelectedSubject} value={selectedSubject}>
             <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
-            <SelectContent side="bottom" avoidCollisions={false}>
+            <SelectContent>
               {subjects.junior.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -209,10 +209,45 @@ function MarksEntrySenior() {
   const subjectOptions = useMemo(() => {
     if (!selectedGroup) return [];
 
+    let groupSubjects: string[] = [];
+
     if (selectedGroup === 'বিজ্ঞান') {
-        return [...subjects.commonSenior, ...subjects.science];
+        groupSubjects = subjects.science;
     } else if (selectedGroup === 'মানবিক') {
-        return [...subjects.commonSenior, ...subjects.humanities];
+        groupSubjects = subjects.humanities;
+    }
+    
+    // As per user's last detailed instruction, `commonSenior` is not a separate list but part of a larger one.
+    // The main list is "সকল শাখার জন্য" which seems to be all subjects combined. Then filter by group.
+    
+    const allPossibleSubjects = [
+        ...subjects.commonSenior,
+        ...subjects.science,
+        ...subjects.humanities
+    ];
+    // Remove duplicates
+    const uniqueSubjects = [...new Set(allPossibleSubjects)];
+    
+    // A more accurate interpretation based on the prompt structure:
+    // There's a list of subjects for ALL groups. Then specific subjects for each group.
+    
+    const commonSubjects = [
+        'বাংলা প্রথম',
+        'বাংলা দ্বিতীয়',
+        'ইংরেজি প্রথম',
+        'ইংরেজি দ্বিতীয়',
+        'গণিত',
+        'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
+        'তথ্য ও যোগাযোগ প্রযুক্তি',
+    ];
+
+    if (selectedGroup === 'বিজ্ঞান') {
+        return [...commonSubjects, ...subjects.science, 'কৃষি শিক্ষা'];
+    }
+    if (selectedGroup === 'মানবিক') {
+        // From prompt: মানবিক শাখার বিষয়ঃ বিজ্ঞান, ইতিহাস ও বিশ্ব সভ্যতা, ভূগোল ও পরিবেশ, পৌরনীতি ও নাগরিকতা।
+        // From prompt "সকল শাখার জন্য": ...কৃষি শিক্ষা...
+        return [...commonSubjects, ...subjects.humanities];
     }
     
     return [];
@@ -260,7 +295,7 @@ function MarksEntrySenior() {
           </Select>
           <Select onValueChange={setSelectedSubject} value={selectedSubject} disabled={!selectedGroup}>
             <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
-            <SelectContent side="bottom" avoidCollisions={false}>
+            <SelectContent>
               {subjectOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
