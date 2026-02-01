@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -11,10 +10,9 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Loader2 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore, useCollection, useDoc } from "@/firebase";
-import { collection, doc } from "firebase/firestore";
+import { useFirestore, useDoc } from "@/firebase";
+import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
-
 
 export default function LoginPage() {
   const { config } = useSchoolConfig();
@@ -22,18 +20,16 @@ export default function LoginPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
-  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
-  
+  // Use useDoc to get initial config for UI display, but fetch fresh on login
   const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
   const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
-
 
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   useEffect(() => {
+    // Clear any previous session on component mount
     try {
       localStorage.removeItem('userSession');
     } catch (error) {
@@ -41,97 +37,113 @@ export default function LoginPage() {
     }
   }, []);
 
-  const handleLogin = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     setIsLoggingIn(true);
 
-    if (!systemConfig) {
-        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'সিস্টেম কনফিগারেশন লোড করা যায়নি। অনুগ্রহ করে পৃষ্ঠাটি রিফ্রেশ করুন।' });
-        setIsLoggingIn(false);
-        return;
+    if (!firestore) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
+      setIsLoggingIn(false);
+      return;
+    }
+
+    const trimmedUserId = userId.trim();
+    if (!trimmedUserId || !password) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
+      setIsLoggingIn(false);
+      return;
     }
     
-    const trimmedUserId = userId.trim();
-    const isLockActive = systemConfig.isLocked;
-    
-    if (isLockActive) {
-      const { adminId, adminPass } = systemConfig;
+    // Fetch latest config on login click to ensure fresh data
+    try {
+        const configDoc = await getDoc(doc(firestore, 'systemConfig', 'main'));
+        const liveSystemConfig = configDoc.exists() ? configDoc.data() as SystemConfig : null;
 
-      if (!adminId || !adminPass) {
-        toast({ variant: 'destructive', title: 'লগইন ত্রুটি', description: 'প্রধান অ্যাডমিনের আইডি ও পাসওয়ার্ড সেট করা হয়নি।' });
+        if (!liveSystemConfig) {
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'সিস্টেম কনফিগারেশন লোড করা যায়নি।' });
+            setIsLoggingIn(false);
+            return;
+        }
+
+        // --- Case 1: System is LOCKED ---
+        if (liveSystemConfig.isLocked) {
+            if (trimmedUserId === liveSystemConfig.adminId) {
+                if (password === liveSystemConfig.adminPass) {
+                    // Admin login success
+                    toast({ title: "অ্যাডমিন লগইন সফল হয়েছে!" });
+                    localStorage.removeItem('userSession');
+                    router.push('/dashboard');
+                } else {
+                    // Wrong admin password
+                    toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
+                    setIsLoggingIn(false);
+                }
+            } else {
+                // Non-admin trying to log in while locked
+                toast({
+                    variant: 'destructive',
+                    title: 'সিস্টেম লক করা আছে',
+                    description: 'সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।',
+                });
+                setIsLoggingIn(false);
+            }
+        } 
+        // --- Case 2: System is UNLOCKED ---
+        else {
+            if (trimmedUserId === liveSystemConfig.adminId) {
+                // Admin trying to log in while unlocked
+                toast({
+                    variant: 'destructive',
+                    title: 'লগইন ত্রুটি',
+                    description: 'আপনি অ্যাডমিন আইডি দিয়ে লগইন করার চেষ্টা করছেন, কিন্তু সিস্টেমটি বর্তমানে আনলক করা আছে। অ্যাডমিন হিসেবে লগইন করতে, প্রথমে সেটিংসে গিয়ে সিস্টেমটি লক করুন।',
+                    duration: 7000,
+                });
+                setIsLoggingIn(false);
+                return;
+            }
+
+            // Proceed with staff login
+            const staffQuerySnapshot = await getDocs(collection(firestore, 'staff'));
+            const staffList = staffQuerySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Staff));
+            
+            const staffMember = staffList.find(staff => staff.userId === trimmedUserId);
+
+            if (!staffMember) {
+                toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ইউজার আইডিটি রেজিস্টার করা নেই।' });
+                setIsLoggingIn(false);
+                return;
+            }
+
+            if (!staffMember.userPass) {
+                toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ব্যবহারকারীর জন্য কোনো পাসওয়ার্ড সেট করা হয়নি। অনুগ্রহ করে সেটিংসে যান।' });
+                setIsLoggingIn(false);
+                return;
+            }
+            
+            if (staffMember.userPass === password) {
+                toast({ title: `স্বাগতম, ${staffMember.name}` });
+                
+                const userSession = {
+                    id: staffMember.id,
+                    name: staffMember.name,
+                    permissions: staffMember.permissions || []
+                };
+                localStorage.setItem('userSession', JSON.stringify(userSession));
+
+                router.push('/dashboard');
+            } else {
+                toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
+                setIsLoggingIn(false);
+            }
+        }
+    } catch (error) {
+        console.error("Login Error:", error);
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'লগইন করার সময় একটি অপ্রত্যাশিত সমস্যা হয়েছে।' });
         setIsLoggingIn(false);
-        return;
-      }
-
-      if (trimmedUserId === adminId && password === adminPass) {
-           toast({ title: "লগইন সফল হয়েছে!" });
-           localStorage.removeItem('userSession');
-           router.push('/dashboard');
-      } else {
-           toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
-           setIsLoggingIn(false);
-      }
-    } else {
-      // System is unlocked, check for staff login
-      if (!trimmedUserId || !password) {
-        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
-        setIsLoggingIn(false);
-        return;
-      }
-      
-      if (loadingStaff) {
-         toast({ title: 'লোড হচ্ছে', description: 'স্টাফের তথ্য লোড হচ্ছে। অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন।' });
-         setIsLoggingIn(false);
-         return;
-      }
-
-       if (!staffList) {
-          toast({ variant: 'destructive', title: 'লগইন ত্রুটি', description: 'স্টাফের তালিকা লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।' });
-          setIsLoggingIn(false);
-          return;
-      }
-      
-      const staffMember = staffList.find(staff => staff.userId === trimmedUserId);
-
-      if (!staffMember) {
-          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ইউজার আইডিটি রেজিস্টার করা নেই।' });
-          setIsLoggingIn(false);
-          return;
-      }
-
-      if (!staffMember.userPass) {
-        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ব্যবহারকারীর জন্য কোনো পাসওয়ার্ড সেট করা হয়নি। অনুগ্রহ করে সেটিংসে যান।' });
-        setIsLoggingIn(false);
-        return;
-      }
-      
-      if (staffMember.userPass === password) {
-          toast({ title: `স্বাগতম, ${staffMember.name}` });
-          
-          const userSession = {
-              id: staffMember.id,
-              name: staffMember.name,
-              permissions: staffMember.permissions || []
-          };
-          localStorage.setItem('userSession', JSON.stringify(userSession));
-
-          router.push('/dashboard');
-      } else {
-          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
-          setIsLoggingIn(false);
-      }
     }
   };
 
-  const pageIsLoading = loadingConfig || (!systemConfig?.isLocked && loadingStaff);
-
-  if (pageIsLoading && !systemConfig) { // Initial full-page load
-    return (
-        <div className="flex min-h-screen items-center justify-center bg-background">
-            <Loader2 className="h-16 w-16 animate-spin text-primary" />
-        </div>
-    );
-  }
+  const pageIsLoading = loadingConfig;
 
   return (
     <div className="flex min-h-screen flex-col">
