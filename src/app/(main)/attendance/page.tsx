@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -46,10 +47,11 @@ import {
   BarChart,
   UserCheck,
   Loader2,
+  ShieldCheck,
 } from 'lucide-react';
 import { DatePicker } from '@/components/ui/datepicker';
-import type { Student } from '@/lib/types';
-import { useFirestore, useCollection } from '@/firebase';
+import type { Student, Attendance } from '@/lib/types';
+import { useFirestore, useCollection, useDoc } from '@/firebase';
 import { collection, query, where, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const attendanceSchema = z.object({
@@ -80,10 +82,24 @@ function AttendanceTaking() {
   const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'MM/dd/yyyy'));
   const { toast } = useToast();
   
-  const dateObj = parse(selectedDate, 'MM/dd/yyyy', new Date());
+  const dateObj = useMemo(() => parse(selectedDate, 'MM/dd/yyyy', new Date()), [selectedDate]);
   const isHoliday = !isNaN(dateObj.getTime()) && dateObj.getDay() === 5; // Friday is holiday in Bangladesh
 
   const firestore = useFirestore();
+
+  // Check for existing attendance record
+  const attendanceDocId = useMemo(() => {
+    if (!selectedClass || !selectedDate || isNaN(dateObj.getTime())) return null;
+    return `${format(dateObj, 'yyyy-MM-dd')}_${selectedClass}`;
+  }, [selectedClass, selectedDate, dateObj]);
+
+  const attendanceRef = useMemo(() => {
+      if (!firestore || !attendanceDocId) return null;
+      return doc(firestore, 'attendance', attendanceDocId);
+  }, [firestore, attendanceDocId]);
+
+  const { data: existingAttendance, loading: loadingAttendanceRecord } = useDoc<Attendance>(attendanceRef);
+
 
   const studentsQuery = useMemo(() => {
     if (!firestore || !selectedClass) return null;
@@ -101,13 +117,13 @@ function AttendanceTaking() {
   const studentData = watch('students');
   
   useEffect(() => {
-    if (studentList) {
+    if (studentList && !existingAttendance) {
         const formattedStudents = studentList.sort((a, b) => parseInt(a.roll) - parseInt(b.roll)).map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, status: 'present' as 'present' | 'absent' }));
         replace(formattedStudents);
     } else {
         replace([]);
     }
-  }, [studentList, replace]);
+  }, [studentList, existingAttendance, replace]);
 
   const showPlaceholderToast = (featureName: string) => {
     toast({
@@ -122,14 +138,10 @@ function AttendanceTaking() {
   };
 
   const onSubmit = async (data: AttendanceFormData) => {
-    if (!firestore || !selectedClass || !selectedDate) {
+    if (!firestore || !selectedClass || !selectedDate || !attendanceDocId) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও তারিখ নির্বাচন করুন।'});
         return;
     }
-    
-    const dateObj = parse(selectedDate, 'MM/dd/yyyy', new Date());
-    const docId = `${format(dateObj, 'yyyy-MM-dd')}_${selectedClass}`;
-    const attendanceDocRef = doc(firestore, 'attendance', docId);
 
     const studentStatusMap: { [studentId: string]: 'present' | 'absent' } = {};
     data.students.forEach(student => {
@@ -137,7 +149,7 @@ function AttendanceTaking() {
     });
 
     try {
-        await setDoc(attendanceDocRef, {
+        await setDoc(attendanceDocId, {
             date: formatISO(dateObj, { representation: 'date' }), // 'YYYY-MM-DD'
             classId: selectedClass,
             studentStatus: studentStatusMap,
@@ -183,74 +195,86 @@ function AttendanceTaking() {
         )}
 
         {selectedClass && !isHoliday && (
-          <form onSubmit={handleSubmit(onSubmit)}>
-            {fields.length > 0 && !loadingStudents &&
-              <div className="flex justify-end mb-4">
-                  <Button type="button" variant="outline" size="sm" onClick={markAllPresent}>
-                    <CheckCircle2 className="mr-2 h-4 w-4" /> সকলকে উপস্থিত করুন
-                  </Button>
-              </div>
-            }
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>রোল</TableHead>
-                    <TableHead>শিক্ষার্থীর নাম</TableHead>
-                    <TableHead className="text-right">হাজিরা</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loadingStudents ? (
-                    <TableRow><TableCell colSpan={3} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
-                  ) : fields.length > 0 ? (
-                    fields.map((field, index) => (
-                      <TableRow key={field.id}>
-                        <TableCell className="font-medium">{field.roll}</TableCell>
-                        <TableCell>{field.name}</TableCell>
-                        <TableCell className="text-right">
-                          <Controller
-                            control={control}
-                            name={`students.${index}.status`}
-                            render={({ field: controllerField }) => (
-                              <RadioGroup
-                                onValueChange={controllerField.onChange}
-                                value={controllerField.value}
-                                className="inline-flex items-center gap-4"
-                              >
-                                <Label className="flex items-center gap-2 cursor-pointer text-green-600 font-medium">
-                                  <RadioGroupItem value="present" id={`present-${index}`} />
-                                  উপস্থিত
-                                </Label>
-                                <Label className="flex items-center gap-2 cursor-pointer text-red-600 font-medium">
-                                  <RadioGroupItem value="absent" id={`absent-${index}`} />
-                                  অনুপস্থিত
-                                </Label>
-                              </RadioGroup>
-                            )}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
-                        {selectedClass ? 'এই শ্রেণির জন্য কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি।' : 'অনুগ্রহ করে একটি শ্রেণি নির্বাচন করুন।'}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-             {fields.length > 0 && !loadingStudents && <CardFooter className="flex justify-end gap-2 pt-6">
-                <Button variant="destructive" type="button" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
-                  <Send className="mr-2 h-4 w-4" /> অনুপস্থিতদের SMS দিন
-                </Button>
-                <Button type="submit">
-                  <Save className="mr-2 h-4 w-4" /> হাজিরা সেভ করুন
-                </Button>
-            </CardFooter>}
-          </form>
+          <>
+            {loadingAttendanceRecord ? (
+                <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+            ) : existingAttendance ? (
+                <div className="text-center p-6 bg-green-50 border border-green-200 rounded-md flex flex-col items-center gap-2">
+                    <ShieldCheck className="w-8 h-8 text-green-600" />
+                    <p className="font-semibold text-green-700">এই তারিখের হাজিরা ইতিমধ্যে নেওয়া হয়েছে।</p>
+                    <p className="text-sm text-green-600">আপনি রিপোর্ট সেকশন থেকে এই দিনের রিপোর্ট দেখতে পারেন।</p>
+                </div>
+            ) : (
+                <form onSubmit={handleSubmit(onSubmit)}>
+                    {fields.length > 0 && !loadingStudents &&
+                    <div className="flex justify-end mb-4">
+                        <Button type="button" variant="outline" size="sm" onClick={markAllPresent}>
+                            <CheckCircle2 className="mr-2 h-4 w-4" /> সকলকে উপস্থিত করুন
+                        </Button>
+                    </div>
+                    }
+                    <div className="overflow-x-auto rounded-lg border">
+                    <Table>
+                        <TableHeader>
+                        <TableRow>
+                            <TableHead>রোল</TableHead>
+                            <TableHead>শিক্ষার্থীর নাম</TableHead>
+                            <TableHead className="text-right">হাজিরা</TableHead>
+                        </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                        {loadingStudents ? (
+                            <TableRow><TableCell colSpan={3} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                        ) : fields.length > 0 ? (
+                            fields.map((field, index) => (
+                            <TableRow key={field.id}>
+                                <TableCell className="font-medium">{field.roll}</TableCell>
+                                <TableCell>{field.name}</TableCell>
+                                <TableCell className="text-right">
+                                <Controller
+                                    control={control}
+                                    name={`students.${index}.status`}
+                                    render={({ field: controllerField }) => (
+                                    <RadioGroup
+                                        onValueChange={controllerField.onChange}
+                                        value={controllerField.value}
+                                        className="inline-flex items-center gap-4"
+                                    >
+                                        <Label className="flex items-center gap-2 cursor-pointer text-green-600 font-medium">
+                                        <RadioGroupItem value="present" id={`present-${index}`} />
+                                        উপস্থিত
+                                        </Label>
+                                        <Label className="flex items-center gap-2 cursor-pointer text-red-600 font-medium">
+                                        <RadioGroupItem value="absent" id={`absent-${index}`} />
+                                        অনুপস্থিত
+                                        </Label>
+                                    </RadioGroup>
+                                    )}
+                                />
+                                </TableCell>
+                            </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                            <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                                {selectedClass ? 'এই শ্রেণির জন্য কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি।' : 'অনুগ্রহ করে একটি শ্রেণি নির্বাচন করুন।'}
+                            </TableCell>
+                            </TableRow>
+                        )}
+                        </TableBody>
+                    </Table>
+                    </div>
+                    {fields.length > 0 && !loadingStudents && <CardFooter className="flex justify-end gap-2 pt-6">
+                        <Button variant="destructive" type="button" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
+                        <Send className="mr-2 h-4 w-4" /> অনুপস্থিতদের SMS দিন
+                        </Button>
+                        <Button type="submit">
+                        <Save className="mr-2 h-4 w-4" /> হাজিরা সেভ করুন
+                        </Button>
+                    </CardFooter>}
+                </form>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

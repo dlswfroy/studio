@@ -888,6 +888,7 @@ export default function AddStudentPage() {
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead className="whitespace-nowrap">ছাত্র আইডি</TableHead>
                             <TableHead className="whitespace-nowrap">ছবি</TableHead>
                             <TableHead className="whitespace-nowrap">রোল</TableHead>
                             <TableHead className="whitespace-nowrap">শ্রেণি</TableHead>
@@ -921,20 +922,21 @@ export default function AddStudentPage() {
                     <TableBody>
                         {loadingStudents && (
                           <TableRow>
-                            <TableCell colSpan={28} className="h-24 text-center">
+                            <TableCell colSpan={29} className="h-24 text-center">
                               <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                             </TableCell>
                           </TableRow>
                         )}
                         {!loadingStudents && filteredStudents?.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={28} className="h-24 text-center text-muted-foreground">
+                            <TableCell colSpan={29} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
                           </TableRow>
                         )}
                         {!loadingStudents && filteredStudents && filteredStudents.map((student: Student) => (
                             <TableRow key={student.id}>
+                                <TableCell className="whitespace-nowrap font-mono">{student.id}</TableCell>
                                 <TableCell>
                                 <Image src={student.photo || studentPhotoPlaceholder} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" data-ai-hint="student portrait" />
                                 </TableCell>
