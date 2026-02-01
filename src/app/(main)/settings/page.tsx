@@ -141,8 +141,8 @@ function AdminControl() {
 
   useEffect(() => {
     if (systemConfig) {
-      setIsLocked(systemConfig.isLocked);
-      setAdminId(systemConfig.adminId);
+      setIsLocked(systemConfig.isLocked || false);
+      setAdminId(systemConfig.adminId || '');
     }
   }, [systemConfig]);
 
