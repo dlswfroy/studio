@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -33,11 +34,22 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Save, Edit, Trash2, Printer, FileDown, Search, Award, PencilLine, ChevronDown, Loader2 } from 'lucide-react';
-import type { Student } from '@/lib/types';
+import type { Student, Result } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useFirestore } from '@/firebase';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, writeBatch, doc, deleteDoc } from 'firebase/firestore';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 
 // Schemas and Constants
@@ -64,6 +76,8 @@ const classOptions = [
   
 const juniorClasses = ['6', '7', '8'];
 const seniorClasses = ['9', '10'];
+
+const examOptions = ['অর্ধ-বার্ষিক পরীক্ষা', 'বার্ষিক পরীক্ষা', 'প্রাক-নির্বাচনী পরীক্ষা', 'নির্বাচনী পরীক্ষা'];
 
 const subjects = {
   junior: [
@@ -145,6 +159,16 @@ function SubjectSelector({ value, onValueChange, subjects, placeholder, disabled
   );
 }
 
+const getGradeAndPoint = (marks: number) => {
+    if (marks >= 80) return { grade: 'A+', point: 5.0 };
+    if (marks >= 70) return { grade: 'A', point: 4.0 };
+    if (marks >= 60) return { grade: 'A-', point: 3.5 };
+    if (marks >= 50) return { grade: 'B', point: 3.0 };
+    if (marks >= 40) return { grade: 'C', point: 2.0 };
+    if (marks >= 33) return { grade: 'D', point: 1.0 };
+    return { grade: 'F', point: 0.0 };
+};
+
 
 // Sub-components for each tab
 
@@ -152,7 +176,9 @@ function MarksEntryJunior() {
   const { toast } = useToast();
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
+  const [selectedExam, setSelectedExam] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [studentMasterList, setStudentMasterList] = useState<Student[]>([]);
   const firestore = useFirestore();
 
   const { control, handleSubmit, reset } = useForm<MarksEntryFormData>({
@@ -162,19 +188,38 @@ function MarksEntryJunior() {
   const { fields, replace } = useFieldArray({ control, name: 'students' });
 
   const handleLoadStudents = async () => {
-    if (!selectedClass || !selectedSubject) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও বিষয় নির্বাচন করুন।' });
+    if (!selectedClass || !selectedSubject || !selectedExam) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, পরীক্ষা ও বিষয় নির্বাচন করুন।' });
       return;
     }
     if (!firestore) return;
     setIsLoading(true);
     replace([]);
+
     try {
-        const q = query(collection(firestore, 'students'), where('class', '==', selectedClass));
-        const querySnapshot = await getDocs(q);
-        const students = querySnapshot.docs.map(doc => ({ ...doc.data() as Student, id: doc.id })).sort((a, b) => parseInt(a.roll) - parseInt(b.roll));
+        // Fetch students
+        const studentQuery = query(collection(firestore, 'students'), where('class', '==', selectedClass));
+        const studentSnapshot = await getDocs(studentQuery);
+        const students = studentSnapshot.docs.map(doc => ({ ...doc.data() as Student, id: doc.id })).sort((a, b) => parseInt(a.roll) - parseInt(b.roll));
+        setStudentMasterList(students);
+
+        // Fetch existing results to pre-fill
+        const resultsQuery = query(collection(firestore, 'results'), where('classId', '==', selectedClass), where('examType', '==', selectedExam));
+        const resultsSnapshot = await getDocs(resultsQuery);
+        const existingResults = resultsSnapshot.docs.map(doc => doc.data() as Result);
+        const resultsMap = new Map(existingResults.map(res => [res.studentId, res]));
         
-        const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: undefined, mcq: undefined }));
+        const studentsForForm = students.map(s => {
+            const existingResult = resultsMap.get(s.id);
+            const existingMarks = existingResult?.subjects?.[selectedSubject];
+            return { 
+                id: s.id, 
+                roll: s.roll, 
+                name: s.name_bn,
+                written: existingMarks?.written,
+                mcq: existingMarks?.mcq
+            };
+        });
         replace(studentsForForm);
 
         if(students.length === 0) {
@@ -190,29 +235,70 @@ function MarksEntryJunior() {
     }
   };
 
-  const onSubmit = (data: MarksEntryFormData) => {
-    console.log({ class: selectedClass, subject: selectedSubject, marks: data.students });
-    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে। এটি একটি ডেমো, আসল ডাটাবেজে সেভ হয়নি।` });
+  const onSubmit = async (data: MarksEntryFormData) => {
+    if (!firestore) return;
+    const batch = writeBatch(firestore);
+
+    data.students.forEach(student => {
+        const resultId = `${selectedExam}_${student.id}`;
+        const docRef = doc(firestore, 'results', resultId);
+        
+        const written = student.written || 0;
+        const mcq = student.mcq || 0;
+        const total = written + mcq;
+        const { grade, point } = getGradeAndPoint(total);
+
+        const subjectData = { written, mcq, total, grade, point };
+        
+        const studentInfo = studentMasterList.find(s => s.id === student.id);
+        
+        const docData = {
+            studentId: student.id,
+            classId: selectedClass,
+            roll: student.roll,
+            studentName: student.name,
+            examType: selectedExam,
+            group: studentInfo?.group || 'প্রযোজ্য নয়',
+            subjects: {
+                [selectedSubject]: subjectData
+            }
+        };
+        batch.set(docRef, docData, { merge: true });
+    });
+
+    try {
+        await batch.commit();
+        toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে ডাটাবেজে সেভ করা হয়েছে।` });
+    } catch (e) {
+        console.error(e);
+        toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ডাটাবেজে তথ্য সেভ করার সময় একটি সমস্যা হয়েছে।' });
+    }
   };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>নম্বর ইনপুট (ষষ্ঠ - অষ্টম)</CardTitle>
-        <CardDescription>শ্রেণি ও বিষয় নির্বাচন করে শিক্ষার্থীদের নম্বর ইনপুট দিন।</CardDescription>
+        <CardDescription>শ্রেণি, পরীক্ষা ও বিষয় নির্বাচন করে শিক্ষার্থীদের নম্বর ইনপুট দিন।</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <Select onValueChange={setSelectedClass} value={selectedClass}>
             <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
               {juniorClasses.map(c => <SelectItem key={c} value={c}>{classOptions.find(o => o.value === c)?.label}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Select onValueChange={setSelectedExam} value={selectedExam}>
+            <SelectTrigger><SelectValue placeholder="পরীক্ষা নির্বাচন করুন" /></SelectTrigger>
+            <SelectContent>
+              {examOptions.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <SubjectSelector
             value={selectedSubject}
             onValueChange={setSelectedSubject}
-            subjects={subjects.junior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'))}
+            subjects={subjects.junior}
             placeholder="বিষয় নির্বাচন করুন"
           />
           <Button onClick={handleLoadStudents} disabled={isLoading}>
@@ -262,7 +348,9 @@ function MarksEntrySenior() {
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedGroup, setSelectedGroup] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
+  const [selectedExam, setSelectedExam] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [studentMasterList, setStudentMasterList] = useState<Student[]>([]);
   const firestore = useFirestore();
   
   const { control, handleSubmit, reset } = useForm<MarksEntryFormData>({
@@ -274,21 +362,21 @@ function MarksEntrySenior() {
   const subjectOptions = useMemo(() => {
     if (!selectedGroup) return [];
     
-    const commonSubjects = subjects.commonSenior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'));
+    const commonSubjects = subjects.commonSenior;
 
     if (selectedGroup === 'বিজ্ঞান') {
-        return [...commonSubjects, ...subjects.science, 'কৃষি শিক্ষা'];
+        return [...commonSubjects, ...subjects.science];
     }
     if (selectedGroup === 'মানবিক') {
-        return [...commonSubjects, ...subjects.humanities, 'বাংলাদেশ ও বিশ্ব পরিচয়'];
+        return [...commonSubjects, ...subjects.humanities];
     }
     
     return [];
   }, [selectedGroup]);
 
   const handleLoadStudents = async () => {
-    if (!selectedClass || !selectedGroup || !selectedSubject) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, শাখা ও বিষয় নির্বাচন করুন।' });
+    if (!selectedClass || !selectedGroup || !selectedSubject || !selectedExam) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, শাখা, পরীক্ষা ও বিষয় নির্বাচন করুন।' });
       return;
     }
      if (!firestore) return;
@@ -298,8 +386,19 @@ function MarksEntrySenior() {
         const q = query(collection(firestore, 'students'), where('class', '==', selectedClass), where('group', '==', selectedGroup));
         const querySnapshot = await getDocs(q);
         const students = querySnapshot.docs.map(doc => ({ ...doc.data() as Student, id: doc.id })).sort((a,b) => parseInt(a.roll) - parseInt(b.roll));
+        setStudentMasterList(students);
         
-        const studentsForForm = students.map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, written: undefined, mcq: undefined, practical: undefined }));
+        // Fetch existing results to pre-fill
+        const resultsQuery = query(collection(firestore, 'results'), where('classId', '==', selectedClass), where('examType', '==', selectedExam), where('group', '==', selectedGroup));
+        const resultsSnapshot = await getDocs(resultsQuery);
+        const existingResults = resultsSnapshot.docs.map(doc => doc.data() as Result);
+        const resultsMap = new Map(existingResults.map(res => [res.studentId, res]));
+
+        const studentsForForm = students.map(s => {
+            const existingResult = resultsMap.get(s.id);
+            const existingMarks = existingResult?.subjects?.[selectedSubject];
+            return { id: s.id, roll: s.roll, name: s.name_bn, written: existingMarks?.written, mcq: existingMarks?.mcq, practical: existingMarks?.practical };
+        });
         replace(studentsForForm);
 
          if(students.length === 0) {
@@ -315,19 +414,53 @@ function MarksEntrySenior() {
     }
   };
 
-  const onSubmit = (data: MarksEntryFormData) => {
-    console.log({ class: selectedClass, group: selectedGroup, subject: selectedSubject, marks: data.students });
-    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে। এটি একটি ডেমো, আসল ডাটাবেজে সেভ হয়নি।` });
+  const onSubmit = async (data: MarksEntryFormData) => {
+    if (!firestore) return;
+    const batch = writeBatch(firestore);
+
+    data.students.forEach(student => {
+        const resultId = `${selectedExam}_${student.id}`;
+        const docRef = doc(firestore, 'results', resultId);
+        
+        const written = student.written || 0;
+        const mcq = student.mcq || 0;
+        const practical = student.practical || 0;
+        const total = written + mcq + practical;
+        const { grade, point } = getGradeAndPoint(total);
+
+        const subjectData = { written, mcq, practical, total, grade, point };
+        
+        const docData = {
+            studentId: student.id,
+            classId: selectedClass,
+            roll: student.roll,
+            studentName: student.name,
+            examType: selectedExam,
+            group: selectedGroup,
+            subjects: {
+                [selectedSubject]: subjectData
+            }
+        };
+        batch.set(docRef, docData, { merge: true });
+    });
+
+    try {
+        await batch.commit();
+        toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে ডাটাবেজে সেভ করা হয়েছে।` });
+    } catch (e) {
+        console.error(e);
+        toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ডাটাবেজে তথ্য সেভ করার সময় একটি সমস্যা হয়েছে।' });
+    }
   };
   
   return (
     <Card>
       <CardHeader>
         <CardTitle>নম্বর ইনপুট (নবম - দশম)</CardTitle>
-        <CardDescription>শ্রেণি, শাখা ও বিষয় নির্বাচন করে শিক্ষার্থীদের নম্বর ইনপুট দিন।</CardDescription>
+        <CardDescription>শ্রেণি, শাখা, পরীক্ষা ও বিষয় নির্বাচন করে শিক্ষার্থীদের নম্বর ইনপুট দিন।</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-5">
           <Select onValueChange={setSelectedClass} value={selectedClass}>
             <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
             <SelectContent>
@@ -339,6 +472,12 @@ function MarksEntrySenior() {
             <SelectContent>
               <SelectItem value="বিজ্ঞান">বিজ্ঞান</SelectItem>
               <SelectItem value="মানবিক">মানবিক</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select onValueChange={setSelectedExam} value={selectedExam}>
+            <SelectTrigger><SelectValue placeholder="পরীক্ষা নির্বাচন করুন" /></SelectTrigger>
+            <SelectContent>
+              {examOptions.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
             </SelectContent>
           </Select>
           <SubjectSelector
@@ -398,19 +537,10 @@ function ResultsView() {
 
     const [selectedClass, setSelectedClass] = useState('');
     const [selectedGroup, setSelectedGroup] = useState('');
-    const [results, setResults] = useState<any[]>([]);
+    const [selectedExam, setSelectedExam] = useState('');
+    const [results, setResults] = useState<Result[]>([]);
     const [subjectsForTable, setSubjectsForTable] = useState<string[]>([]);
     const [isLoading, setIsLoading] = useState(false);
-
-    const getGradeAndPoint = (marks: number) => {
-        if (marks >= 80) return { grade: 'A+', point: 5.0 };
-        if (marks >= 70) return { grade: 'A', point: 4.0 };
-        if (marks >= 60) return { grade: 'A-', point: 3.5 };
-        if (marks >= 50) return { grade: 'B', point: 3.0 };
-        if (marks >= 40) return { grade: 'C', point: 2.0 };
-        if (marks >= 33) return { grade: 'D', point: 1.0 };
-        return { grade: 'F', point: 0.0 };
-    };
 
     const getOverallGrade = (gpa: number) => {
         if (gpa === 5) return 'A+';
@@ -424,87 +554,76 @@ function ResultsView() {
 
     const handleGenerateResults = async () => {
         const isSenior = seniorClasses.includes(selectedClass);
-        if (!selectedClass || (isSenior && !selectedGroup)) {
-            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও শাখা (প্রযোজ্য ক্ষেত্রে) নির্বাচন করুন।' });
+        if (!selectedClass || !selectedExam || (isSenior && !selectedGroup)) {
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, পরীক্ষা ও শাখা (প্রযোজ্য ক্ষেত্রে) নির্বাচন করুন।' });
             return;
         }
         if (!firestore) return;
 
         setIsLoading(true);
         setResults([]);
-
-        let studentSubjects: string[] = [];
-        if (isSenior) {
-            const common = subjects.commonSenior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'));
-            if (selectedGroup === 'বিজ্ঞান') studentSubjects = [...common, ...subjects.science];
-            else if (selectedGroup === 'মানবিক') studentSubjects = [...common, ...subjects.humanities];
-        } else {
-            studentSubjects = subjects.junior.map(s => s.replace('ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)', 'ধর্ম শিক্ষা'));
-        }
-        setSubjectsForTable(studentSubjects);
+        setSubjectsForTable([]);
 
         try {
+            let studentSubjects: string[] = [];
             let q;
+
             if (isSenior) {
-                q = query(collection(firestore, 'students'), where('class', '==', selectedClass), where('group', '==', selectedGroup));
+                const common = subjects.commonSenior;
+                if (selectedGroup === 'বিজ্ঞান') studentSubjects = [...common, ...subjects.science];
+                else if (selectedGroup === 'মানবিক') studentSubjects = [...common, ...subjects.humanities];
+                q = query(collection(firestore, 'results'), where('classId', '==', selectedClass), where('examType', '==', selectedExam), where('group', '==', selectedGroup));
             } else {
-                q = query(collection(firestore, 'students'), where('class', '==', selectedClass));
+                studentSubjects = subjects.junior;
+                q = query(collection(firestore, 'results'), where('classId', '==', selectedClass), where('examType', '==', selectedExam));
             }
-
+            setSubjectsForTable(studentSubjects);
+            
             const querySnapshot = await getDocs(q);
-            const students = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            const fetchedResults = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Result));
 
-            if (students.length === 0) {
-              toast({ title: 'শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণি বা শাখার জন্য কোনো শিক্ষার্থী নেই।' });
+            if (fetchedResults.length === 0) {
+              toast({ title: 'ফলাফল পাওয়া যায়নি', description: 'এই ফিল্টারে কোনো ফলাফল ডাটাবেজে পাওয়া যায়নি।' });
               setIsLoading(false);
               return;
             }
 
-            // SIMULATE MARKS AND CALCULATE RESULTS
-            const processedResults = students.map(student => {
+            const processedResults = fetchedResults.map(res => {
                 let totalMarks = 0;
                 let totalPoints = 0;
                 let isFail = false;
-                const studentMarks: { [key: string]: any } = {};
 
                 studentSubjects.forEach(subject => {
-                    const randomMark = Math.floor(Math.random() * (100 - 30 + 1)) + 30; // Random marks between 30 and 100
-                    const { grade, point } = getGradeAndPoint(randomMark);
-                    
-                    studentMarks[subject] = { total: randomMark, grade, point };
-                    totalMarks += randomMark;
-                    totalPoints += point;
-
-                    if (grade === 'F') {
-                        isFail = true;
+                    const subjectMark = res.subjects[subject];
+                    if (subjectMark) {
+                        totalMarks += subjectMark.total;
+                        totalPoints += subjectMark.point;
+                        if (subjectMark.grade === 'F') {
+                            isFail = true;
+                        }
                     }
                 });
 
                 const gpa = isFail ? 0.0 : totalPoints / studentSubjects.length;
-                const overallGrade = getOverallGrade(gpa);
+                const finalGrade = getOverallGrade(gpa);
                 const status = isFail ? 'ফেল' : 'পাস';
 
                 return {
-                    id: student.id,
-                    roll: student.roll,
-                    name: student.name_bn,
-                    marks: studentMarks,
+                    ...res,
                     totalMarks,
                     gpa,
-                    overallGrade,
+                    finalGrade,
                     status
                 };
             });
 
-            // Calculate merit position
             const passingStudents = processedResults.filter(s => s.status === 'পাস');
             const failingStudents = processedResults.filter(s => s.status === 'ফেল');
-
-            const sortedByMarks = passingStudents.sort((a, b) => b.totalMarks - a.totalMarks);
+            const sortedByMarks = passingStudents.sort((a, b) => (b.totalMarks || 0) - (a.totalMarks || 0));
             
             const finalResults = [
               ...sortedByMarks.map((student, index) => ({ ...student, meritPosition: index + 1 })),
-              ...failingStudents.map(student => ({ ...student, meritPosition: 'N/A' }))
+              ...failingStudents.map(student => ({ ...student, meritPosition: 'N/A' as const }))
             ].sort((a, b) => parseInt(a.roll) - parseInt(b.roll));
             
             setResults(finalResults);
@@ -516,6 +635,24 @@ function ResultsView() {
             setIsLoading(false);
         }
     };
+    
+    const handleDeleteResult = async (resultId: string) => {
+        if (!firestore) return;
+        try {
+            await deleteDoc(doc(firestore, "results", resultId));
+            toast({
+                title: "ফলাফল মুছে ফেলা হয়েছে",
+                description: "নির্বাচিত ফলাফলটি ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে।",
+                variant: "destructive"
+            });
+            // Refresh the results view
+            handleGenerateResults();
+        } catch (e) {
+            console.error(e);
+            toast({ variant: "destructive", title: "মুছে ফেলা যায়নি", description: "ফলাফলটি মোছার সময় একটি সমস্যা হয়েছে।" });
+        }
+    };
+
 
     return (
         <Card>
@@ -540,7 +677,13 @@ function ResultsView() {
                           </SelectContent>
                       </Select>
                   )}
-                  <Button onClick={handleGenerateResults} disabled={isLoading} className="md:col-start-4">
+                  <Select onValueChange={setSelectedExam} value={selectedExam}>
+                    <SelectTrigger><SelectValue placeholder="পরীক্ষা নির্বাচন করুন" /></SelectTrigger>
+                    <SelectContent>
+                      {examOptions.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Button onClick={handleGenerateResults} disabled={isLoading} className={cn(!seniorClasses.includes(selectedClass) && "md:col-start-4")}>
                       {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2"/>}
                       ফলাফল দেখুন
                   </Button>
@@ -568,23 +711,37 @@ function ResultsView() {
                                {results.map(res => (
                                   <TableRow key={res.id}>
                                       <TableCell>{res.roll}</TableCell>
-                                      <TableCell className="whitespace-nowrap">{res.name}</TableCell>
+                                      <TableCell className="whitespace-nowrap">{res.studentName}</TableCell>
                                       {subjectsForTable.map(sub => (
                                           <TableCell key={sub} className="whitespace-nowrap text-center">
-                                              {res.marks[sub] ? `${res.marks[sub].total} (${res.marks[sub].grade})` : '-'}
+                                              {res.subjects[sub] ? `${res.subjects[sub].total} (${res.subjects[sub].grade})` : '-'}
                                           </TableCell>
                                       ))}
                                       <TableCell className="font-bold text-center">{res.totalMarks}</TableCell>
-                                      <TableCell className="font-bold text-center">{res.gpa.toFixed(2)}</TableCell>
-                                      <TableCell className="font-bold text-center">{res.overallGrade}</TableCell>
+                                      <TableCell className="font-bold text-center">{res.gpa?.toFixed(2)}</TableCell>
+                                      <TableCell className="font-bold text-center">{res.finalGrade}</TableCell>
                                       <TableCell className={cn("font-bold text-center", res.status === 'পাস' ? 'text-green-600' : 'text-red-600')}>
                                           {res.status}
                                       </TableCell>
                                       <TableCell className="font-bold text-center">{res.meritPosition}</TableCell>
                                       <TableCell className="text-right">
                                           <div className="flex justify-end gap-2">
-                                              <Button variant="ghost" size="icon" onClick={() => toast({ title: 'শীঘ্রই আসছে!', description: 'নম্বর সেভ করার ব্যবস্থা তৈরি হলে এই ফিচারটি যোগ করা হবে।' })}><Edit className="h-4 w-4" /></Button>
-                                              <Button variant="ghost" size="icon" className="text-destructive" onClick={() => toast({ title: 'শীঘ্রই আসছে!', description: 'নম্বর সেভ করার ব্যবস্থা তৈরি হলে এই ফিচারটি যোগ করা হবে।' })}><Trash2 className="h-4 w-4" /></Button>
+                                              <Button variant="ghost" size="icon" onClick={() => toast({ title: 'শীঘ্রই আসছে!', description: 'এই ফিচারটি পরবর্তী আপডেটে যোগ করা হবে।' })}><Edit className="h-4 w-4" /></Button>
+                                              <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                        <AlertDialogDescription>এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে এই ছাত্রের সম্পূর্ণ ফলাফল মুছে ফেলবে।</AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleDeleteResult(res.id)}>মুছে ফেলুন</AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                              </AlertDialog>
                                               <Button variant="outline" size="sm" onClick={() => toast({ title: 'শীঘ্রই আসছে!', description: 'মার্কশিট প্রিন্ট ও ডাউনলোড করার ফিচারটি নির্মাণাধীন।' })}><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
                                           </div>
                                       </TableCell>
@@ -596,7 +753,7 @@ function ResultsView() {
                 )}
                 {!isLoading && results.length === 0 && (
                   <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
-                    <p>ফলাফল দেখার জন্য শ্রেণি (এবং প্রয়োজনে শাখা) নির্বাচন করে "ফলাফল দেখুন" বাটনে ক্লিক করুন।</p>
+                    <p>ফলাফল দেখার জন্য শ্রেণি (এবং প্রয়োজনে শাখা) ও পরীক্ষা নির্বাচন করে "ফলাফল দেখুন" বাটনে ক্লিক করুন।</p>
                   </div>
                 )}
             </CardContent>
@@ -607,24 +764,25 @@ function ResultsView() {
 function MarksheetPrint() {
     const { toast } = useToast();
     const [selectedClass, setSelectedClass] = useState('');
+    const [selectedExam, setSelectedExam] = useState('');
     const [rollNumber, setRollNumber] = useState('');
     const [marksheetData, setMarksheetData] = useState<any>(null);
 
     const handleSearchMarksheet = () => {
-        if (!selectedClass || !rollNumber) {
-            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও রোল নম্বর দিন।' });
+        if (!selectedClass || !rollNumber || !selectedExam) {
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি, পরীক্ষা ও রোল নম্বর দিন।' });
             return;
         }
         // REAL APP: Fetch marksheet data for the student
         // setMarksheetData(fetchedData);
-        toast({ title: 'মার্কশিট পাওয়া যায়নি (সিমুলেশন)', description: 'এই শিক্ষার্থীর জন্য কোনো সেভ করা ডেটা নেই। এটি একটি ডেমো।', variant: 'destructive' });
+        toast({ title: 'মার্কশিট পাওয়া যায়নি', description: 'এই শিক্ষার্থীর জন্য কোনো সেভ করা ডেটা নেই। অনুগ্রহ করে প্রথমে নম্বর ইনপুট দিন।', variant: 'destructive' });
     }
 
     return (
          <Card>
             <CardHeader>
                 <CardTitle>মার্কশিট প্রিন্ট করুন</CardTitle>
-                <CardDescription>শ্রেণি ও রোল নম্বর দিয়ে নির্দিষ্ট শিক্ষার্থীর মার্কশিট দেখুন ও প্রিন্ট করুন।</CardDescription>
+                <CardDescription>শ্রেণি, পরীক্ষা ও রোল নম্বর দিয়ে নির্দিষ্ট শিক্ষার্থীর মার্কশিট দেখুন ও প্রিন্ট করুন।</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -632,6 +790,12 @@ function MarksheetPrint() {
                         <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
                         <SelectContent>
                             {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    <Select onValueChange={setSelectedExam} value={selectedExam}>
+                        <SelectTrigger><SelectValue placeholder="পরীক্ষা নির্বাচন করুন" /></SelectTrigger>
+                        <SelectContent>
+                        {examOptions.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
                         </SelectContent>
                     </Select>
                     <Input placeholder="রোল নম্বর দিন" value={rollNumber} onChange={e => setRollNumber(e.target.value)} />

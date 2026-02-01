@@ -102,3 +102,28 @@ export type Holiday = {
   reason: string;
   createdAt?: Timestamp | FieldValue;
 };
+
+export type Mark = {
+    written?: number;
+    mcq?: number;
+    practical?: number;
+    total: number;
+    grade: string;
+    point: number;
+}
+
+export type Result = {
+    id: string;
+    studentId: string;
+    classId: string;
+    roll: string;
+    studentName: string;
+    examType: string;
+    group: 'প্রযোজ্য নয়' | 'বিজ্ঞান' | 'মানবিক';
+    subjects: { [key: string]: Mark };
+    totalMarks?: number;
+    gpa?: number;
+    finalGrade?: string;
+    status?: 'পাস' | 'ফেল';
+    meritPosition?: number | 'N/A';
+};

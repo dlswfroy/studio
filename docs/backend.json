@@ -113,6 +113,41 @@
         "reason": { "type": "string", "description": "Reason for the holiday." }
       },
       "required": ["date", "reason"]
+    },
+    "Result": {
+      "title": "Result",
+      "description": "Represents the full result of a student for a specific exam.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "roll": { "type": "string" },
+        "studentName": { "type": "string" },
+        "examType": { "type": "string" },
+        "group": { "type": "string", "enum": ["প্রযোজ্য নয়", "বিজ্ঞান", "মানবিক"] },
+        "subjects": {
+            "type": "object",
+            "description": "A map of subject names to their marks details.",
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "written": { "type": "number" },
+                    "mcq": { "type": "number" },
+                    "practical": { "type": "number" },
+                    "total": { "type": "number" },
+                    "grade": { "type": "string" },
+                    "point": { "type": "number" }
+                },
+                "required": ["total", "grade", "point"]
+            }
+        },
+        "totalMarks": { "type": "number" },
+        "gpa": { "type": "number" },
+        "finalGrade": { "type": "string" },
+        "status": { "type": "string", "enum": ["পাস", "ফেল"] }
+      },
+      "required": ["studentId", "classId", "roll", "studentName", "examType", "subjects"]
     }
   },
   "auth": {
@@ -138,6 +173,10 @@
     "/holidays/{holidayId}": {
       "schema": { "$ref": "#/entities/Holiday" },
       "description": "Stores all school holidays."
+    },
+    "/results/{resultId}": {
+      "schema": { "$ref": "#/entities/Result" },
+      "description": "Stores compiled result documents for each student per exam."
     }
   }
 }
