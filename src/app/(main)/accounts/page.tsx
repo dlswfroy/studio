@@ -87,11 +87,10 @@ export default function AccountsPage() {
   const [historyClassFilter, setHistoryClassFilter] = useState('all');
 
   const firestore = useFirestore();
-  const staffCollection = firestore ? collection(firestore, 'staff') : null;
-  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffCollection);
+  const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
-  const collectionsCollection = firestore ? collection(firestore, 'collections') : null;
-  const collectionsQuery = collectionsCollection ? query(collectionsCollection, orderBy('createdAt', 'desc')) : null;
+  const collectionsQuery = useMemo(() => (firestore ? query(collection(firestore, 'collections'), orderBy('createdAt', 'desc')) : null), [firestore]);
   const { data: collectionHistory, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
 
 
@@ -163,6 +162,7 @@ export default function AccountsPage() {
   };
 
   const onSubmit = async (data: CollectionFormData) => {
+    const collectionsCollection = firestore ? collection(firestore, 'collections') : null;
     if (!collectionsCollection || !firestore) return;
     if (totalFee <= 0) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'মোট আদায়ের পরিমাণ শূন্য হতে পারে না।' });

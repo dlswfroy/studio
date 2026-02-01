@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Building, Lock, Users, Save, Edit, Loader2 } from 'lucide-react';
 import type { Staff, SchoolConfig } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -141,8 +141,8 @@ function PermissionsTable() {
   const permissions = ['শিক্ষার্থী তথ্য', 'নতুন শিক্ষার্থী', 'ডিজিটাল হাজিরা', 'স্টাফ তথ্য', 'হিসাব', 'ফলাফল', 'আইডি কার্ড', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
   const { toast } = useToast();
   const firestore = useFirestore();
-  const staffCollection = firestore ? collection(firestore, 'staff') : null;
-  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffCollection);
+  const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
 
   const showPlaceholderToast = (featureName: string) => {

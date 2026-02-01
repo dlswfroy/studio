@@ -51,8 +51,8 @@ export default function StudentsPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const studentsCollection = firestore ? collection(firestore, 'students') : null;
-  const { data: allStudents, loading: isLoading } = useCollection<Student>(studentsCollection);
+  const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
+  const { data: allStudents, loading: isLoading } = useCollection<Student>(studentsQuery);
 
   const filteredStudents = useMemo(() => {
     if (!allStudents) return [];

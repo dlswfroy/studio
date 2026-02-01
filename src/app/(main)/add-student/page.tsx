@@ -109,8 +109,7 @@ export default function AddStudentPage() {
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-  const studentsCollection = firestore ? collection(firestore, 'students') : null;
-  const studentsQuery = studentsCollection ? query(studentsCollection) : null;
+  const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 
@@ -167,7 +166,7 @@ export default function AddStudentPage() {
   };
 
   const onSubmit = async (data: z.infer<typeof studentSchema>) => {
-    if (!studentsCollection || !firestore) {
+    if (!firestore) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
       return;
     }
@@ -386,7 +385,7 @@ export default function AddStudentPage() {
   };
 
   const handleConfirmUpload = async () => {
-    if (!firestore || !studentsCollection || parsedStudents.length === 0) return;
+    if (!firestore || parsedStudents.length === 0) return;
 
     setIsUploading(true);
     const batch = writeBatch(firestore);

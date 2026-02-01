@@ -20,14 +20,14 @@ const initialChartData = [
 export default function DashboardPage() {
     const firestore = useFirestore();
 
-    const studentsCollection = firestore ? collection(firestore, 'students') : null;
-    const { data: students, loading: loadingStudents } = useCollection<Student>(studentsCollection);
+    const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
+    const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
-    const staffCollection = firestore ? collection(firestore, 'staff') : null;
-    const { data: staff, loading: loadingStaff } = useCollection<Staff>(staffCollection);
+    const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+    const { data: staff, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
-    const collectionsCollection = firestore ? collection(firestore, 'collections') : null;
-    const { data: collections, loading: loadingCollections } = useCollection<Collection>(collectionsCollection);
+    const collectionsQuery = useMemo(() => (firestore ? collection(firestore, 'collections') : null), [firestore]);
+    const { data: collections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
 
     const { todaysCollection, monthlyCollection } = useMemo(() => {
         if (!collections) return { todaysCollection: 0, monthlyCollection: 0 };

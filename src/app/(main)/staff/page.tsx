@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -74,8 +74,7 @@ export default function StaffPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   const firestore = useFirestore();
-  const staffCollection = firestore ? collection(firestore, 'staff') : null;
-  const staffQuery = staffCollection ? query(staffCollection, orderBy('createdAt', 'desc')) : null;
+  const staffQuery = useMemo(() => (firestore ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const form = useForm<z.infer<typeof staffSchema>>({
@@ -103,6 +102,7 @@ export default function StaffPage() {
   };
 
   const onSubmit = async (data: z.infer<typeof staffSchema>) => {
+    const staffCollection = firestore ? collection(firestore, 'staff') : null;
     if (!staffCollection) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
       return;
