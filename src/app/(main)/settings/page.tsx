@@ -15,7 +15,7 @@ import type { Staff, SchoolConfig } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useSchoolConfig } from '@/context/school-config-context';
 import { useCollection, useFirestore } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, updateDoc, doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 
 
 function InstitutionSettings() {
@@ -43,8 +43,6 @@ function InstitutionSettings() {
   };
 
   const handleSave = () => {
-    // In a real app, you would persist this data to your database.
-    // Here, we're updating the global context to reflect the change across the app.
     setConfig(formData);
     toast({
       title: "সফল হয়েছে",
@@ -92,7 +90,7 @@ function AdminControl() {
   const [isLocked, setIsLocked] = useState(false);
   const [adminId, setAdminId] = useState('');
   const [adminPass, setAdminPass] = useState('');
-  const [verificationEmail, setVerificationEmail] = useState(''); // Not used, for UI only
+  const [verificationEmail, setVerificationEmail] = useState('');
 
   useEffect(() => {
     try {
@@ -121,7 +119,7 @@ function AdminControl() {
       localStorage.setItem('systemLock', JSON.stringify(checked));
       toast({
           title: checked ? "সিস্টেম লক করা হয়েছে" : "সিস্টেম আনলক করা হয়েছে",
-          description: checked ? "এখন শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।" : "এখন যে কেউ পাসওয়ার্ড ছাড়া লগইন করতে পারবে।"
+          description: checked ? "এখন শুধুমাত্র প্রধান অ্যাডমিন লগইন করতে পারবে।" : "এখন স্টাফরা তাদের নিজ নিজ আইডি দিয়ে লগইন করতে পারবে।"
       });
     } catch (error) {
        console.error("Failed to write to localStorage", error);
@@ -144,14 +142,11 @@ function AdminControl() {
     }
     try {
       localStorage.setItem('adminId', adminId);
-      // In a real production app, this should be sent to a backend to be hashed and stored securely.
-      // Storing plaintext passwords in localStorage is not secure.
       localStorage.setItem('adminPass', adminPass); 
       toast({
           title: 'সফল হয়েছে',
           description: 'প্রধান অ্যাডমিনের তথ্য সফলভাবে সেভ হয়েছে।'
       });
-      // Clear password field after saving for security
       setAdminPass('');
     } catch (error) {
        console.error("Failed to write to localStorage", error);
@@ -195,7 +190,7 @@ function AdminControl() {
         </div>
       ) : (
         <div className="rounded-lg border border-dashed p-6 text-center">
-            <p className="text-muted-foreground">সিস্টেম বর্তমানে আনলক করা আছে। যে কেউ পাসওয়ার্ড ছাড়া লগইন করতে পারবে।</p>
+            <p className="text-muted-foreground">সিস্টেম বর্তমানে আনলক করা আছে। স্টাফরা তাদের নিজ নিজ আইডি দিয়ে লগইন করতে পারবে।</p>
         </div>
       )}
     </CardContent>
@@ -203,30 +198,119 @@ function AdminControl() {
 }
 
 function PermissionsTable() {
-  const permissions = ['শিক্ষার্থী তথ্য', 'নতুন শিক্ষার্থী', 'ডিজিটাল হাজিরা', 'স্টাফ তথ্য', 'হিসাব', 'ফলাফল', 'আইডি কার্ড', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
+  const permissions = ['ড্যাসবোর্ড', 'শিক্ষার্থীর তথ্য', 'নতুন শিক্ষার্থী যোগ', 'ডিজিটাল হাজিরা', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড তৈরি', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
   const { toast } = useToast();
   const firestore = useFirestore();
   const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
+  const [localStaffData, setLocalStaffData] = useState<Staff[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const showPlaceholderToast = (featureName: string) => {
-    toast({
-        title: 'শীঘ্রই আসছে!',
-        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
-    });
+  useEffect(() => {
+    if (staffList) {
+      setLocalStaffData(staffList.map(s => ({ ...s, userPass: '' }))); // Don't pre-fill password fields
+    }
+  }, [staffList]);
+
+  const handleInputChange = (staffId: string, field: 'userId' | 'userPass', value: string) => {
+    setLocalStaffData(prev => prev.map(staff =>
+      staff.id === staffId ? { ...staff, [field]: value } : staff
+    ));
   };
 
-  const handleUpdate = () => {
-     showPlaceholderToast('পারমিশন আপডেট');
-  }
+  const handlePermissionChange = (staffId: string, permission: string, checked: boolean) => {
+    setLocalStaffData(prev => prev.map(staff => {
+      if (staff.id === staffId) {
+        const currentPermissions = staff.permissions || [];
+        const newPermissions = checked
+          ? [...currentPermissions, permission]
+          : currentPermissions.filter(p => p !== permission);
+        return { ...staff, permissions: newPermissions };
+      }
+      return staff;
+    }));
+  };
 
-  const handleSaveAll = () => {
-     showPlaceholderToast('সকল পারমিশন সেভ');
+  const handleUpdate = async (staffId: string) => {
+    if (!firestore) return;
+    const staffMember = localStaffData.find(s => s.id === staffId);
+    if (!staffMember) return;
+
+    setIsSaving(true);
+    const { name, userId, userPass, permissions } = staffMember;
+    
+    const dataToUpdate: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
+      userId,
+      permissions,
+      updatedAt: serverTimestamp(),
+    };
+    if (userPass) {
+      dataToUpdate.userPass = userPass;
+    }
+
+    try {
+        const docRef = doc(firestore, 'staff', staffId);
+        await updateDoc(docRef, dataToUpdate as any);
+        toast({
+            title: "আপডেট সফল হয়েছে",
+            description: `${name}-এর পারমিশন ও তথ্য সফলভাবে আপডেট হয়েছে।`,
+        });
+    } catch(e: any) {
+        toast({
+            variant: "destructive",
+            title: "আপডেট ব্যর্থ হয়েছে",
+            description: e.message,
+        });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  
+  const handleSaveAll = async () => {
+    if (!firestore || localStaffData.length === 0) return;
+    setIsSaving(true);
+
+    const batch = writeBatch(firestore);
+
+    localStaffData.forEach(staff => {
+      const docRef = doc(firestore, 'staff', staff.id);
+      const updatePayload: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
+        userId: staff.userId,
+        permissions: staff.permissions,
+        updatedAt: serverTimestamp(),
+      };
+      if (staff.userPass) {
+        updatePayload.userPass = staff.userPass;
+      }
+      batch.update(docRef, updatePayload as any);
+    });
+
+    try {
+      await batch.commit();
+      toast({
+        title: 'সফল হয়েছে',
+        description: 'সকল স্টাফের পারমিশন সফলভাবে সেভ করা হয়েছে।',
+      });
+    } catch(e: any) {
+      toast({
+        variant: "destructive",
+        title: "সেভ ব্যর্থ হয়েছে",
+        description: e.message,
+      });
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
     <CardContent>
+       <div className="mb-6 rounded-md border-l-4 border-destructive bg-destructive/10 p-4">
+        <h4 className="font-bold text-destructive">নিরাপত্তা সতর্কতা</h4>
+        <p className="text-sm text-destructive/80">
+          এই অংশে পাসওয়ার্ড সরাসরি ডাটাবেজে সেভ করা হয়, যা নিরাপদ নয়। এটি শুধুমাত্র ডেমো পারপাসে ব্যবহার করুন। প্রোডাকশন পরিবেশে এনক্রিপশন বা হ্যাশিং ব্যবহার করা আবশ্যক।
+        </p>
+      </div>
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
@@ -245,20 +329,20 @@ function PermissionsTable() {
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
                 </TableRow>
-            ) : staffList && staffList.length > 0 ? (
-                staffList.map(staff => (
+            ) : localStaffData && localStaffData.length > 0 ? (
+                localStaffData.map(staff => (
                   <TableRow key={staff.id}>
                     <TableCell className="font-semibold whitespace-nowrap">{staff.name}</TableCell>
-                    <TableCell><Input defaultValue={staff.userId} placeholder="ইউজার আইডি দিন" className="h-8 min-w-[120px]" /></TableCell>
-                    <TableCell><Input type="password" placeholder="নতুন পাসওয়ার্ড দিন" className="h-8 min-w-[120px]" /></TableCell>
+                    <TableCell><Input value={staff.userId} onChange={(e) => handleInputChange(staff.id, 'userId', e.target.value)} placeholder="ইউজার আইডি দিন" className="h-8 min-w-[120px]" /></TableCell>
+                    <TableCell><Input type="password" value={staff.userPass} onChange={(e) => handleInputChange(staff.id, 'userPass', e.target.value)} placeholder="নতুন পাসওয়ার্ড দিন" className="h-8 min-w-[120px]" /></TableCell>
                     {permissions.map(p => (
                       <TableCell key={p} className="text-center">
-                        <Checkbox defaultChecked={staff.permissions?.includes(p)} />
+                        <Checkbox checked={(staff.permissions || []).includes(p)} onCheckedChange={(checked) => handlePermissionChange(staff.id, p, checked as boolean)}/>
                       </TableCell>
                     ))}
                     <TableCell className="text-center">
-                      <Button size="sm" onClick={handleUpdate}>
-                        <Edit className="mr-1 h-3 w-3" /> আপডেট
+                      <Button size="sm" onClick={() => handleUpdate(staff.id)} disabled={isSaving}>
+                         {isSaving ? <Loader2 className="mr-1 h-3 w-3 animate-spin"/> : <Edit className="mr-1 h-3 w-3" />} আপডেট
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -266,7 +350,7 @@ function PermissionsTable() {
             ) : (
                 <TableRow>
                     <TableCell colSpan={permissions.length + 4} className="h-24 text-center text-muted-foreground">
-                       স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'স্টাফ' মেনু থেকে স্টাফ যোগ করুন।
+                       স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'শিক্ষক ও কর্মচারী' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>
                 </TableRow>
             )}
@@ -274,7 +358,10 @@ function PermissionsTable() {
         </Table>
       </div>
       <div className="mt-6 flex justify-end">
-        <Button onClick={handleSaveAll} disabled={!staffList || staffList.length === 0}><Save className="mr-2 h-4 w-4" />সকল পারমিশন সেভ করুন</Button>
+        <Button onClick={handleSaveAll} disabled={!localStaffData || localStaffData.length === 0 || isSaving}>
+            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4" />}
+            সকল পারমিশন সেভ করুন
+        </Button>
       </div>
     </CardContent>
   );

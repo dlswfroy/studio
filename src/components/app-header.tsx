@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import {
   Menu,
@@ -53,33 +53,18 @@ const navItems = [
   { href: '/settings', icon: Settings, label: 'সেটিং' },
 ];
 
-const primaryNavItems = navItems.slice(0, 5);
-const secondaryNavItems = navItems.slice(5);
-
 function AppHeaderSkeleton() {
   return (
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="container flex h-16 items-center">
-              {/* Mobile Menu Trigger */}
               <Skeleton className="mr-4 h-9 w-9 md:hidden" />
-              
-              {/* Logo and Name */}
               <div className="mr-6 flex items-center gap-3">
                   <Skeleton className="h-10 w-10 rounded-lg" />
                   <Skeleton className="hidden h-7 w-48 sm:block" />
               </div>
-              
-              {/* Desktop Navigation */}
               <div className="hidden flex-1 items-center gap-1 md:flex">
-                  <Skeleton className="h-9 w-24" />
-                  <Skeleton className="h-9 w-32" />
-                  <Skeleton className="h-9 w-40" />
-                  <Skeleton className="h-9 w-32" />
-                  <Skeleton className="h-9 w-36" />
-                  <Skeleton className="h-9 w-20" />
+                  {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-9 w-24" />)}
               </div>
-              
-              {/* Logout Button */}
               <div className="ml-auto hidden items-center md:flex">
                   <Skeleton className="h-9 w-28" />
               </div>
@@ -90,15 +75,44 @@ function AppHeaderSkeleton() {
 
 export function AppHeader() {
   const [isClient, setIsClient] = useState(false);
+  const [userPermissions, setUserPermissions] = useState<string[] | null>(null);
+  
+  const pathname = usePathname();
+  const router = useRouter();
+  const { config } = useSchoolConfig();
 
   useEffect(() => {
     setIsClient(true);
-  }, []);
+    try {
+        const session = localStorage.getItem('userSession');
+        if (session) {
+            const userData = JSON.parse(session);
+            setUserPermissions(userData.permissions || []);
+        } else {
+            // No specific user session, assume full permissions (admin or unlocked system)
+            setUserPermissions(navItems.map(item => item.label));
+        }
+    } catch (e) {
+        console.error("Failed to parse user session", e);
+        // Default to all permissions on error
+        setUserPermissions(navItems.map(item => item.label));
+    }
+  }, [pathname]); // Re-check on pathname change to ensure menu is correct
 
-  const pathname = usePathname();
-  const { config } = useSchoolConfig();
-  
-  if (!isClient) {
+  const handleLogout = () => {
+    localStorage.removeItem('userSession');
+    router.push('/login');
+  };
+
+  const visibleNavItems = useMemo(() => {
+    if (!userPermissions) return [];
+    return navItems.filter(item => userPermissions.includes(item.label));
+  }, [userPermissions]);
+
+  const primaryNavItems = visibleNavItems.slice(0, 5);
+  const secondaryNavItems = visibleNavItems.slice(5);
+
+  if (!isClient || !userPermissions) {
     return <AppHeaderSkeleton />;
   }
 
@@ -116,7 +130,7 @@ export function AppHeader() {
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col pt-10">
                 <nav className="grid gap-2 text-base font-medium">
-                  {navItems.map((item) => (
+                  {visibleNavItems.map((item) => (
                     <SheetClose asChild key={item.href}>
                       <Link
                         href={item.href}
@@ -133,11 +147,9 @@ export function AppHeader() {
                 </nav>
                 <div className="mt-auto">
                    <SheetClose asChild>
-                        <Button asChild variant="ghost" className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10">
-                            <Link href="/login">
-                                <LogOut className="h-5 w-5" />
-                                <span>লগআউট</span>
-                            </Link>
+                        <Button onClick={handleLogout} variant="ghost" className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10">
+                            <LogOut className="h-5 w-5" />
+                            <span>লগআউট</span>
                         </Button>
                    </SheetClose>
                 </div>
@@ -169,29 +181,29 @@ export function AppHeader() {
                     </Link>
                 </Button>
             ))}
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm">
-                        আরও <ChevronDown className="ml-1 h-4 w-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                    {secondaryNavItems.map(item => (
-                         <DropdownMenuItem key={item.href} asChild>
-                            <Link href={item.href}>{item.label}</Link>
-                        </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-            </DropdownMenu>
+            {secondaryNavItems.length > 0 && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm">
+                            আরও <ChevronDown className="ml-1 h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        {secondaryNavItems.map(item => (
+                            <DropdownMenuItem key={item.href} asChild>
+                                <Link href={item.href}>{item.label}</Link>
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
         </nav>
 
         {/* Logout Button */}
         <div className="hidden md:flex items-center ml-auto">
-            <Button asChild variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                <Link href="/login">
+            <Button onClick={handleLogout} variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10">
                 <LogOut className="mr-2 h-4 w-4" />
                 লগআউট
-                </Link>
             </Button>
         </div>
       </div>
