@@ -102,7 +102,7 @@ export default function AddStudentPage() {
   
   const [parsedStudents, setParsedStudents] = useState<Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[]>([]);
   const [isExcelUploadDialogOpen, setIsExcelUploadDialogOpen] = useState(false);
-  const [isUploading, setIsUploading] = useState(isUploading);
+  const [isUploading, setIsUploading] = useState(false);
   const [uploadVersion, setUploadVersion] = useState(0);
   const [generatedId, setGeneratedId] = useState<string | null>(null);
 
@@ -969,5 +969,7 @@ export default function AddStudentPage() {
     </div>
   );
 }
+
+    
 
     
