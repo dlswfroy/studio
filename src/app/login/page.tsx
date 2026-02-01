@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export default function LoginPage() {
   const handleLogin = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     setIsLoggingIn(true);
+    const trimmedUserId = userId.trim();
     
     if (isLockActive) {
       const savedAdminId = localStorage.getItem('adminId');
@@ -57,7 +59,7 @@ export default function LoginPage() {
         return;
       }
 
-      if (userId === savedAdminId && password === savedAdminPass) {
+      if (trimmedUserId === savedAdminId && password === savedAdminPass) {
            toast({ title: "লগইন সফল হয়েছে!" });
            localStorage.removeItem('userSession');
            router.push('/dashboard');
@@ -66,7 +68,7 @@ export default function LoginPage() {
            setIsLoggingIn(false);
       }
     } else {
-      if (!userId || !password) {
+      if (!trimmedUserId || !password) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
         setIsLoggingIn(false);
         return;
@@ -84,11 +86,15 @@ export default function LoginPage() {
           return;
       }
       
-      const staffMember = staffList.find(staff => staff.userId === userId);
+      const staffMember = staffList.find(staff => staff.userId === trimmedUserId);
 
       if (!staffMember) {
           toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
-      } else if (staffMember.userPass === password) {
+          setIsLoggingIn(false);
+          return;
+      }
+      
+      if (staffMember.userPass === password) {
           toast({ title: `স্বাগতম, ${staffMember.name}` });
           
           const userSession = {
@@ -101,8 +107,8 @@ export default function LoginPage() {
           router.push('/dashboard');
       } else {
           toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+          setIsLoggingIn(false);
       }
-      setIsLoggingIn(false);
     }
   };
 
@@ -181,3 +187,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    

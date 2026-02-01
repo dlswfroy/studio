@@ -1,21 +1,61 @@
+
 'use client';
 
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import Image from 'next/image';
 import { useState, useEffect, useMemo } from 'react';
-import { Building, Lock, Users, Save, Edit, Loader2 } from 'lucide-react';
-import type { Staff, SchoolConfig } from '@/lib/types';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch } from 'firebase/firestore';
+
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
+import Image from 'next/image';
+import { UserPlus, Save, List, Edit, Trash2, Loader2, Building, Lock, Users } from 'lucide-react';
+import type { Staff, SchoolConfig } from '@/lib/types';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { DatePicker } from '@/components/ui/datepicker';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog"
+import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { useSchoolConfig } from '@/context/school-config-context';
-import { useCollection, useFirestore } from '@/firebase';
-import { collection, updateDoc, doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 
 
 function InstitutionSettings() {
@@ -141,7 +181,7 @@ function AdminControl() {
         return;
     }
     try {
-      localStorage.setItem('adminId', adminId);
+      localStorage.setItem('adminId', adminId.trim());
       localStorage.setItem('adminPass', adminPass); 
       toast({
           title: 'সফল হয়েছে',
@@ -241,7 +281,7 @@ function PermissionsTable() {
     const { name, userId, userPass, permissions } = staffMember;
     
     const dataToUpdate: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
-      userId,
+      userId: userId ? userId.trim() : '',
       permissions,
       updatedAt: serverTimestamp(),
     };
@@ -276,7 +316,7 @@ function PermissionsTable() {
     localStaffData.forEach(staff => {
       const docRef = doc(firestore, 'staff', staff.id);
       const updatePayload: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
-        userId: staff.userId,
+        userId: staff.userId ? staff.userId.trim() : '',
         permissions: staff.permissions,
         updatedAt: serverTimestamp(),
       };
@@ -407,3 +447,5 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+    
