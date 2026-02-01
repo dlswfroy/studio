@@ -114,6 +114,35 @@ const getGradeAndPoint = (obtainedMarks: number, subjectName: string) => {
 };
 // END NEW GRADING LOGIC
 
+const subjectCodes: { [key: string]: string } = {
+  'বাংলা প্রথম': '101',
+  'বাংলা দ্বিতীয়': '102',
+  'ইংরেজি প্রথম': '107',
+  'ইংরেজি দ্বিতীয়': '108',
+  'গণিত': '109',
+  'ইসলাম ধর্ম ও নৈতিক শিক্ষা': '111',
+  'হিন্দু ধর্ম ও নৈতিক শিক্ষা': '112',
+  'বৌদ্ধ ধর্ম ও নৈতিক শিক্ষা': '113',
+  'খ্রিষ্ট ধর্ম ও নৈতিক শিক্ষা': '114',
+  'তথ্য ও যোগাযোগ প্রযুক্তি': '154',
+  'কৃষি শিক্ষা': '134',
+  'গার্হস্থ্য বিজ্ঞান': '151',
+  'পদার্থ': '136',
+  'রসায়ন': '137',
+  'জীব বিজ্ঞান': '138',
+  'উচ্চতর গণিত': '126',
+  'বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা': '153',
+  'ইতিহাস ও বিশ্ব সভ্যতা': '153',
+  'ভূগোল ও পরিবেশ': '110',
+  'পৌরনীতি ও নাগরিকতা': '140',
+  'অর্থনীতি': '141',
+  'ব্যবসায় উদ্যোগ': '143',
+  'হিসাববিজ্ঞান': '146',
+  'ফিন্যান্স ও ব্যাংকিং': '152',
+  'বিজ্ঞান': '127',
+  'বাংলাদেশ ও বিশ্ব পরিচয়': '150',
+};
+
 
 // Schemas and Constants
 const marksEntrySchema = z.object({
@@ -1027,12 +1056,19 @@ function ResultsView() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {subjectsForTable.map((sub, index) => {
+                                    {subjectsForTable.map((sub) => {
                                         const subjectData = marksheetData.subjects[sub];
+                                        let currentSubjectName = sub;
+                                        if (sub === 'ধর্ম শিক্ষা' && studentForMarksheet) {
+                                            if (studentForMarksheet.religion === 'ইসলাম') currentSubjectName = 'ইসলাম ধর্ম ও নৈতিক শিক্ষা';
+                                            else if (studentForMarksheet.religion === 'হিন্দু') currentSubjectName = 'হিন্দু ধর্ম ও নৈতিক শিক্ষা';
+                                            else if (studentForMarksheet.religion === 'খ্রিষ্টান') currentSubjectName = 'খ্রিষ্ট ধর্ম ও নৈতিক শিক্ষা';
+                                        }
+
                                         return subjectData ? (
                                             <TableRow key={sub}>
-                                                <TableCell>{101 + index}</TableCell>
-                                                <TableCell>{sub}</TableCell>
+                                                <TableCell>{subjectCodes[currentSubjectName] || 'N/A'}</TableCell>
+                                                <TableCell>{currentSubjectName}</TableCell>
                                                 <TableCell className="text-center">{subjectData.written ?? '-'}</TableCell>
                                                 <TableCell className="text-center">{subjectData.mcq ?? '-'}</TableCell>
                                                 <TableCell className="text-center">{subjectData.practical ?? '-'}</TableCell>
@@ -1283,12 +1319,19 @@ function MarksheetPrint() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {subjectsForTable.map((sub, index) => {
+                                        {subjectsForTable.map((sub) => {
                                             const subjectData = marksheetData.subjects[sub];
+                                            let currentSubjectName = sub;
+                                            if (sub === 'ধর্ম শিক্ষা' && studentForMarksheet) {
+                                                if (studentForMarksheet.religion === 'ইসলাম') currentSubjectName = 'ইসলাম ধর্ম ও নৈতিক শিক্ষা';
+                                                else if (studentForMarksheet.religion === 'হিন্দু') currentSubjectName = 'হিন্দু ধর্ম ও নৈতিক শিক্ষা';
+                                                else if (studentForMarksheet.religion === 'খ্রিষ্টান') currentSubjectName = 'খ্রিষ্ট ধর্ম ও নৈতিক শিক্ষা';
+                                            }
+
                                             return subjectData ? (
                                                 <TableRow key={sub}>
-                                                    <TableCell>{101 + index}</TableCell>
-                                                    <TableCell>{sub}</TableCell>
+                                                    <TableCell>{subjectCodes[currentSubjectName] || 'N/A'}</TableCell>
+                                                    <TableCell>{currentSubjectName}</TableCell>
                                                     <TableCell className="text-center">{subjectData.written ?? '-'}</TableCell>
                                                     <TableCell className="text-center">{subjectData.mcq ?? '-'}</TableCell>
                                                     <TableCell className="text-center">{subjectData.practical ?? '-'}</TableCell>
