@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useFirestore, useAuth } from "@/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
-import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword } from "firebase/auth";
 
 export default function LoginPage() {
   const { config } = useSchoolConfig();
@@ -65,10 +65,11 @@ export default function LoginPage() {
       const systemConfig = configDoc.exists() ? configDoc.data() as SystemConfig : null;
 
       if (!systemConfig) {
+        await auth.signOut();
         throw new Error("সিস্টেম কনফিগারেশন লোড করা যায়নি।");
       }
-
-      // 3. Check if the logged-in user is the admin (case-insensitive and trimmed)
+      
+      // Step 3: Check if the logged-in user is the admin
       if (user.email && systemConfig.adminEmail && user.email.trim().toLowerCase() === systemConfig.adminEmail.trim().toLowerCase()) {
         toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
         localStorage.removeItem('userSession'); // Ensure no staff session exists
@@ -76,7 +77,7 @@ export default function LoginPage() {
         return;
       }
       
-      // 4. If not admin, check for lock status
+      // Step 4: If not admin, check for lock status
       if (systemConfig.isLocked) {
         await auth.signOut(); // Log out the user as they are not the admin during a lock
         toast({
@@ -88,7 +89,7 @@ export default function LoginPage() {
         return;
       }
 
-      // 5. If not locked and not admin, it must be a staff member. Find their details.
+      // Step 5: If not locked and not admin, it must be a staff member. Find their details.
       const staffDocRef = doc(firestore, 'staff', user.uid);
       const staffDoc = await getDoc(staffDocRef);
 
