@@ -729,98 +729,100 @@ export default function AccountsPage() {
       <Dialog open={isReceiptDialogOpen} onOpenChange={setIsReceiptDialogOpen}>
         <DialogContent className="sm:max-w-lg p-0" id="printable-receipt">
             <DialogHeader className="sr-only">
-              <DialogTitle>আদায় রসিদ</DialogTitle>
-              <DialogDescription>
-                {receiptData?.studentName} এর ফি আদায়ের রসিদ।
-              </DialogDescription>
+                <DialogTitle>আদায় রসিদ</DialogTitle>
+                <DialogDescription>
+                    {receiptData?.studentName} এর ফি আদায়ের রসিদ।
+                </DialogDescription>
             </DialogHeader>
-            <div className="p-6 space-y-4">
-                <div className="text-center space-y-2">
-                    <Image src={config.logo} alt="School Logo" width={60} height={60} className="mx-auto rounded-full" data-ai-hint="school logo" />
-                    <h2 className="text-2xl font-bold font-headline text-primary">{config.name}</h2>
-                    <p className="text-sm text-muted-foreground">{config.addr}</p>
-                    <p className="text-sm text-muted-foreground">মোবাইল: {config.mobile}</p>
-                    <h3 className="font-bold text-lg border-y py-1 mt-2">আদায় রসিদ</h3>
-                </div>
+            <div className="flex flex-col max-h-[90vh]">
+                <div className="p-6 space-y-4 overflow-y-auto">
+                    <div className="text-center space-y-2">
+                        <Image src={config.logo} alt="School Logo" width={60} height={60} className="mx-auto rounded-full" data-ai-hint="school logo" />
+                        <h2 className="text-2xl font-bold font-headline text-primary">{config.name}</h2>
+                        <p className="text-sm text-muted-foreground">{config.addr}</p>
+                        <p className="text-sm text-muted-foreground">মোবাইল: {config.mobile}</p>
+                        <h3 className="font-bold text-lg border-y py-1 mt-2">আদায় রসিদ</h3>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div><strong>রসিদ নং:</strong> {receiptData?.id.slice(-6).toUpperCase()}</div>
-                    <div className="text-right"><strong>আদায়ের তারিখ:</strong> {receiptData ? format(new Date(receiptData.date), 'dd/MM/yyyy') : ''}</div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div><strong>রসিদ নং:</strong> {receiptData?.id.slice(-6).toUpperCase()}</div>
+                        <div className="text-right"><strong>আদায়ের তারিখ:</strong> {receiptData ? format(new Date(receiptData.date), 'dd/MM/yyyy') : ''}</div>
+                    </div>
 
-                <div className="grid grid-cols-1 gap-4 text-sm">
+                    <div className="grid grid-cols-1 gap-4 text-sm">
+                        <div>
+                            <p><strong>ছাত্রের নাম:</strong> {receiptData?.studentName}</p>
+                            <p><strong>শ্রেণি:</strong> {classOptions.find(c => c.value === receiptData?.class)?.label}, <strong>রোল:</strong> {receiptData?.roll}</p>
+                        </div>
+                    </div>
+
                     <div>
-                        <p><strong>ছাত্রের নাম:</strong> {receiptData?.studentName}</p>
-                        <p><strong>শ্রেণি:</strong> {classOptions.find(c => c.value === receiptData?.class)?.label}, <strong>রোল:</strong> {receiptData?.roll}</p>
+                        <Table className="mt-2 text-sm">
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>বিবরণ</TableHead>
+                                    <TableHead className="text-right">পরিমাণ (৳)</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {!!receiptData?.monthly_fee && (
+                                    <TableRow>
+                                        <TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {!!receiptData?.exam_fee && (
+                                    <TableRow>
+                                        <TableCell>পরীক্ষার ফি ({receiptData.exam_fee_type})</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {!!receiptData?.admission_fee && (
+                                    <TableRow>
+                                        <TableCell>ভর্তি ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {!!receiptData?.session_charge && (
+                                    <TableRow>
+                                        <TableCell>সেশন চার্জ</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_charge)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {!!receiptData?.others_fee && (
+                                    <TableRow>
+                                        <TableCell>অন্যান্য ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                            <TableFooter>
+                                <TableRow className="font-bold text-base">
+                                    <TableCell>সর্বমোট</TableCell>
+                                    <TableCell className="text-right">৳ {receiptData ? new Intl.NumberFormat('bn-BD').format(receiptData.total) : '0'}</TableCell>
+                                </TableRow>
+                            </TableFooter>
+                        </Table>
                     </div>
-                </div>
 
-                <div>
-                    <Table className="mt-2 text-sm">
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>বিবরণ</TableHead>
-                                <TableHead className="text-right">পরিমাণ (৳)</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {!!receiptData?.monthly_fee && (
-                                <TableRow>
-                                    <TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell>
-                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee)}</TableCell>
-                                </TableRow>
-                            )}
-                            {!!receiptData?.exam_fee && (
-                                <TableRow>
-                                    <TableCell>পরীক্ষার ফি ({receiptData.exam_fee_type})</TableCell>
-                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee)}</TableCell>
-                                </TableRow>
-                            )}
-                            {!!receiptData?.admission_fee && (
-                                <TableRow>
-                                    <TableCell>ভর্তি ফি</TableCell>
-                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell>
-                                </TableRow>
-                            )}
-                            {!!receiptData?.session_charge && (
-                                <TableRow>
-                                    <TableCell>সেশন চার্জ</TableCell>
-                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_charge)}</TableCell>
-                                </TableRow>
-                            )}
-                            {!!receiptData?.others_fee && (
-                                <TableRow>
-                                    <TableCell>অন্যান্য ফি</TableCell>
-                                    <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                        <TableFooter>
-                            <TableRow className="font-bold text-base">
-                                <TableCell>সর্বমোট</TableCell>
-                                <TableCell className="text-right">৳ {receiptData ? new Intl.NumberFormat('bn-BD').format(receiptData.total) : '0'}</TableCell>
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
-                </div>
-
-                <div className="flex justify-between pt-16 text-sm">
-                    <div className="w-40 text-center">
-                        <hr className="border-t border-dashed border-foreground mb-1" />
-                        <p>আদায়কারীর স্বাক্ষর</p>
-                    </div>
-                    <div className="w-40 text-center">
-                        <hr className="border-t border-dashed border-foreground mb-1" />
-                        <p>প্রধান শিক্ষকের স্বাক্ষর</p>
+                    <div className="flex justify-between pt-16 text-sm">
+                        <div className="w-40 text-center">
+                            <hr className="border-t border-dashed border-foreground mb-1" />
+                            <p>আদায়কারীর স্বাক্ষর</p>
+                        </div>
+                        <div className="w-40 text-center">
+                            <hr className="border-t border-dashed border-foreground mb-1" />
+                            <p>প্রধান শিক্ষকের স্বাক্ষর</p>
+                        </div>
                     </div>
                 </div>
+                <DialogFooterComponent className="p-4 bg-muted/50 print:hidden border-t">
+                    <Button variant="outline" onClick={() => setIsReceiptDialogOpen(false)}>বন্ধ করুন</Button>
+                    <Button onClick={() => window.print()}>
+                        <Printer className="mr-2 h-4 w-4" /> প্রিন্ট করুন
+                    </Button>
+                </DialogFooterComponent>
             </div>
-            <DialogFooterComponent className="p-4 bg-muted/50 print:hidden">
-                <Button variant="outline" onClick={() => setIsReceiptDialogOpen(false)}>বন্ধ করুন</Button>
-                <Button onClick={() => window.print()}>
-                    <Printer className="mr-2 h-4 w-4" /> প্রিন্ট করুন
-                </Button>
-            </DialogFooterComponent>
         </DialogContent>
       </Dialog>
     </div>
