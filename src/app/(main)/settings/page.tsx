@@ -56,6 +56,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { useSchoolConfig } from '@/context/school-config-context';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 function InstitutionSettings() {
@@ -283,7 +284,6 @@ function PermissionsTable() {
     const dataToUpdate: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
       userId: userId ? userId.trim() : '',
       permissions,
-      updatedAt: serverTimestamp(),
     };
     if (userPass) {
       dataToUpdate.userPass = userPass;
@@ -318,7 +318,6 @@ function PermissionsTable() {
       const updatePayload: Partial<Omit<Staff, 'id' | 'createdAt'>> = {
         userId: staff.userId ? staff.userId.trim() : '',
         permissions: staff.permissions,
-        updatedAt: serverTimestamp(),
       };
       if (staff.userPass) {
         updatePayload.userPass = staff.userPass;
@@ -447,5 +446,3 @@ export default function SettingsPage() {
     </div>
   );
 }
-
-    
