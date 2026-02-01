@@ -89,9 +89,15 @@ export default function LoginPage() {
       const staffMember = staffList.find(staff => staff.userId === trimmedUserId);
 
       if (!staffMember) {
-          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ইউজার আইডিটি রেজিস্টার করা নেই।' });
           setIsLoggingIn(false);
           return;
+      }
+
+      if (!staffMember.userPass) {
+        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'এই ব্যবহারকারীর জন্য কোনো পাসওয়ার্ড সেট করা হয়নি। অনুগ্রহ করে সেটিংসে যান।' });
+        setIsLoggingIn(false);
+        return;
       }
       
       if (staffMember.userPass === password) {
@@ -106,7 +112,7 @@ export default function LoginPage() {
 
           router.push('/dashboard');
       } else {
-          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'পাসওয়ার্ড সঠিক নয়।' });
           setIsLoggingIn(false);
       }
     }
