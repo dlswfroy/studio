@@ -8,10 +8,10 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogIn, Loader2 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore } from "@/firebase";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { useFirestore, useCollection } from "@/firebase";
+import { collection } from "firebase/firestore";
 import type { Staff } from "@/lib/types";
 
 
@@ -21,10 +21,14 @@ export default function LoginPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
 
+  const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [isLockActive, setIsLockActive] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   useEffect(() => {
     try {
@@ -39,8 +43,9 @@ export default function LoginPage() {
     }
   }, []);
 
-  const handleLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleLogin = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
+    setIsLoggingIn(true);
     
     if (isLockActive) {
       const savedAdminId = localStorage.getItem('adminId');
@@ -48,6 +53,7 @@ export default function LoginPage() {
 
       if (!savedAdminId || !savedAdminPass) {
         toast({ variant: 'destructive', title: 'লগইন ত্রুটি', description: 'প্রধান অ্যাডমিনের আইডি ও পাসওয়ার্ড সেট করা হয়নি।' });
+        setIsLoggingIn(false);
         return;
       }
 
@@ -57,54 +63,54 @@ export default function LoginPage() {
            router.push('/dashboard');
       } else {
            toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+           setIsLoggingIn(false);
       }
     } else {
       if (!userId || !password) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
+        setIsLoggingIn(false);
         return;
       }
-      if (!firestore) {
-         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
+      
+      if (loadingStaff) {
+         toast({ title: 'লোড হচ্ছে', description: 'স্টাফের তথ্য লোড হচ্ছে। অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন।' });
+         setIsLoggingIn(false);
          return;
       }
 
-      try {
-          const staffRef = collection(firestore, 'staff');
-          const q = query(staffRef, where("userId", "==", userId));
-          const querySnapshot = await getDocs(q);
-
-          if (querySnapshot.empty) {
-              toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
-              return;
-          }
-
-          const staffDoc = querySnapshot.docs[0];
-          const staffData = { id: staffDoc.id, ...staffDoc.data() } as Staff;
-
-          if (staffData.userPass === password) {
-              toast({ title: `স্বাগতম, ${staffData.name}` });
-              
-              const userSession = {
-                  id: staffData.id,
-                  name: staffData.name,
-                  permissions: staffData.permissions || []
-              };
-              localStorage.setItem('userSession', JSON.stringify(userSession));
-
-              router.push('/dashboard');
-          } else {
-              toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
-          }
-      } catch (error) {
-          console.error("Login error:", error);
-          toast({ variant: 'destructive', title: 'লগইন ত্রুটি', description: 'লগইন করার সময় একটি সমস্যা হয়েছে।' });
+       if (!staffList) {
+          toast({ variant: 'destructive', title: 'লগইন ত্রুটি', description: 'স্টাফের তালিকা লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।' });
+          setIsLoggingIn(false);
+          return;
       }
+      
+      const staffMember = staffList.find(staff => staff.userId === userId);
+
+      if (!staffMember) {
+          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+      } else if (staffMember.userPass === password) {
+          toast({ title: `স্বাগতম, ${staffMember.name}` });
+          
+          const userSession = {
+              id: staffMember.id,
+              name: staffMember.name,
+              permissions: staffMember.permissions || []
+          };
+          localStorage.setItem('userSession', JSON.stringify(userSession));
+
+          router.push('/dashboard');
+      } else {
+          toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+      }
+      setIsLoggingIn(false);
     }
   };
 
-  if (isLoading) {
+  const pageIsLoading = isLoading || (!isLockActive && loadingStaff);
+
+  if (pageIsLoading) {
     return (
-        <div className="flex min-h-screen items-center justify-center">
+        <div className="flex min-h-screen items-center justify-center bg-background">
             <Loader2 className="h-16 w-16 animate-spin text-primary" />
         </div>
     );
@@ -160,8 +166,9 @@ export default function LoginPage() {
                   <Input id="password" type="password" placeholder="আপনার পাসওয়ার্ড লিখুন" required value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               
-              <Button className="w-full" onClick={handleLogin}>
-                  <LogIn className="mr-2 h-4 w-4" /> প্রবেশ করুন
+              <Button className="w-full" onClick={handleLogin} disabled={isLoggingIn}>
+                  {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
+                  প্রবেশ করুন
               </Button>
 
               <div className="text-center">
