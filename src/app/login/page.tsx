@@ -23,6 +23,7 @@ export default function LoginPage() {
                 width={56}
                 height={56}
                 className="h-14 w-14 rounded-lg border-2 border-white bg-white object-contain"
+                data-ai-hint="school logo"
               />
             <div>
                 <div className="flex items-center gap-4">

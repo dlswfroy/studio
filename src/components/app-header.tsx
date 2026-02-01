@@ -110,6 +110,7 @@ export function AppHeader() {
             width={40}
             height={40}
             className="rounded-lg object-contain"
+            data-ai-hint="school logo"
           />
           <span className="hidden font-headline text-lg font-bold text-primary sm:block">
             {config.name}

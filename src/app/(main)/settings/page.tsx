@@ -58,7 +58,8 @@ function InstitutionSettings() {
               alt="Logo" 
               width={128} 
               height={128} 
-              className="h-32 w-32 rounded-lg border-2 border-dashed bg-muted object-contain p-1" 
+              className="h-32 w-32 rounded-lg border-2 border-dashed bg-muted object-contain p-1"
+              data-ai-hint="school logo"
             />
             <Label htmlFor="logoInput" className="cursor-pointer text-sm text-primary hover:underline">লোগো পরিবর্তন করুন</Label>
             <Input id="logoInput" type="file" onChange={handleLogoChange} className="hidden" accept="image/*" />

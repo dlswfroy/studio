@@ -458,7 +458,7 @@ export default function AddStudentPage() {
                         <div className="md:col-span-1 flex flex-col items-center gap-4">
                            <div className="relative w-32 h-32 rounded-lg border-2 border-dashed bg-muted flex items-center justify-center">
                                 {photoPreview ? (
-                                    <Image src={photoPreview} alt="Student" layout="fill" objectFit="cover" className="rounded-lg" />
+                                    <Image src={photoPreview} alt="Student" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="student portrait" />
                                 ) : (
                                     <span className="text-xs text-muted-foreground p-2 text-center">ছবি প্রিভিউ</span>
                                 )}
@@ -801,6 +801,8 @@ export default function AddStudentPage() {
                             <TableHead className="whitespace-nowrap">রোল</TableHead>
                             <TableHead className="whitespace-nowrap">শ্রেণি</TableHead>
                             <TableHead className="whitespace-nowrap">নাম (বাংলা)</TableHead>
+                            <TableHead className="whitespace-nowrap">জন্ম তারিখ</TableHead>
+                            <TableHead className="whitespace-nowrap">লিঙ্গ</TableHead>
                             <TableHead className="whitespace-nowrap">মোবাইল</TableHead>
                             <TableHead className="whitespace-nowrap">পিতার নাম</TableHead>
                             <TableHead className="text-right whitespace-nowrap">অ্যাকশন</TableHead>
@@ -809,14 +811,14 @@ export default function AddStudentPage() {
                     <TableBody>
                         {loadingStudents && (
                           <TableRow>
-                            <TableCell colSpan={8} className="h-24 text-center">
+                            <TableCell colSpan={10} className="h-24 text-center">
                               <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                             </TableCell>
                           </TableRow>
                         )}
                         {!loadingStudents && filteredStudents?.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                            <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
                           </TableRow>
@@ -824,12 +826,14 @@ export default function AddStudentPage() {
                         {!loadingStudents && filteredStudents && filteredStudents.map((student: Student) => (
                             <TableRow key={student.id}>
                                 <TableCell>
-                                <Image src={student.photo || studentPhotoPlaceholder} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" />
+                                <Image src={student.photo || studentPhotoPlaceholder} alt={student.name_bn} width={40} height={40} className="rounded-md object-cover" data-ai-hint="student portrait" />
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap font-mono">{student.id}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.roll}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.class}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.name_bn}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.dob}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.gender}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.f_name_bn}</TableCell>
                                 <TableCell className="text-right">

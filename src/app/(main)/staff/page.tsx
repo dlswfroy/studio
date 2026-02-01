@@ -200,7 +200,7 @@ export default function StaffPage() {
                         <div className="md:col-span-1 flex flex-col items-center gap-4">
                            <div className="relative w-32 h-40 rounded-lg border-2 border-dashed bg-muted flex items-center justify-center">
                                 {photoPreview ? (
-                                    <Image src={photoPreview || staffPhotoPlaceholder} alt="Staff" layout="fill" objectFit="cover" className="rounded-lg" />
+                                    <Image src={photoPreview || staffPhotoPlaceholder} alt="Staff" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="professional portrait" />
                                 ) : (
                                     <span className="text-xs text-muted-foreground p-2 text-center">ছবি প্রিভিউ</span>
                                 )}
@@ -372,6 +372,7 @@ export default function StaffPage() {
                                             width={40} 
                                             height={50} 
                                             className="rounded-md object-cover" 
+                                            data-ai-hint="professional portrait"
                                         />
                                     </TableCell>
                                     <TableCell className="font-medium whitespace-nowrap">{staff.name}</TableCell>
