@@ -765,31 +765,31 @@ export default function AccountsPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {!!receiptData?.monthly_fee && (
+                                {receiptData?.monthly_fee && (
                                     <TableRow>
                                         <TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {!!receiptData?.exam_fee && (
+                                {receiptData?.exam_fee && (
                                     <TableRow>
                                         <TableCell>পরীক্ষার ফি ({receiptData.exam_fee_type})</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {!!receiptData?.admission_fee && (
+                                {receiptData?.admission_fee && (
                                     <TableRow>
                                         <TableCell>ভর্তি ফি</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {!!receiptData?.session_charge && (
+                                {receiptData?.session_charge && (
                                     <TableRow>
                                         <TableCell>সেশন চার্জ</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_charge)}</TableCell>
                                     </TableRow>
                                 )}
-                                {!!receiptData?.others_fee && (
+                                {receiptData?.others_fee && (
                                     <TableRow>
                                         <TableCell>অন্যান্য ফি</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell>
@@ -816,7 +816,7 @@ export default function AccountsPage() {
                         </div>
                     </div>
                 </div>
-                <DialogFooterComponent className="p-4 bg-muted/50 print:hidden border-t">
+                <DialogFooterComponent className="p-4 bg-muted/50 printable-receipt-footer border-t">
                     <Button variant="outline" onClick={() => setIsReceiptDialogOpen(false)}>বন্ধ করুন</Button>
                     <Button onClick={() => window.print()}>
                         <Printer className="mr-2 h-4 w-4" /> প্রিন্ট করুন
