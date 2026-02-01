@@ -85,6 +85,14 @@ function InstitutionSettings() {
 
 function AdminControl() {
   const [isLocked, setIsLocked] = useState(false);
+  const { toast } = useToast();
+
+  const showPlaceholderToast = (featureName: string) => {
+    toast({
+        title: 'শীঘ্রই আসছে!',
+        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+    });
+  };
 
   return (
     <CardContent className="space-y-6">
@@ -112,8 +120,8 @@ function AdminControl() {
             <Input type="email" placeholder="পাসওয়ার্ড পুনরুদ্ধারের জন্য ইমেল" />
           </div>
            <div className="flex flex-col sm:flex-row gap-2">
-             <Button className="flex-1">আইডি ও পাসওয়ার্ড সেট করুন</Button>
-             <Button variant="link" className="flex-1">পাসওয়ার্ড ভুলে গেছেন?</Button>
+             <Button className="flex-1" onClick={() => showPlaceholderToast('প্রধান লগইন সেটআপ')}>আইডি ও পাসওয়ার্ড সেট করুন</Button>
+             <Button variant="link" className="flex-1" onClick={() => showPlaceholderToast('পাসওয়ার্ড পুনরুদ্ধার')}>পাসওয়ার্ড ভুলে গেছেন?</Button>
            </div>
         </div>
       ) : (
@@ -130,18 +138,19 @@ function PermissionsTable() {
   const staffList: Staff[] = []; // This should be populated from your database
   const { toast } = useToast();
 
-  const handleUpdate = () => {
-     toast({
-      title: "সফল হয়েছে",
-      description: "স্টাফের পারমিশন আপডেট হয়েছে।",
+  const showPlaceholderToast = (featureName: string) => {
+    toast({
+        title: 'শীঘ্রই আসছে!',
+        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
     });
+  };
+
+  const handleUpdate = () => {
+     showPlaceholderToast('পারমিশন আপডেট');
   }
 
   const handleSaveAll = () => {
-     toast({
-      title: "সফল হয়েছে",
-      description: "সকল স্টাফের পারমিশন সফলভাবে সেভ হয়েছে।",
-    });
+     showPlaceholderToast('সকল পারমিশন সেভ');
   }
 
   return (

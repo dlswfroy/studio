@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +42,16 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog"
 
 
 // Zod schema for validation
@@ -60,6 +70,9 @@ export default function StaffPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_placeholder')?.imageUrl || '';
 
+  const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
   const firestore = useFirestore();
   const staffCollection = firestore ? collection(firestore, 'staff') : null;
   const staffQuery = staffCollection ? query(staffCollection, orderBy('createdAt', 'desc')) : null;
@@ -69,6 +82,17 @@ export default function StaffPage() {
     resolver: zodResolver(staffSchema),
     defaultValues: {},
   });
+
+  const editForm = useForm<z.infer<typeof staffSchema>>({
+    resolver: zodResolver(staffSchema),
+  });
+
+  useEffect(() => {
+    if (editingStaff) {
+      editForm.reset(editingStaff);
+    }
+  }, [editingStaff, editForm]);
+
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -111,6 +135,30 @@ export default function StaffPage() {
       });
     }
   };
+
+  const handleUpdateStaff = async (data: z.infer<typeof staffSchema>) => {
+    if (!firestore || !editingStaff) return;
+
+    try {
+      const staffDocRef = doc(firestore, 'staff', editingStaff.id);
+      await updateDoc(staffDocRef, {
+        ...data,
+        updatedAt: serverTimestamp(),
+      });
+      toast({
+        title: 'সফল হয়েছে',
+        description: `স্টাফ ${data.name} এর তথ্য আপডেট হয়েছে।`,
+      });
+      setIsEditDialogOpen(false);
+      setEditingStaff(null);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'আপডেট করা যায়নি',
+        description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+      });
+    }
+  };
   
   const handleDeleteStaff = async (staffId: string) => {
      if (!firestore) return;
@@ -128,6 +176,11 @@ export default function StaffPage() {
             description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
         });
      }
+  }
+
+  const handleEditClick = (staff: Staff) => {
+    setEditingStaff(staff);
+    setIsEditDialogOpen(true);
   }
 
   return (
@@ -221,6 +274,58 @@ export default function StaffPage() {
             </div>
         </form>
       </Form>
+      
+      {/* Edit Staff Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>স্টাফের তথ্য সম্পাদনা</DialogTitle>
+            <DialogDescription>
+              {editingStaff?.name}-এর তথ্য পরিবর্তন করে সেভ করুন।
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(handleUpdateStaff)} className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField control={editForm.control} name="name" render={({ field }) => (
+                      <FormItem><FormLabel>নাম</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                  <FormField control={editForm.control} name="desig" render={({ field }) => (
+                      <FormItem><FormLabel>পদবী</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                  <FormField control={editForm.control} name="edu" render={({ field }) => (
+                      <FormItem><FormLabel>শিক্ষাগত যোগ্যতা</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                   <FormField control={editForm.control} name="sub" render={({ field }) => (
+                      <FormItem><FormLabel>পাঠদানের বিষয়</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                   <FormField control={editForm.control} name="dob" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>জন্ম তারিখ</FormLabel>
+                          <FormControl><DatePicker value={field.value} onChange={field.onChange} /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                  )}/>
+                  <FormField control={editForm.control} name="doj" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>যোগদানের তারিখ</FormLabel>
+                          <FormControl><DatePicker value={field.value} onChange={field.onChange} /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                  )}/>
+              </div>
+              <DialogFooter className="pt-4">
+                  <DialogClose asChild><Button type="button" variant="secondary">বাতিল</Button></DialogClose>
+                  <Button type="submit" disabled={editForm.formState.isSubmitting}>
+                    {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    আপডেট করুন
+                  </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
 
       <div className="mt-12">
         <Card>
@@ -277,7 +382,7 @@ export default function StaffPage() {
                                     <TableCell className="whitespace-nowrap">{staff.doj}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
-                                            <Button variant="ghost" size="icon" disabled>
+                                            <Button variant="ghost" size="icon" onClick={() => handleEditClick(staff)}>
                                                 <Edit className="h-4 w-4" />
                                             </Button>
                                             <AlertDialog>

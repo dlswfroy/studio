@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -26,33 +26,84 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, Edit, Trash2, Printer, User, FileText, BarChart, CalendarDays } from 'lucide-react';
+import { Search, Edit, Trash2, Printer, User, FileText, BarChart, CalendarDays, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-
-// This is a placeholder for where the data would be fetched from a database.
-// In a real app, these would be populated via API calls based on filters.
-const studentList: any[] = [];
-const feeRecords: any[] = [];
-const resultRecords: any[] = [];
-const attendanceRecords: any[] = [];
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import type { Student } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 const classOptions = [
   { value: '6', label: 'ষষ্ঠ' },
   { value: '7', label: 'সপ্তম' },
   { value: '8', label: 'অষ্টম' },
   { value: '9', label: 'নবম' },
-  { value: '10', label: 'দশম' },
+  { value: '10', 'label': 'দশম' },
 ];
 
 export default function StudentsPage() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedClass, setSelectedClass] = useState('');
+  const [selectedClass, setSelectedClass] = useState('all');
+  const [isSearching, setIsSearching] = useState(false);
+  const [studentList, setStudentList] = useState<Student[]>([]);
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
-  const handleSearch = () => {
-    // In a real app, this would trigger a data fetch based on searchQuery and selectedClass
-    console.log(`Searching for: ${searchQuery} in class: ${selectedClass}`);
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const handleSearch = async () => {
+    if (!firestore) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
+      return;
+    }
+    setIsSearching(true);
+    setStudentList([]);
+    try {
+      const studentsRef = collection(firestore, 'students');
+      let q;
+
+      if (selectedClass === 'all' && !searchQuery) {
+         q = studentsRef;
+      } else if (selectedClass === 'all' && searchQuery) {
+        // This requires a composite index on roll and id. For simplicity, we query separately.
+        // A more robust solution might use a search service like Algolia.
+        const rollQuery = query(studentsRef, where("roll", "==", searchQuery));
+        const idQuery = query(studentsRef, where("id", "==", searchQuery));
+        const [rollSnapshot, idSnapshot] = await Promise.all([getDocs(rollQuery), getDocs(idQuery)]);
+        const students = new Map<string, Student>();
+        rollSnapshot.forEach(doc => students.set(doc.id, { id: doc.id, ...doc.data() } as Student));
+        idSnapshot.forEach(doc => students.set(doc.id, { id: doc.id, ...doc.data() } as Student));
+        setStudentList(Array.from(students.values()));
+        setIsSearching(false);
+        return;
+      } else {
+        const constraints = [];
+        if(selectedClass !== 'all') constraints.push(where("class", "==", selectedClass));
+        if(searchQuery) constraints.push(where("roll", "==", searchQuery));
+        q = query(studentsRef, ...constraints);
+      }
+      
+      const querySnapshot = await getDocs(q);
+      const students = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+      setStudentList(students);
+
+      if (students.length === 0) {
+        toast({ title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', variant: 'destructive' });
+      }
+
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'অনুসন্ধানে ত্রুটি', description: error.message });
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const showPlaceholderToast = (featureName: string) => {
+    toast({
+        title: 'শীঘ্রই আসছে!',
+        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+    });
   };
 
   return (
@@ -87,8 +138,9 @@ export default function StudentsPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={handleSearch}>
-              <Search className="mr-2 h-4 w-4" /> তালিকা দেখুন
+            <Button onClick={handleSearch} disabled={isSearching}>
+              {isSearching ? <Loader2 className="animate-spin" /> : <Search />}
+               তালিকা দেখুন
             </Button>
           </div>
         </CardContent>
@@ -126,7 +178,9 @@ export default function StudentsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {studentList.length === 0 ? (
+                    {isSearching ? (
+                        <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                    ) : studentList.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                           অনুসন্ধানের পর শিক্ষার্থীর তথ্য এখানে দেখানো হবে।
@@ -146,8 +200,8 @@ export default function StudentsPage() {
                            <TableCell>{student.mobile}</TableCell>
                            <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
-                                <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
-                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট')}><Edit className="h-4 w-4" /></Button>
+                                <Button variant="ghost" size="icon" className="text-destructive" onClick={() => showPlaceholderToast('ডিলিট')}><Trash2 className="h-4 w-4" /></Button>
                             </div>
                            </TableCell>
                         </TableRow>
@@ -160,162 +214,50 @@ export default function StudentsPage() {
           </Card>
         </TabsContent>
 
-        {/* Tab 2: Fee Records */}
         <TabsContent value="fees">
           <Card>
             <CardHeader className="flex-row items-center justify-between">
                 <div>
                     <CardTitle>শিক্ষার্থীর আদায় সংক্রান্ত তথ্য</CardTitle>
-                    <CardDescription>প্রতিটি শিক্ষার্থীর আলাদা আলাদাভাবে তার আদায় সংক্রান্ত হিসাব দেখুন।</CardDescription>
+                    <CardDescription>অনুসন্ধানকৃত শিক্ষার্থীদের আদায় সংক্রান্ত হিসাব এখানে দেখানো হবে।</CardDescription>
                 </div>
-                <Button variant="outline"><Printer className="mr-2" /> সকল রসিদ প্রিন্ট</Button>
+                <Button variant="outline" onClick={() => showPlaceholderToast('প্রিন্ট')}><Printer className="mr-2" /> সকল রসিদ প্রিন্ট</Button>
             </CardHeader>
             <CardContent>
-               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                        <TableHead>রোল</TableHead>
-                        <TableHead>নাম</TableHead>
-                        <TableHead>আদায়ের তারিখ</TableHead>
-                        <TableHead>বিবরণ</TableHead>
-                        <TableHead>মোট টাকা</TableHead>
-                        <TableHead>আদায়কারী</TableHead>
-                        <TableHead className="text-right">অ্যাকশন</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {feeRecords.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                           অনুসন্ধানের পর শিক্ষার্থীর আদায়ের হিসাব এখানে দেখানো হবে।
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      feeRecords.map((record) => (
-                        <TableRow key={record.txId}>
-                           <TableCell>{record.roll}</TableCell>
-                           <TableCell>{record.name}</TableCell>
-                           <TableCell>{record.date}</TableCell>
-                           <TableCell>{record.description}</TableCell>
-                           <TableCell>৳{record.total}</TableCell>
-                           <TableCell>{record.collector}</TableCell>
-                           <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                                <Button variant="outline" size="sm"><Printer className="mr-1 h-3 w-3" />রসিদ</Button>
-                                <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
-                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                            </div>
-                           </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+               <div className="h-48 flex items-center justify-center text-muted-foreground border-2 border-dashed rounded-lg">
+                   অনুসন্ধানের পর আদায়ের হিসাব এখানে দেখানো হবে।
+               </div>
             </CardContent>
           </Card>
         </TabsContent>
-
-        {/* Tab 3: Results */}
+        
         <TabsContent value="results">
            <Card>
             <CardHeader className="flex-row items-center justify-between">
                 <div>
                     <CardTitle>শিক্ষার্থীর ফলাফল</CardTitle>
-                    <CardDescription>প্রতিটি শিক্ষার্থীর আলাদা আলাদাভাবে তার ফলাফল দেখুন।</CardDescription>
+                    <CardDescription>অনুসন্ধানকৃত শিক্ষার্থীদের ফলাফল এখানে দেখানো হবে।</CardDescription>
                 </div>
-                <Button variant="outline"><Printer className="mr-2" /> সকল মার্কশিট প্রিন্ট</Button>
+                <Button variant="outline" onClick={() => showPlaceholderToast('প্রিন্ট')}><Printer className="mr-2" /> সকল মার্কশিট প্রিন্ট</Button>
             </CardHeader>
             <CardContent>
-               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                        <TableHead>রোল</TableHead>
-                        <TableHead>নাম</TableHead>
-                        <TableHead>পরীক্ষা</TableHead>
-                        <TableHead>মোট নম্বর</TableHead>
-                        <TableHead>GPA</TableHead>
-                        <TableHead>ফলাফল</TableHead>
-                        <TableHead className="text-right">অ্যাকশন</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {resultRecords.length === 0 ? (
-                       <TableRow>
-                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                           অনুসন্ধানের পর শিক্ষার্থীর ফলাফল এখানে দেখানো হবে।
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      resultRecords.map((record) => (
-                         <TableRow key={record.id}>
-                           <TableCell>{record.roll}</TableCell>
-                           <TableCell>{record.name}</TableCell>
-                           <TableCell>{record.examName}</TableCell>
-                           <TableCell>{record.totalMarks}</TableCell>
-                           <TableCell>{record.gpa}</TableCell>
-                           <TableCell>{record.status}</TableCell>
-                           <TableCell className="text-right">
-                             <div className="flex justify-end gap-2">
-                                <Button variant="outline" size="sm"><Printer className="mr-1 h-3 w-3" />মার্কশিট</Button>
-                                <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
-                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                            </div>
-                           </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                <div className="h-48 flex items-center justify-center text-muted-foreground border-2 border-dashed rounded-lg">
+                   অনুসন্ধানের পর ফলাফল এখানে দেখানো হবে।
+                </div>
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Tab 4: Attendance */}
         <TabsContent value="attendance">
            <Card>
             <CardHeader>
                 <CardTitle>শিক্ষার্থীর উপস্থিতি ও অনুপস্থিতির হিসাব</CardTitle>
-                <CardDescription>প্রতিটি শিক্ষার্থীর দৈনিক ও মাসিক উপস্থিতি/অনুপস্থিতির হার দেখুন।</CardDescription>
+                <CardDescription>অনুসন্ধানকৃত শিক্ষার্থীদের উপস্থিতি/অনুপস্থিতির হার এখানে দেখানো হবে।</CardDescription>
             </CardHeader>
             <CardContent>
-               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                        <TableHead>রোল</TableHead>
-                        <TableHead>নাম</TableHead>
-                        <TableHead>মোট কার্যদিবস</TableHead>
-                        <TableHead>উপস্থিত</TableHead>
-                        <TableHead>অনুপস্থিত</TableHead>
-                        <TableHead>উপস্থিতির হার (%)</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {attendanceRecords.length === 0 ? (
-                       <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                           অনুসন্ধানের পর শিক্ষার্থীর উপস্থিতির হিসাব এখানে দেখানো হবে।
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      attendanceRecords.map((record) => (
-                         <TableRow key={record.id}>
-                           <TableCell>{record.roll}</TableCell>
-                           <TableCell>{record.name}</TableCell>
-                           <TableCell>{record.totalDays}</TableCell>
-                           <TableCell>{record.presentDays}</TableCell>
-                           <TableCell>{record.absentDays}</TableCell>
-                           <TableCell>{record.attendanceRate}%</TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                <div className="h-48 flex items-center justify-center text-muted-foreground border-2 border-dashed rounded-lg">
+                   অনুসন্ধানের পর উপস্থিতির হিসাব এখানে দেখানো হবে।
+                </div>
             </CardContent>
           </Card>
         </TabsContent>

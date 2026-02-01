@@ -60,6 +60,30 @@
         "permissions": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["name", "desig", "edu", "sub", "dob", "doj"]
+    },
+    "Collection": {
+      "title": "Collection",
+      "description": "Represents a single fee collection transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "class": { "type": "string" },
+        "roll": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "collectorId": { "type": "string" },
+        "collectorName": { "type": "string" },
+        "total": { "type": "number" },
+        "monthly_fee_month": { "type": "string" },
+        "monthly_fee": { "type": "number" },
+        "exam_fee_type": { "type": "string" },
+        "exam_fee": { "type": "number" },
+        "admission_fee": { "type": "number" },
+        "session_charge": { "type": "number" },
+        "others_fee": { "type": "number" }
+      },
+      "required": ["studentId", "studentName", "class", "roll", "date", "collectorId", "collectorName", "total"]
     }
   },
   "auth": {
@@ -73,6 +97,10 @@
     "/staff/{staffId}": {
       "schema": { "$ref": "#/entities/Staff" },
       "description": "Stores individual staff documents."
+    },
+    "/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/Collection" },
+      "description": "Stores individual fee collection records."
     }
   }
 }

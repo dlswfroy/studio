@@ -96,6 +96,13 @@ function AttendanceTaking() {
 
   const { fields } = useFieldArray({ control, name: 'students' });
   const studentData = watch('students');
+  
+  const showPlaceholderToast = (featureName: string) => {
+    toast({
+        title: 'শীঘ্রই আসছে!',
+        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+    });
+  };
 
   const handleClassChange = (classValue: string) => {
     setSelectedClass(classValue);
@@ -104,6 +111,7 @@ function AttendanceTaking() {
     const studentsForClass: StudentAttendance[] = []; 
     const formattedStudents = studentsForClass.map(s => ({...s, status: 'present' as 'present' | 'absent'}));
     reset({ students: formattedStudents });
+    showPlaceholderToast('শিক্ষার্থী লোড');
   };
   
   const markAllPresent = () => {
@@ -112,11 +120,10 @@ function AttendanceTaking() {
   };
 
   const onSubmit = (data: AttendanceFormData) => {
-    // In a real app, this data would be saved to a database.
-    // Logic to prevent editing after saving would be handled server-side.
+    showPlaceholderToast('হাজিরা সেভ');
     console.log({ class: selectedClass, date: new Date(selectedDate), attendance: data });
     toast({
-      title: 'হাজিরা সেভ হয়েছে',
+      title: 'হাজিরা সেভ হয়েছে (সিমুলেশন)',
       description: `শ্রেণি ${selectedClass}-এর ${format(new Date(selectedDate), 'P', { locale: bn })} তারিখের হাজিরা সফলভাবে সেভ করা হয়েছে।`,
     });
   };
@@ -206,7 +213,7 @@ function AttendanceTaking() {
               </Table>
             </div>
              <CardFooter className="flex justify-end gap-2 pt-6">
-                <Button variant="destructive" type="button" disabled={fields.length === 0}>
+                <Button variant="destructive" type="button" disabled={fields.length === 0} onClick={() => showPlaceholderToast('SMS পাঠানো')}>
                   <Send className="mr-2 h-4 w-4" /> অনুপস্থিতদের SMS দিন
                 </Button>
                 <Button type="submit" disabled={fields.length === 0}>
@@ -224,6 +231,14 @@ function AttendanceReport() {
     const [filterClass, setFilterClass] = useState<string>('');
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
+    const { toast } = useToast();
+
+    const showPlaceholderToast = (featureName: string) => {
+        toast({
+            title: 'শীঘ্রই আসছে!',
+            description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+        });
+    };
     
     // In a real app, this data would be fetched and calculated based on filters.
     const reportData: { id: string; roll: string; name: string; percentage: number }[] = [];
@@ -252,7 +267,7 @@ function AttendanceReport() {
                         onChange={setEndDate}
                         placeholder="mm/dd/yyyy"
                      />
-                      <Button disabled={!filterClass || !startDate || !endDate}>
+                      <Button disabled={!filterClass || !startDate || !endDate} onClick={() => showPlaceholderToast('রিপোর্ট প্রিন্ট')}>
                         <Printer className="mr-2 h-4 w-4" /> রিপোর্ট প্রিন্ট করুন
                       </Button>
                 </div>

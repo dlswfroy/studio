@@ -5,7 +5,6 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
-import { bn } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -34,19 +33,32 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Save, Printer, Download, Edit, Trash2 } from 'lucide-react';
-import type { Collection, Staff } from '@/lib/types';
+import { Search, Save, Printer, Download, Edit, Trash2, Loader2 } from 'lucide-react';
+import type { Collection, Staff, Student } from '@/lib/types';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, addDoc, serverTimestamp, query, where, getDocs, deleteDoc, doc, orderBy } from 'firebase/firestore';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 // Schema for the collection form
 const collectionSchema = z.object({
-  studentId: z.string().min(1, "শিক্ষার্থী আবশ্যক"),
+  studentId: z.string().min(1, "শিক্ষার্থী আইডি আবশ্যক"),
   class: z.string().min(1, "শ্রেণি আবশ্যক"),
   roll: z.string().min(1, "রোল আবশ্যক"),
   
-  monthly_fee_month: z.string().min(1, "মাস নির্বাচন করুন"),
+  monthly_fee_month: z.string().optional(),
   monthly_fee: z.coerce.number().min(0).default(0),
 
-  exam_fee_type: z.string().min(1, "পরীক্ষার ধরন নির্বাচন করুন"),
+  exam_fee_type: z.string().optional(),
   exam_fee: z.coerce.number().min(0).default(0),
   
   admission_fee: z.coerce.number().min(0).default(0),
@@ -72,15 +84,23 @@ export default function AccountsPage() {
   const [searchRoll, setSearchRoll] = useState('');
   const [studentName, setStudentName] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [historyClassFilter, setHistoryClassFilter] = useState('all');
 
-  // This would be fetched from the database
-  const staffList: Staff[] = []; 
-  const collectionHistory: Collection[] = [];
+  const firestore = useFirestore();
+  const staffCollection = firestore ? collection(firestore, 'staff') : null;
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffCollection);
+
+  const collectionsCollection = firestore ? collection(firestore, 'collections') : null;
+  const collectionsQuery = collectionsCollection ? query(collectionsCollection, orderBy('createdAt', 'desc')) : null;
+  const { data: collectionHistory, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
+
 
   const form = useForm<CollectionFormData>({
     resolver: zodResolver(collectionSchema),
     defaultValues: {
+      monthly_fee_month: '',
       monthly_fee: 0,
+      exam_fee_type: '',
       exam_fee: 0,
       admission_fee: 0,
       session_charge: 0,
@@ -100,8 +120,8 @@ export default function AccountsPage() {
     return feeValues.reduce((acc, current) => acc + (current || 0), 0);
   }, [feeValues]);
 
-  const handleSearchStudent = () => {
-    if (!searchClass || !searchRoll) {
+  const handleSearchStudent = async () => {
+    if (!searchClass || !searchRoll || !firestore) {
       toast({
         variant: 'destructive',
         title: 'ত্রুটি',
@@ -110,57 +130,94 @@ export default function AccountsPage() {
       return;
     }
     setIsSearching(true);
-    // Simulate API call to fetch student
-    setTimeout(() => {
-        // In a real app, you would fetch student data from your database based on searchClass and searchRoll
-        // For example: const student = await fetchStudent(searchClass, searchRoll);
-        const student = { id: '24060001', name: 'মোঃ আব্দুল্লাহ' }; // Placeholder data
-        if (student) {
-            setStudentName(student.name);
+    try {
+        const studentsRef = collection(firestore, 'students');
+        const q = query(studentsRef, where("class", "==", searchClass), where("roll", "==", searchRoll));
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+            const studentDoc = querySnapshot.docs[0];
+            const student = {id: studentDoc.id, ...studentDoc.data()} as Student;
+            setStudentName(student.name_bn);
             form.setValue('studentId', student.id);
             form.setValue('class', searchClass);
             form.setValue('roll', searchRoll);
             toast({
                 title: 'শিক্ষার্থী পাওয়া গেছে',
-                description: `নাম: ${student.name}`,
+                description: `নাম: ${student.name_bn}`,
             });
         } else {
-            setStudentName('');
-            form.reset();
-            toast({
+             setStudentName('');
+            form.resetField('studentId');
+             toast({
                 variant: 'destructive',
                 title: 'শিক্ষার্থী পাওয়া যায়নি',
                 description: 'দয়া করে সঠিক শ্রেণি ও রোল নম্বর দিয়ে আবার চেষ্টা করুন।',
             });
         }
+    } catch(e) {
+        toast({ variant: 'destructive', title: 'অনুসন্ধানে ত্রুটি', description: 'শিক্ষার্থী খুঁজতে গিয়ে একটি সমস্যা হয়েছে।' });
+    } finally {
         setIsSearching(false);
-    }, 1000);
+    }
   };
 
-  const onSubmit = (data: CollectionFormData) => {
-    const collectionData = {
-        ...data,
-        txId: Date.now(),
-        date: new Date().toISOString(),
-        total: totalFee,
-        details: {
-            monthly: data.monthly_fee,
-            exam: data.exam_fee,
-            admission: data.admission_fee,
-            session: data.session_charge,
-            others: data.others_fee,
-        }
+  const onSubmit = async (data: CollectionFormData) => {
+    if (!collectionsCollection || !firestore) return;
+    if (totalFee <= 0) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'মোট আদায়ের পরিমাণ শূন্য হতে পারে না।' });
+        return;
     }
-    // In a real app, you would save this to your database
-    console.log(collectionData);
+
+    const selectedStaff = staffList?.find(s => s.id === data.collectorId);
+    
+    try {
+        await addDoc(collectionsCollection, {
+            ...data,
+            studentName: studentName,
+            collectorName: selectedStaff?.name || 'Unknown',
+            total: totalFee,
+            date: new Date().toISOString(),
+            createdAt: serverTimestamp(),
+        });
+
+        toast({
+          title: 'আদায় সফল হয়েছে',
+          description: `${studentName}-এর ফি বাবদ মোট ৳${totalFee} আদায় করা হয়েছে।`,
+        });
+        form.reset();
+        setStudentName('');
+        setSearchClass('');
+        setSearchRoll('');
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: error.message });
+    }
+  };
+
+  const handleDeleteCollection = async (id: string) => {
+    if (!firestore) return;
+    try {
+      await deleteDoc(doc(firestore, 'collections', id));
+      toast({
+        title: 'মুছে ফেলা হয়েছে',
+        description: 'আদায়ের রেকর্ডটি সফলভাবে মুছে ফেলা হয়েছে।',
+        variant: 'destructive',
+      });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'মুছে ফেলা যায়নি', description: error.message });
+    }
+  };
+
+  const filteredHistory = useMemo(() => {
+    if (historyClassFilter === 'all') return collectionHistory;
+    return collectionHistory?.filter(item => item.class === historyClassFilter);
+  }, [collectionHistory, historyClassFilter]);
+
+  const showPlaceholderToast = (featureName: string) => {
     toast({
-      title: 'আদায় সফল হয়েছে',
-      description: `${studentName}-এর ফি বাবদ মোট ৳${totalFee} আদায় করা হয়েছে।`,
+        title: 'শীঘ্রই আসছে!',
+        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
     });
-    form.reset();
-    setStudentName('');
-    setSearchClass('');
-    setSearchRoll('');
   };
 
   return (
@@ -205,7 +262,7 @@ export default function AccountsPage() {
                  {/* Date (Auto) */}
                  <div className="space-y-2">
                     <Label>আদায়ের তারিখ</Label>
-                    <Input value={format(new Date(), 'MM/dd/yyyy')} readOnly disabled />
+                    <Input value={format(new Date(), 'dd/MM/yyyy')} readOnly disabled />
                  </div>
 
                  {/* Monthly Fee */}
@@ -230,7 +287,7 @@ export default function AccountsPage() {
                     render={({ field }) => (
                          <div className="space-y-2">
                             <Label>মাসিক বেতনের পরিমাণ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} />
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
                          </div>
                     )}
                  />
@@ -260,7 +317,7 @@ export default function AccountsPage() {
                     render={({ field }) => (
                          <div className="space-y-2">
                              <Label>পরীক্ষার ফি-এর পরিমাণ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} />
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
                          </div>
                     )}
                  />
@@ -273,7 +330,7 @@ export default function AccountsPage() {
                     render={({ field }) => (
                          <div className="space-y-2">
                             <Label>ভর্তি ফি</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} />
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
                          </div>
                     )}
                  />
@@ -283,7 +340,7 @@ export default function AccountsPage() {
                     render={({ field }) => (
                          <div className="space-y-2">
                             <Label>সেশন চার্জ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} />
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
                          </div>
                     )}
                  />
@@ -293,7 +350,7 @@ export default function AccountsPage() {
                     render={({ field }) => (
                          <div className="space-y-2">
                             <Label>অন্যান্য ফি</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} />
+                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
                          </div>
                     )}
                  />
@@ -316,9 +373,10 @@ export default function AccountsPage() {
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                     <SelectTrigger><SelectValue placeholder="আদায়কারীর নাম" /></SelectTrigger>
                                     <SelectContent>
-                                        {staffList.length > 0 ? staffList.map(staff => (
+                                        {loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> :
+                                         staffList && staffList.length > 0 ? staffList.map(staff => (
                                             <SelectItem key={staff.id} value={staff.id}>{staff.name}</SelectItem>
-                                        )) : <SelectItem value="no-staff" disabled>স্টাফ লোড হচ্ছে...</SelectItem>}
+                                        )) : <SelectItem value="no-staff" disabled>কোনো স্টাফ পাওয়া যায়নি</SelectItem>}
                                     </SelectContent>
                                 </Select>
                              </div>
@@ -327,7 +385,10 @@ export default function AccountsPage() {
                 </div>
 
                 <CardFooter className="justify-end px-0 pt-6">
-                    <Button type="submit"><Save className="mr-2 h-4 w-4" /> আদায় সেভ করুন</Button>
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <Save />}
+                        আদায় সেভ করুন
+                    </Button>
                 </CardFooter>
             </form>
           )}
@@ -341,7 +402,7 @@ export default function AccountsPage() {
                 <CardTitle>আদায়কৃত ফি-এর তালিকা</CardTitle>
                 <CardDescription>এখানে সকল আদায়কৃত ফি-এর তথ্য দেখুন।</CardDescription>
             </div>
-            <Select>
+            <Select value={historyClassFilter} onValueChange={setHistoryClassFilter}>
                 <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="শ্রেণি ফিল্টার" />
                 </SelectTrigger>
@@ -357,46 +418,65 @@ export default function AccountsPage() {
                       <TableHeader>
                           <TableRow>
                               <TableHead>রোল</TableHead>
+                              <TableHead>নাম</TableHead>
                               <TableHead>তারিখ</TableHead>
-                              <TableHead>মাসিক বেতন (মাস)</TableHead>
-                              <TableHead>পরীক্ষার ফি (ধরন)</TableHead>
-                              <TableHead>ভর্তি ফি</TableHead>
-                              <TableHead>সেশন চার্জ</TableHead>
-                              <TableHead>অন্যান্য</TableHead>
-                              <TableHead className="font-bold">মোট</TableHead>
+                              <TableHead>বিবরণ</TableHead>
+                              <TableHead className="font-bold text-right">মোট</TableHead>
                               <TableHead>আদায়কারী</TableHead>
                               <TableHead className="text-right">অ্যাকশন</TableHead>
                           </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {collectionHistory.length === 0 ? (
+                        {loadingCollections && (
+                             <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                        )}
+                        {!loadingCollections && filteredHistory?.length === 0 ? (
                              <TableRow>
-                                <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
+                                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                                     কোনো আদায়ের তথ্য পাওয়া যায়নি।
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            collectionHistory.map((item) => (
-                                <TableRow key={item.txId}>
-                                    <TableCell>{/* Logic to get roll from item.stdId */}</TableCell>
-                                    <TableCell>{format(new Date(item.date), 'MM/dd/yyyy')}</TableCell>
-                                    <TableCell>৳{item.details.monthly} ({/* month logic */})</TableCell>
-                                    <TableCell>৳{item.details.exam} ({/* exam type logic */})</TableCell>
-                                    <TableCell>৳{item.details.admission}</TableCell>
-                                    <TableCell>৳{item.details.session}</TableCell>
-                                    <TableCell>৳{item.details.others}</TableCell>
-                                    <TableCell className="font-bold">৳{item.total}</TableCell>
-                                    <TableCell>{/* Logic to get collector name from item.collector */}</TableCell>
+                            filteredHistory?.map((item) => {
+                                const descriptions = [
+                                    item.monthly_fee > 0 && `মাসিক বেতন (${item.monthly_fee_month}): ৳${item.monthly_fee}`,
+                                    item.exam_fee > 0 && `পরীক্ষার ফি (${item.exam_fee_type}): ৳${item.exam_fee}`,
+                                    item.admission_fee > 0 && `ভর্তি ফি: ৳${item.admission_fee}`,
+                                    item.session_charge > 0 && `সেশন চার্জ: ৳${item.session_charge}`,
+                                    item.others_fee > 0 && `অন্যান্য: ৳${item.others_fee}`,
+                                ].filter(Boolean).join(', ');
+
+                                return (
+                                <TableRow key={item.id}>
+                                    <TableCell>{item.roll}</TableCell>
+                                    <TableCell>{item.studentName}</TableCell>
+                                    <TableCell>{format(new Date(item.date), 'dd/MM/yyyy')}</TableCell>
+                                    <TableCell>{descriptions}</TableCell>
+                                    <TableCell className="font-bold text-right">৳{new Intl.NumberFormat('bn-BD').format(item.total)}</TableCell>
+                                    <TableCell>{item.collectorName}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
-                                            <Button variant="outline" size="sm"><Printer className="mr-1 h-3 w-3" />রসিদ</Button>
-                                            <Button variant="outline" size="sm"><Download className="mr-1 h-3 w-3" />PDF</Button>
-                                            <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
-                                            <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                            <Button variant="outline" size="sm" onClick={() => showPlaceholderToast('রসিদ প্রিন্ট')}><Printer className="mr-1 h-3 w-3" />রসিদ</Button>
+                                            <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট')}><Edit className="h-4 w-4" /></Button>
+                                            <AlertDialog>
+                                              <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                              </AlertDialogTrigger>
+                                              <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                  <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                  <AlertDialogDescription>এই কাজটি ফিরিয়ে আনা যাবে না। এই আদায়ের রেকর্ডটি স্থায়ীভাবে মুছে যাবে।</AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                  <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                  <AlertDialogAction onClick={() => handleDeleteCollection(item.id)}>মুছে ফেলুন</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                              </AlertDialogContent>
+                                            </AlertDialog>
                                         </div>
                                     </TableCell>
                                 </TableRow>
-                            ))
+                            )})
                         )}
                       </TableBody>
                   </Table>

@@ -61,20 +61,25 @@ export type Staff = {
 };
 
 export type Collection = {
-  txId: number;
-  stdId: string;
-  date: string;
-  month: string;
+  id: string;
+  studentId: string;
+  studentName: string;
+  class: string;
+  roll: string;
+  date: string; // ISO string
+  collectorId: string;
+  collectorName: string;
   total: number;
-  collector: string;
-  details: {
-    monthly: number;
-    exam: number;
-    admission: number;
-    session: number;
-    others: number;
-  };
+  monthly_fee_month: string;
+  monthly_fee: number;
+  exam_fee_type: string;
+  exam_fee: number;
+  admission_fee: number;
+  session_charge: number;
+  others_fee: number;
+  createdAt?: Timestamp | FieldValue;
 };
+
 
 export type AttendanceLog = {
   [key: string]: 'P' | 'A'; // key is studentId

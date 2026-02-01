@@ -148,6 +148,12 @@ function SubjectSelector({ value, onValueChange, subjects, placeholder, disabled
   );
 }
 
+const showPlaceholderToast = (featureName: string, toast: Function) => {
+    toast({
+        title: 'শীঘ্রই আসছে!',
+        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+    });
+};
 
 // Sub-components for each tab
 
@@ -173,12 +179,15 @@ function MarksEntryJunior() {
     replace(studentsForForm);
     if(students.length === 0) {
        toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণির জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
+    } else {
+        toast({title: 'শিক্ষার্থী লোড হয়েছে', description: `${students.length} জন শিক্ষার্থী পাওয়া গেছে।`});
     }
   };
 
   const onSubmit = (data: MarksEntryFormData) => {
     console.log({ class: selectedClass, subject: selectedSubject, marks: data.students });
-    toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
+    showPlaceholderToast('ফলাফল সেভ', toast);
+    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
   };
 
   return (
@@ -253,24 +262,12 @@ function MarksEntrySenior() {
   const subjectOptions = useMemo(() => {
     if (!selectedGroup) return [];
     
-    // As per instruction: "সকল শাখার জন্য" subject list is separate and should be combined with group specific subjects.
-    // The main list seems to be a superset and then filtered by group.
-    const commonSubjects = [
-        'বাংলা প্রথম',
-        'বাংলা দ্বিতীয়',
-        'ইংরেজি প্রথম',
-        'ইংরেজি দ্বিতীয়',
-        'গণিত',
-        'ধর্ম শিক্ষা (ইসলাম ধর্ম শিক্ষা/ হিন্দু ধর্ম শিক্ষা/ খ্রিষ্টান ধর্ম শিক্ষা)',
-        'তথ্য ও যোগাযোগ প্রযুক্তি',
-    ];
+    const commonSubjects = subjects.commonSenior;
 
     if (selectedGroup === 'বিজ্ঞান') {
-        // বিজ্ঞান শাখার বিষয়ঃ বাংলাদেশ ও বিশ্ব পরিচয়, পদার্থ, রসায়ন, জীব বিজ্ঞান, উচ্চতর গণিত (optional) + কৃষি
         return [...commonSubjects, ...subjects.science, 'কৃষি শিক্ষা'];
     }
     if (selectedGroup === 'মানবিক') {
-        // মানবিক শাখার বিষয়ঃ বিজ্ঞান, ইতিহাস ও বিশ্ব সভ্যতা, ভূগোল ও পরিবেশ, পৌরনীতি ও নাগরিকতা + বাংলাদেশ ও বিশ্ব পরিচয়
         return [...commonSubjects, ...subjects.humanities, 'বাংলাদেশ ও বিশ্ব পরিচয়'];
     }
     
@@ -288,12 +285,15 @@ function MarksEntrySenior() {
     replace(studentsForForm);
      if(students.length === 0) {
        toast({title: 'কোনো শিক্ষার্থী পাওয়া যায়নি', description: 'এই শ্রেণি বা শাখার জন্য ডাটাবেজে কোনো শিক্ষার্থী নেই।'})
+    } else {
+        toast({title: 'শিক্ষার্থী লোড হয়েছে', description: `${students.length} জন শিক্ষার্থী পাওয়া গেছে।`});
     }
   };
 
   const onSubmit = (data: MarksEntryFormData) => {
     console.log({ class: selectedClass, group: selectedGroup, subject: selectedSubject, marks: data.students });
-    toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
+    showPlaceholderToast('ফলাফল সেভ', toast);
+    toast({ title: 'ফলাফল সেভ হয়েছে (সিমুলেশন)', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে সেভ করা হয়েছে।` });
   };
   
   return (
@@ -365,6 +365,7 @@ function MarksEntrySenior() {
 
 function ResultsView() {
     const [selectedClass, setSelectedClass] = useState('');
+    const { toast } = useToast();
     // REAL APP: this would be fetched from the database
     const results: any[] = []; 
 
@@ -418,9 +419,9 @@ function ResultsView() {
                                         <TableCell>{res.meritPosition}</TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-2">
-                                                <Button variant="ghost" size="icon"><Edit className="h-4 w-4" /></Button>
-                                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                                <Button variant="outline" size="sm"><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
+                                                <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট', toast)}><Edit className="h-4 w-4" /></Button>
+                                                <Button variant="ghost" size="icon" className="text-destructive" onClick={() => showPlaceholderToast('ডিলিট', toast)}><Trash2 className="h-4 w-4" /></Button>
+                                                <Button variant="outline" size="sm" onClick={() => showPlaceholderToast('PDF ডাউনলোড', toast)}><FileDown className="mr-1 h-3 w-3"/>PDF</Button>
                                             </div>
                                         </TableCell>
                                     </TableRow>
@@ -453,7 +454,8 @@ function MarksheetPrint() {
         }
         // REAL APP: Fetch marksheet data for the student
         // setMarksheetData(fetchedData);
-        toast({ title: 'মার্কশিট পাওয়া যায়নি', description: 'এই শিক্ষার্থীর জন্য কোনো ডেটা নেই।', variant: 'destructive' });
+        showPlaceholderToast('মার্কশিট অনুসন্ধান', toast);
+        toast({ title: 'মার্কশিট পাওয়া যায়নি (সিমুলেশন)', description: 'এই শিক্ষার্থীর জন্য কোনো ডেটা নেই।', variant: 'destructive' });
     }
 
     return (
@@ -483,7 +485,7 @@ function MarksheetPrint() {
                         {/* Student Details */}
                         {/* Results Table */}
                         <div className="flex justify-end">
-                            <Button><Printer className="mr-2" /> প্রিন্ট করুন</Button>
+                            <Button onClick={() => showPlaceholderToast('প্রিন্ট', toast)}><Printer className="mr-2" /> প্রিন্ট করুন</Button>
                         </div>
                     </div>
                 ) : (

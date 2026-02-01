@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -45,6 +45,16 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog"
 
 
 // Zod schema for validation
@@ -84,6 +94,9 @@ export default function AddStudentPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isSameAddress, setIsSameAddress] = useState(false);
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
@@ -100,6 +113,10 @@ export default function AddStudentPage() {
       per_addr: { vill: '', uni: '', post: '', upz: '', dist: '' },
     },
   });
+
+  const editForm = useForm<z.infer<typeof studentSchema>>({
+    resolver: zodResolver(studentSchema),
+  });
   
   const watchCurAddr = form.watch('cur_addr');
   
@@ -108,6 +125,12 @@ export default function AddStudentPage() {
       form.setValue('per_addr', watchCurAddr);
     }
   }, [isSameAddress, watchCurAddr, form]);
+
+  useEffect(() => {
+    if (editingStudent) {
+      editForm.reset(editingStudent);
+    }
+  }, [editingStudent, editForm]);
 
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -151,6 +174,30 @@ export default function AddStudentPage() {
     }
   };
 
+  const handleUpdateStudent = async (data: z.infer<typeof studentSchema>) => {
+    if (!firestore || !editingStudent) return;
+
+    try {
+      const studentDocRef = doc(firestore, 'students', editingStudent.id);
+      await updateDoc(studentDocRef, {
+        ...data,
+        updatedAt: serverTimestamp(),
+      });
+      toast({
+        title: 'সফল হয়েছে',
+        description: `শিক্ষার্থী ${data.name_bn} এর তথ্য আপডেট হয়েছে।`,
+      });
+      setIsEditDialogOpen(false);
+      setEditingStudent(null);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'আপডেট করা যায়নি',
+        description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+      });
+    }
+  };
+
   const handleDeleteStudent = async (studentId: string) => {
      if (!firestore) return;
      try {
@@ -168,6 +215,18 @@ export default function AddStudentPage() {
         });
      }
   }
+
+  const handleEditClick = (student: Student) => {
+    setEditingStudent(student);
+    setIsEditDialogOpen(true);
+  }
+  
+  const showPlaceholderToast = (featureName: string) => {
+    toast({
+        title: 'শীঘ্রই আসছে!',
+        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+    });
+  };
 
   const filteredStudents = useMemo(() => {
     if (selectedClassFilter === 'all') {
@@ -370,6 +429,89 @@ export default function AddStudentPage() {
             </div>
         </form>
       </Form>
+      
+      {/* Edit Student Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-[800px]">
+          <DialogHeader>
+            <DialogTitle>শিক্ষার্থীর তথ্য সম্পাদনা করুন</DialogTitle>
+            <DialogDescription>
+              {editingStudent?.name_bn}-এর তথ্য পরিবর্তন করুন এবং সেভ করুন।
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(handleUpdateStudent)} className="space-y-4 max-h-[70vh] overflow-y-auto pr-6 pl-2">
+                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <FormField control={editForm.control} name="roll" render={({ field }) => (
+                        <FormItem><FormLabel>রোল নং</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="class" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>শ্রেণি</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                <SelectContent>
+                                    <SelectItem value="6">ষষ্ঠ</SelectItem>
+                                    <SelectItem value="7">সপ্তম</SelectItem>
+                                    <SelectItem value="8">অষ্টম</SelectItem>
+                                    <SelectItem value="9">নবম</SelectItem>
+                                    <SelectItem value="10">দশম</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                    )}/>
+                     <FormField control={editForm.control} name="name_bn" render={({ field }) => (
+                        <FormItem><FormLabel>নাম (বাংলায়)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="name_en" render={({ field }) => (
+                        <FormItem><FormLabel>নাম (ইংরেজিতে)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="f_name_bn" render={({ field }) => (
+                        <FormItem><FormLabel>পিতার নাম (বাংলায়)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                     <FormField control={editForm.control} name="f_name_en" render={({ field }) => (
+                        <FormItem><FormLabel>পিতার নাম (ইংরেজিতে)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                     <FormField control={editForm.control} name="m_name_bn" render={({ field }) => (
+                        <FormItem><FormLabel>মাতার নাম (বাংলায়)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                     <FormField control={editForm.control} name="m_name_en" render={({ field }) => (
+                        <FormItem><FormLabel>মাতার নাম (ইংরেজিতে)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="dob" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>জন্ম তারিখ</FormLabel>
+                            <FormControl><DatePicker value={field.value} onChange={field.onChange} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                    )}/>
+                     <FormField control={editForm.control} name="brn" render={({ field }) => (
+                        <FormItem><FormLabel>জন্ম নিবন্ধন</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="mobile" render={({ field }) => (
+                        <FormItem><FormLabel>মোবাইল</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="f_nid" render={({ field }) => (
+                        <FormItem><FormLabel>পিতার NID</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="m_nid" render={({ field }) => (
+                        <FormItem><FormLabel>মাতার NID</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                </div>
+                 <DialogFooter className="pt-4">
+                    <DialogClose asChild>
+                      <Button type="button" variant="secondary">বাতিল</Button>
+                    </DialogClose>
+                    <Button type="submit" disabled={editForm.formState.isSubmitting}>
+                      {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                      আপডেট করুন
+                    </Button>
+                </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
 
       <div className="mt-12">
         <Card>
@@ -392,8 +534,8 @@ export default function AddStudentPage() {
                             <SelectItem value="10">দশম</SelectItem>
                         </SelectContent>
                     </Select>
-                    <Button variant="outline"><Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড</Button>
-                    <Button variant="outline"><FileUp className="mr-2 h-4 w-4"/> Excel আপলোড</Button>
+                    <Button variant="outline" onClick={() => showPlaceholderToast('PDF ডাউনলোড')}><Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড</Button>
+                    <Button variant="outline" onClick={() => showPlaceholderToast('Excel আপলোড')}><FileUp className="mr-2 h-4 w-4"/> Excel আপলোড</Button>
                 </div>
             </CardHeader>
             <CardContent>
@@ -439,7 +581,7 @@ export default function AddStudentPage() {
                                 <TableCell className="whitespace-nowrap">{student.f_name_bn}</TableCell>
                                 <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
-                                    <Button variant="ghost" size="icon" disabled>
+                                    <Button variant="ghost" size="icon" onClick={() => handleEditClick(student)}>
                                         <Edit className="h-4 w-4" />
                                     </Button>
                                     <AlertDialog>
