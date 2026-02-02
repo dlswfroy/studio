@@ -111,10 +111,10 @@ export default function AccountsPage() {
   const [isReceiptDialogOpen, setIsReceiptDialogOpen] = useState(false);
 
   const firestore = useFirestore();
-  const staffQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const staffQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'staff') : null), [firestore, session]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
-  const collectionsQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'collections'), orderBy('createdAt', 'desc')) : null), [firestore]);
+  const collectionsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'collections'), orderBy('createdAt', 'desc')) : null), [firestore, session]);
   const { data: collectionHistory, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
 
 

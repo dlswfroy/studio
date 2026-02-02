@@ -81,7 +81,7 @@ export default function StaffPage() {
 
   const firestore = useFirestore();
 
-  const staffQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore]);
+  const staffQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore, session]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const form = useForm<z.infer<typeof staffSchema>>({

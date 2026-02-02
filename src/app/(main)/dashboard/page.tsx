@@ -9,21 +9,23 @@ import { collection, query, where } from 'firebase/firestore';
 import type { Student, Staff, Collection, Attendance } from '@/lib/types';
 import { useMemo } from 'react';
 import { format } from 'date-fns';
+import { useUserSession } from '@/context/user-session-context';
 
 export default function DashboardPage() {
     const firestore = useFirestore();
+    const { session } = useUserSession();
 
-    const studentsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
+    const studentsQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'students') : null), [firestore, session]);
     const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
-    const staffQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+    const staffQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'staff') : null), [firestore, session]);
     const { data: staff, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
-    const collectionsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'collections') : null), [firestore]);
+    const collectionsQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'collections') : null), [firestore, session]);
     const { data: collections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
 
     const today = format(new Date(), 'yyyy-MM-dd');
-    const attendanceQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null), [firestore, today]);
+    const attendanceQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null), [firestore, session, today]);
     const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
 

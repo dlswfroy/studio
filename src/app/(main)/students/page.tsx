@@ -44,6 +44,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { useUserSession } from '@/context/user-session-context';
 
 const classOptions = [
   { value: '6', label: 'ষষ্ঠ' },
@@ -118,6 +119,7 @@ export default function StudentsPage() {
 
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { session } = useUserSession();
   
   // State for profile popup
   const [profileSearchClass, setProfileSearchClass] = useState('');
@@ -126,16 +128,16 @@ export default function StudentsPage() {
   const [profileStudent, setProfileStudent] = useState<Student | null>(null);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
 
-  const studentsQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore]);
+  const studentsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, session]);
   const { data: allStudents, loading: isLoading } = useCollection<Student>(studentsQuery);
   
-  const collectionsQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'collections'), orderBy('date', 'desc')) : null), [firestore]);
+  const collectionsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'collections'), orderBy('date', 'desc')) : null), [firestore, session]);
   const { data: allCollections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
   
-  const attendanceQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'attendance') : null), [firestore]);
+  const attendanceQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'attendance') : null), [firestore, session]);
   const { data: allAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
-  const resultsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'results') : null), [firestore]);
+  const resultsQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'results') : null), [firestore, session]);
   const { data: allResults, loading: loadingResults } = useCollection<Result>(resultsQuery);
 
 

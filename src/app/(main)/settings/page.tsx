@@ -239,7 +239,8 @@ function PermissionsTable() {
   const permissions = ['ড্যাসবোর্ড', 'শিক্ষার্থীর তথ্য', 'নতুন শিক্ষার্থী যোগ', 'ডিজিটাল হাজিরা', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড তৈরি', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
   const { toast } = useToast();
   const firestore = useFirestore();
-  const staffQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const { session } = useUserSession();
+  const staffQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'staff') : null), [firestore, session]);
   const { data: staffList, isLoading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const [localStaffData, setLocalStaffData] = useState<Staff[]>([]);
@@ -377,11 +378,12 @@ function PermissionsTable() {
 function ActiveSessions() {
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { session } = useUserSession();
     const [sessions, setSessions] = useState<Session[]>([]);
     const [loading, setLoading] = useState(true);
     
     useEffect(() => {
-        if (!firestore) {
+        if (!firestore || !session) {
             setLoading(false);
             return;
         }
@@ -414,7 +416,7 @@ function ActiveSessions() {
         });
 
         return () => unsubscribe();
-    }, [firestore, toast]);
+    }, [firestore, session, toast]);
 
     const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_placeholder')?.imageUrl || '';
 
