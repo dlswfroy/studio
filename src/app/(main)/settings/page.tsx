@@ -134,12 +134,14 @@ function AdminControl() {
   const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
 
   const [isLocked, setIsLocked] = useState(false);
-  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminId, setNewAdminId] = useState('');
+  const [newAdminPass, setNewAdminPass] = useState('');
 
   useEffect(() => {
     if (systemConfig) {
       setIsLocked(systemConfig.isLocked ?? false);
-      setNewAdminEmail(systemConfig.adminEmail || '');
+      setNewAdminId(systemConfig.adminId || '');
+      setNewAdminPass(systemConfig.adminPass || '');
     }
   }, [systemConfig]);
 
@@ -165,13 +167,13 @@ function AdminControl() {
     handleUpdateConfig({ isLocked: checked });
   };
   
-  const handleSaveAdminEmail = () => {
-    const trimmedEmail = newAdminEmail.trim();
-    if (!trimmedEmail) {
-        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অ্যাডমিনের ইমেল খালি রাখা যাবে না।' });
+  const handleSaveAdminCredentials = () => {
+    const trimmedId = newAdminId.trim();
+    if (!trimmedId || !newAdminPass) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অ্যাডমিনের আইডি এবং পাসওয়ার্ড উভয়ই আবশ্যক।' });
         return;
     }
-    handleUpdateConfig({ adminEmail: trimmedEmail });
+    handleUpdateConfig({ adminId: trimmedId, adminPass: newAdminPass });
   };
 
   if (loadingConfig) {
@@ -190,15 +192,18 @@ function AdminControl() {
       
       <div className="space-y-4 rounded-lg border p-4">
           <h3 className="font-semibold text-primary">প্রধান অ্যাডমিন সেটআপ</h3>
-          <div className="space-y-2">
-            <Label htmlFor="adminEmail">অ্যাডমিনের ইমেল</Label>
-            <div className="flex gap-2">
-                <Input id="adminEmail" placeholder="প্রধান অ্যাডমিনের ইমেল" value={newAdminEmail} onChange={(e) => setNewAdminEmail(e.target.value)} />
-                <Button onClick={handleSaveAdminEmail}>ইমেল সেভ করুন</Button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+                <Label htmlFor="adminId">অ্যাডমিনের ইউজার আইডি</Label>
+                <Input id="adminId" placeholder="প্রধান অ্যাডমিনের ইউজার আইডি" value={newAdminId} onChange={(e) => setNewAdminId(e.target.value)} />
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="adminPass">অ্যাডমিনের পাসওয়ার্ড</Label>
+                <Input id="adminPass" type="password" placeholder="নতুন পাসওয়ার্ড দিন" value={newAdminPass} onChange={(e) => setNewAdminPass(e.target.value)} />
             </div>
           </div>
-           <div className="flex items-center gap-2">
-             <Button variant="link" className="p-0 h-auto" onClick={() => toast({title: "নির্দেশনা", description: "পাসওয়ার্ড রিসেট করার জন্য লগইন পেজে 'পাসওয়ার্ড ভুলে গেছেন?' লিঙ্কে ক্লিক করুন।"})}>অ্যাডমিনের পাসওয়ার্ড রিসেট করুন</Button>
+           <div className="flex items-center gap-2 mt-4">
+             <Button onClick={handleSaveAdminCredentials}>অ্যাডমিন তথ্য সেভ করুন</Button>
            </div>
         </div>
     </CardContent>
@@ -296,14 +301,14 @@ function PermissionsTable() {
           <TableHeader>
             <TableRow>
               <TableHead>শিক্ষক/কর্মচারী</TableHead>
-              <TableHead>ইমেল</TableHead>
+              <TableHead>ইউজার আইডি</TableHead>
               {permissions.map(p => <TableHead key={p} className="text-center whitespace-nowrap">{p}</TableHead>)}
               <TableHead className="text-center">অ্যাকশন</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
              {loadingStaff ? (
-                <TableRow>
+                <TableRow key="loading">
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center">
                         <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                     </TableCell>
@@ -312,7 +317,7 @@ function PermissionsTable() {
                 localStaffData.map(staff => (
                   <TableRow key={staff.id}>
                     <TableCell className="font-semibold whitespace-nowrap">{staff.name}</TableCell>
-                    <TableCell className="whitespace-nowrap">{staff.email}</TableCell>
+                    <TableCell className="whitespace-nowrap">{staff.userId}</TableCell>
                     {permissions.map(p => (
                       <TableCell key={p} className="text-center">
                         <Checkbox checked={(staff.permissions || []).includes(p)} onCheckedChange={(checked) => handlePermissionChange(staff.id, p, checked as boolean)}/>
@@ -326,7 +331,7 @@ function PermissionsTable() {
                   </TableRow>
                 ))
             ) : (
-                <TableRow>
+                <TableRow key="empty">
                     <TableCell colSpan={permissions.length + 3} className="h-24 text-center text-muted-foreground">
                        স্টাফদের তালিকা এখানে স্বয়ংক্রিয়ভাবে আসবে। প্রথমে 'শিক্ষক ও কর্মচারী' মেনু থেকে স্টাফ যোগ করুন।
                     </TableCell>

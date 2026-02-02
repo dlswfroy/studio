@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -21,7 +20,7 @@ import {
   LogOut,
   ChevronDown
 } from 'lucide-react';
-import { getAuth, signOut } from 'firebase/auth';
+import { signOut, getAuth } from 'firebase/auth';
 
 import { useSchoolConfig } from '@/context/school-config-context';
 import { cn } from '@/lib/utils';
@@ -112,16 +111,15 @@ export function AppHeader() {
   }, [pathname]); // Re-check on every navigation
 
   const handleLogout = () => {
+    localStorage.removeItem('userSession');
+    
+    // Also sign out from Firebase Auth if a user happened to be logged in
     const auth = getAuth();
-    signOut(auth).then(() => {
-        localStorage.removeItem('userSession');
-        router.push('/login');
-    }).catch((error) => {
-        console.error("Logout failed: ", error);
-        // Still attempt to clear local session and redirect
-        localStorage.removeItem('userSession');
-        router.push('/login');
-    });
+    if (auth.currentUser) {
+        signOut(auth);
+    }
+    
+    router.push('/login');
   };
 
   const visibleNavItems = useMemo(() => {

@@ -46,7 +46,8 @@
       "description": "Represents a staff member of the school.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "description": "The user's unique ID from Firebase Authentication." },
+        "userId": { "type": "string", "description": "The staff member's unique user ID for login." },
+        "password": { "type": "string", "description": "The staff member's password for login. This is stored in plaintext and is insecure." },
         "name": { "type": "string" },
         "desig": { "type": "string" },
         "edu": { "type": "string" },
@@ -54,11 +55,9 @@
         "dob": { "type": "string" },
         "doj": { "type": "string" },
         "photo": { "type": "string" },
-        "email": { "type": "string", "format": "email", "description": "The staff member's unique email, used for login." },
-        "isVerified": { "type": "boolean" },
         "permissions": { "type": "array", "items": { "type": "string" } }
       },
-      "required": ["uid", "name", "desig", "edu", "sub", "dob", "doj", "email"]
+      "required": ["userId", "password", "name", "desig", "edu", "sub", "dob", "doj"]
     },
     "Collection": {
       "title": "Collection",
@@ -154,13 +153,14 @@
       "type": "object",
       "properties": {
         "isLocked": { "type": "boolean" },
-        "adminEmail": { "type": "string", "format": "email", "description": "The primary admin's email address for login." }
+        "adminId": { "type": "string", "description": "The primary admin's user ID for login." },
+        "adminPass": { "type": "string", "description": "The primary admin's password for login. This is stored in plaintext and is insecure." }
       },
-      "required": ["isLocked", "adminEmail"]
+      "required": ["isLocked", "adminId", "adminPass"]
     }
   },
   "auth": {
-    "providers": ["email"]
+    "providers": []
   },
   "firestore": {
     "/students/{studentId}": {

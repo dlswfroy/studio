@@ -11,23 +11,23 @@ import { LogIn, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useFirestore, useAuth } from "@/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { signOut } from "firebase/auth";
 
 export default function LoginPage() {
   const { config } = useSchoolConfig();
   const router = useRouter();
   const { toast } = useToast();
   const firestore = useFirestore();
-  const auth = useAuth();
+  const auth = useAuth(); // We still need auth to sign out any lingering Firebase Auth sessions
 
-  const [email, setEmail] = useState('');
+  const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   
-  const SUPER_ADMIN_EMAIL = 'dlswf.roy@gmail.com';
+  const SUPER_ADMIN_ID = 'admin';
 
   useEffect(() => {
     // Clear any previous session on page load to ensure a clean login.
@@ -36,9 +36,10 @@ export default function LoginPage() {
     } catch (error) {
       console.error("Could not access localStorage to clear user session", error);
     }
-    // Check if auth is ready. If a user is already logged in, sign them out.
+    
+    // Sign out any lingering Firebase Auth user to avoid confusion
     if (auth && auth.currentUser) {
-        auth.signOut();
+        signOut(auth);
     }
     setIsLoading(false);
   }, [auth]);
@@ -47,92 +48,77 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoggingIn(true);
 
-    if (!firestore || !auth) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ বা প্রমাণীকরণ পরিষেবা প্রস্তুত নয়।' });
+    if (!firestore) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ পরিষেবা প্রস্তুত নয়।' });
       setIsLoggingIn(false);
       return;
     }
 
-    if (!email || !password) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইমেল এবং পাসওয়ার্ড দিন।' });
+    if (!userId || !password) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
       setIsLoggingIn(false);
       return;
     }
     
-    const userEmail = email.trim().toLowerCase();
+    const inputId = userId.trim();
 
     try {
         const configDocRef = doc(firestore, 'systemConfig', 'main');
         const configDoc = await getDoc(configDocRef);
 
-        // SCENARIO 1: System is NOT configured. Bootstrap mode.
+        // SCENARIO 1: System is NOT configured. Bootstrap mode for super admin.
         if (!configDoc.exists()) {
-            if (userEmail !== SUPER_ADMIN_EMAIL) {
+            if (inputId !== SUPER_ADMIN_ID) {
                 throw new Error("সফটওয়্যারটি এখনো সেটআপ করা হয়নি। অনুগ্রহ করে প্রধান অ্যাডমিনের সাথে যোগাযোগ করুন।");
             }
             
             // This is the designated super admin on a fresh install.
-            try {
-                // Try to sign in first. Maybe the auth user exists but config doc was deleted.
-                await signInWithEmailAndPassword(auth, userEmail, password);
-            } catch (signInError: any) {
-                // If user does not exist, create them. This is the first-ever login.
-                if (signInError.code === 'auth/user-not-found' || signInError.code === 'auth/invalid-credential') {
-                    await createUserWithEmailAndPassword(auth, userEmail, password);
-                } else {
-                    // For other sign-in errors (e.g., wrong password for an existing auth user), re-throw them.
-                    throw signInError;
-                }
-            }
-
-            // By now, the super admin auth user exists and is signed in. Create the config.
-            await setDoc(configDocRef, { adminEmail: SUPER_ADMIN_EMAIL, isLocked: false });
+            // Create the config with the entered password.
+            await setDoc(configDocRef, { adminId: SUPER_ADMIN_ID, adminPass: password, isLocked: false });
             toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট সেটআপ ও লগইন সফল হয়েছে!" });
-            localStorage.removeItem('userSession');
+            localStorage.removeItem('userSession'); // Ensure no staff session is active
             router.push('/dashboard');
             return;
         }
         
         // SCENARIO 2: System is configured. Normal login flow.
         const systemConfig = configDoc.data() as SystemConfig;
-        const adminEmail = systemConfig.adminEmail?.trim().toLowerCase();
         
-        const userCredential = await signInWithEmailAndPassword(auth, userEmail, password);
-        const user = userCredential.user;
-
-        // Check if the logged-in user is the admin.
-        if (userEmail === adminEmail) {
-            toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
-            localStorage.removeItem('userSession');
-            router.push('/dashboard');
+        // Check if the logging-in user is the admin.
+        if (inputId === systemConfig.adminId) {
+            if (password === systemConfig.adminPass) {
+                 toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
+                 localStorage.removeItem('userSession'); // Ensure no staff session is active
+                 router.push('/dashboard');
+            } else {
+                 throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
+            }
             return;
         }
 
         // If not admin, check for system lock.
         if (systemConfig.isLocked) {
-            await auth.signOut();
-            toast({
-                variant: 'destructive',
-                title: 'সিস্টেম লক করা আছে',
-                description: 'সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।',
-            });
-            return;
+            throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
         }
 
         // If not locked and not admin, it must be a staff member.
-        const staffDocRef = doc(firestore, 'staff', user.uid);
-        const staffDoc = await getDoc(staffDocRef);
+        const staffQuery = query(collection(firestore, 'staff'), where('userId', '==', inputId));
+        const staffSnapshot = await getDocs(staffQuery);
 
-        if (!staffDoc.exists()) {
-            await auth.signOut();
-            throw new Error("আপনার অ্যাকাউন্টটি স্টাফ হিসেবে রেজিস্টার করা নেই।");
+        if (staffSnapshot.empty) {
+            throw new Error("আপনার ইউজার আইডি সঠিক নয় অথবা রেজিস্টার করা নেই।");
         }
-
+        
+        const staffDoc = staffSnapshot.docs[0];
         const staffMember = { id: staffDoc.id, ...staffDoc.data() } as Staff;
+
+        if (staffMember.password !== password) {
+            throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
+        }
         
         toast({ title: `স্বাগতম, ${staffMember.name}` });
         const userSession = {
-            uid: user.uid,
+            id: staffMember.id,
             name: staffMember.name,
             permissions: staffMember.permissions || []
         };
@@ -140,31 +126,7 @@ export default function LoginPage() {
         router.push('/dashboard');
 
     } catch (error: any) {
-        // Generic error handler for all scenarios
-        let description = 'একটি অপ্রত্যাশিত সমস্যা হয়েছে।';
-        if (error.code) {
-            switch (error.code) {
-                case 'auth/invalid-credential':
-                case 'auth/wrong-password':
-                    description = 'আপনার দেওয়া ইমেল বা পাসওয়ার্ড সঠিক নয়।';
-                    break;
-                case 'auth/invalid-email':
-                    description = 'অনুগ্রহ করে একটি সঠিক ইমেল ঠিকানা দিন।';
-                    break;
-                case 'auth/network-request-failed':
-                    description = 'নেটওয়ার্ক সমস্যা। আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন।';
-                    break;
-                case 'auth/user-not-found':
-                     description = 'এই ইমেল দিয়ে কোনো অ্যাকাউন্ট রেজিস্টার করা নেই।';
-                     break;
-                default:
-                    description = error.message; // Use Firebase's message or our custom one
-                    break;
-            }
-        } else {
-            description = error.message; // Use custom error message from our bootstrap logic
-        }
-        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description });
+        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: error.message });
     } finally {
         setIsLoggingIn(false);
     }
@@ -214,14 +176,14 @@ export default function LoginPage() {
             <CardHeader>
                 <CardTitle className="text-2xl font-headline text-center">সিস্টেম লগইন</CardTitle>
                 <CardDescription className="text-center">
-                  আপনার ইমেল ও পাসওয়ার্ড দিয়ে লগইন করুন।
+                  আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               
               <div className="space-y-2">
-                  <Label htmlFor="email">ইমেল</Label>
-                  <Input id="email" type="email" placeholder="আপনার ইমেল লিখুন" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Label htmlFor="userId">ইউজার আইডি</Label>
+                  <Input id="userId" type="text" placeholder="আপনার ইউজার আইডি লিখুন" required value={userId} onChange={(e) => setUserId(e.target.value)} />
               </div>
               <div className="space-y-2">
                   <Label htmlFor="password">পাসওয়ার্ড</Label>
@@ -234,7 +196,7 @@ export default function LoginPage() {
               </Button>
 
               <div className="text-center">
-                  <Button variant="link" className="text-xs px-0">পাসওয়ার্ড ভুলে গেছেন?</Button>
+                  <Button variant="link" className="text-xs px-0" onClick={() => toast({ title: 'অ্যাডমিনের সাথে যোগাযোগ করুন', description: 'পাসওয়ার্ড রিসেট করার জন্য অনুগ্রহ করে সিস্টেম অ্যাডমিনের সাথে যোগাযোগ করুন।' })}>পাসওয়ার্ড ভুলে গেছেন?</Button>
               </div>
 
             </CardContent>
