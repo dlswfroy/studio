@@ -66,6 +66,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { sendSmsToGuardians, type SendSmsInput } from '@/ai/flows/send-sms-flow';
+
 
 const attendanceSchema = z.object({
   students: z.array(
@@ -95,6 +97,7 @@ function AttendanceTaking() {
   const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'MM/dd/yyyy'));
   const [currentUser, setCurrentUser] = useState<{ id: string; name: string; } | null>(null);
   const { toast } = useToast();
+  const [isSendingSms, setIsSendingSms] = useState(false);
   
   const firestore = useFirestore();
 
@@ -189,13 +192,46 @@ function AttendanceTaking() {
     }
   }, [view, studentList, replace]);
 
-  const showPlaceholderToast = (featureName: string) => {
-    toast({
-        title: 'শীঘ্রই আসছে!',
-        description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
-    });
+  const handleSendSms = async () => {
+    const absentStudentsWithDetails = absentStudents.map(absentee => {
+        const fullDetail = studentList?.find(s => s.id === absentee.id);
+        return {
+            studentName: absentee.name,
+            roll: absentee.roll,
+            mobile: fullDetail?.mobile || '',
+        }
+    }).filter(s => s.mobile); // Filter out students with no mobile number
+
+    if (absentStudentsWithDetails.length === 0) {
+        toast({
+            variant: 'destructive',
+            title: 'কোনো মোবাইল নম্বর পাওয়া যায়নি',
+            description: 'অনুপস্থিত শিক্ষার্থীদের অভিভাবকদের মোবাইল নম্বর পাওয়া যায়নি।',
+        });
+        return;
+    }
+    setIsSendingSms(true);
+    try {
+        const result = await sendSmsToGuardians(absentStudentsWithDetails);
+        if (result.success) {
+            toast({
+                title: 'SMS পাঠানো হয়েছে',
+                description: result.message,
+            });
+        } else {
+            throw new Error(result.message);
+        }
+    } catch (e: any) {
+        toast({
+            variant: 'destructive',
+            title: 'SMS পাঠানো ব্যর্থ হয়েছে',
+            description: e.message || 'একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।',
+        });
+    } finally {
+        setIsSendingSms(false);
+    }
   };
-  
+
   const markAllPresent = () => {
      const updatedStudents = studentData.map(s => ({ ...s, status: 'present' as 'present' }));
      setValue('students', updatedStudents);
@@ -351,8 +387,9 @@ function AttendanceTaking() {
                                 </ul>
                                 </CardContent>
                                 <CardFooter>
-                                <Button variant="destructive" type="button" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
-                                    <Send className="mr-2 h-4 w-4" /> {absentStudents.length} জন অনুপস্থিতকে SMS পাঠান
+                                <Button variant="destructive" type="button" onClick={handleSendSms} disabled={isSendingSms}>
+                                    {isSendingSms ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                                    {absentStudents.length} জন অনুপস্থিতকে SMS পাঠান
                                 </Button>
                                 </CardFooter>
                             </Card>
@@ -413,6 +450,7 @@ function DailyAbsenteeList() {
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [absentStudents, setAbsentStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSendingSms, setIsSendingSms] = useState(false);
 
   const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
   const { data: allStudents, loading: loadingStudents } = useCollection<Student>(studentsQuery);
@@ -421,7 +459,7 @@ function DailyAbsenteeList() {
   const attendanceQuery = useMemo(() => (
     firestore ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null
   ), [firestore, today]);
-  const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
+  const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(todaysAttendance);
 
   useEffect(() => {
     if (!selectedClass) {
@@ -452,12 +490,43 @@ function DailyAbsenteeList() {
     setIsLoading(false);
   }, [selectedClass, allStudents, todaysAttendance, loadingStudents, loadingAttendance]);
 
-  const showPlaceholderToast = (featureName: string) => {
-    toast({
-      title: 'শীঘ্রই আসছে!',
-      description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
-    });
+  const handleSendSms = async () => {
+    const absentStudentsWithDetails: SendSmsInput = absentStudents.map(student => ({
+        studentName: student.name_bn,
+        roll: student.roll,
+        mobile: student.mobile,
+    })).filter(s => s.mobile);
+
+    if (absentStudentsWithDetails.length === 0) {
+        toast({
+            variant: 'destructive',
+            title: 'কোনো মোবাইল নম্বর পাওয়া যায়নি',
+            description: 'অনুপস্থিত শিক্ষার্থীদের অভিভাবকদের মোবাইল নম্বর পাওয়া যায়নি।',
+        });
+        return;
+    }
+    setIsSendingSms(true);
+    try {
+        const result = await sendSmsToGuardians(absentStudentsWithDetails);
+        if (result.success) {
+            toast({
+                title: 'SMS পাঠানো হয়েছে',
+                description: result.message,
+            });
+        } else {
+            throw new Error(result.message);
+        }
+    } catch (e: any) {
+        toast({
+            variant: 'destructive',
+            title: 'SMS পাঠানো ব্যর্থ হয়েছে',
+            description: e.message || 'একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।',
+        });
+    } finally {
+        setIsSendingSms(false);
+    }
   };
+
 
   return (
     <Card>
@@ -508,8 +577,9 @@ function DailyAbsenteeList() {
       </CardContent>
       {selectedClass && absentStudents.length > 0 && (
         <CardFooter>
-          <Button variant="destructive" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
-            <Send className="mr-2 h-4 w-4" /> {absentStudents.length} জন অনুপস্থিতকে SMS পাঠান
+          <Button variant="destructive" onClick={handleSendSms} disabled={isSendingSms}>
+             {isSendingSms ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+             {absentStudents.length} জন অনুপস্থিতকে SMS পাঠান
           </Button>
         </CardFooter>
       )}
