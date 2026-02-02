@@ -36,17 +36,15 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     const updateAndPersistConfig = async (newConfigData: Partial<SchoolConfig>) => {
         if (!configDocRef) {
             toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
-            throw new Error('Firestore is not available');
+            return;
         };
         
         try {
             // Write to Firestore first. The UI will update reactively via the useDoc hook.
-            // No optimistic update here.
             await setDoc(configDocRef, newConfigData, { merge: true });
         } catch (error) {
             console.error('Could not save school config to Firestore', error);
             toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ফায়ারস্টোরে তথ্য সেভ করতে সমস্যা হয়েছে।' });
-            throw error; // Re-throw the error to be caught by the calling component
         }
     };
     
