@@ -26,7 +26,7 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     
     useEffect(() => {
         // If firestoreConfig is loaded and exists, use it.
-        // Otherwise, the initialSchoolConfig is used as a fallback.
+        // Otherwise, the initialSchoolConfig is used as a fallback until loading is complete.
         if (firestoreConfig) {
             setLocalConfig(firestoreConfig);
         }
@@ -36,18 +36,17 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     const updateAndPersistConfig = async (newConfigData: Partial<SchoolConfig>) => {
         if (!configDocRef) {
             toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
-            return;
+            throw new Error('Firestore is not available');
         };
         
-        // Optimistically update the local state for a responsive UI
-        setLocalConfig(prev => ({...prev, ...newConfigData}));
-        
         try {
-            // Use setDoc with merge to create the document if it doesn't exist, or update it if it does.
+            // Write to Firestore first. The UI will update reactively via the useDoc hook.
+            // No optimistic update here.
             await setDoc(configDocRef, newConfigData, { merge: true });
         } catch (error) {
             console.error('Could not save school config to Firestore', error);
             toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ফায়ারস্টোরে তথ্য সেভ করতে সমস্যা হয়েছে।' });
+            throw error; // Re-throw the error to be caught by the calling component
         }
     };
     
