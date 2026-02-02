@@ -136,3 +136,12 @@ export type Result = {
     status?: 'পাস' | 'ফেল';
     meritPosition?: number | 'N/A';
 };
+
+export type Session = {
+  id: string; // doc id, same as userId
+  userId: string;
+  userName: string;
+  userPhoto: string;
+  loginTime: Timestamp;
+  lastSeen: Timestamp;
+};

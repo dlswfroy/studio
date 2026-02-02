@@ -40,6 +40,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useFirestore } from '@/firebase';
+import { doc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 
 
 const navItems = [
@@ -95,10 +97,12 @@ export function AppHeader() {
   const [userPermissions, setUserPermissions] = useState<string[] | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [userPhoto, setUserPhoto] = useState<string | null>(null);
-  
+  const [sessionId, setSessionId] = useState<string | null>(null);
+
   const pathname = usePathname();
   const router = useRouter();
   const { config } = useSchoolConfig();
+  const firestore = useFirestore();
 
   useEffect(() => {
     setIsClient(true);
@@ -109,18 +113,58 @@ export function AppHeader() {
             setUserPermissions(userData.permissions || []);
             setUserName(userData.name || null);
             setUserPhoto(userData.photo || null);
-        } else {
-            // No session means it's an Admin, grant all permissions
-            setUserPermissions(navItems.map(item => item.label));
+            setSessionId(userData.id || null);
+        } else if (pathname !== '/login') {
+            router.push('/login');
         }
     } catch (e) {
         console.error("Failed to parse user session", e);
-        // Default to all permissions on error for safety
-        setUserPermissions(navItems.map(item => item.label));
+        if (pathname !== '/login') {
+            router.push('/login');
+        }
     }
-  }, [pathname]); // Re-check on every navigation
+  }, [pathname, router]);
 
-  const handleLogout = () => {
+  useEffect(() => {
+    if (!firestore || !sessionId) return;
+
+    // Heartbeat interval to keep the session alive
+    const intervalId = setInterval(() => {
+      const sessionRef = doc(firestore, 'sessions', sessionId);
+      updateDoc(sessionRef, { lastSeen: serverTimestamp() }).catch(err => {
+        if (process.env.NODE_ENV === 'development') {
+            console.warn("Heartbeat failed (session might have ended):", err.message);
+        }
+      });
+    }, 1 * 60 * 1000); // every 1 minute
+
+    // Best-effort cleanup on tab close
+    const handleBeforeUnload = () => {
+      if (firestore && sessionId) {
+        const sessionRef = doc(firestore, 'sessions', sessionId);
+        deleteDoc(sessionRef);
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [firestore, sessionId]);
+
+
+  const handleLogout = async () => {
+    if (firestore && sessionId) {
+        const sessionRef = doc(firestore, 'sessions', sessionId);
+        try {
+            await deleteDoc(sessionRef);
+        } catch (error) {
+            console.error("Could not delete session on logout:", error);
+        }
+    }
+
     localStorage.removeItem('userSession');
     
     // Also sign out from Firebase Auth if a user happened to be logged in

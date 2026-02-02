@@ -160,6 +160,19 @@
         "adminPass": { "type": "string", "description": "The primary admin's password for login. This is stored in plaintext and is insecure." }
       },
       "required": ["isLocked", "adminId", "adminPass"]
+    },
+    "Session": {
+      "title": "Active User Session",
+      "description": "Represents an active user session for real-time presence.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The unique ID of the logged-in user." },
+        "userName": { "type": "string", "description": "The name of the logged-in user." },
+        "userPhoto": { "type": "string", "description": "URL of the user's photo." },
+        "loginTime": { "type": "string", "format": "date-time", "description": "The time the user logged in." },
+        "lastSeen": { "type": "string", "format": "date-time", "description": "The last time the user's session sent a heartbeat." }
+      },
+      "required": ["userId", "userName", "loginTime", "lastSeen"]
     }
   },
   "auth": {
@@ -193,6 +206,10 @@
     "/systemConfig/{configId}": {
       "schema": { "$ref": "#/entities/SystemConfig" },
       "description": "Stores global system configuration, like admin credentials and system lock status. Should only contain one document with ID 'main'."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/Session" },
+      "description": "Stores active user sessions. The document ID is the same as the user's ID."
     }
   }
 }

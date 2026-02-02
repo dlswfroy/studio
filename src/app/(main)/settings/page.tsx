@@ -4,8 +4,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useDoc } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc } from 'firebase/firestore';
+import { useFirestore, useCollection } from '@/firebase';
+import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, where, getDocs } from 'firebase/firestore';
+import { format, formatDistanceToNow } from 'date-fns';
+import { bn } from 'date-fns/locale';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -27,8 +29,8 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { UserPlus, Save, List, Edit, Trash2, Loader2, Building, Lock, Users } from 'lucide-react';
-import type { Staff, SchoolConfig, SystemConfig } from '@/lib/types';
+import { UserPlus, Save, List, Edit, Trash2, Loader2, Building, Lock, Users, Wifi } from 'lucide-react';
+import type { Staff, SchoolConfig, SystemConfig, Session } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { DatePicker } from '@/components/ui/datepicker';
 import {
@@ -350,16 +352,108 @@ function PermissionsTable() {
   );
 }
 
+function ActiveSessions() {
+    const firestore = useFirestore();
+    const [sessions, setSessions] = useState<Session[]>([]);
+    const [loading, setLoading] = useState(true);
+    
+    useEffect(() => {
+        if (!firestore) return;
+
+        const fetchSessions = async () => {
+            const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+            const q = query(
+                collection(firestore, 'sessions'), 
+                where('lastSeen', '>', fiveMinutesAgo),
+                orderBy('lastSeen', 'desc')
+            );
+            try {
+                const querySnapshot = await getDocs(q);
+                const activeSessions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Session));
+                setSessions(activeSessions);
+            } catch (error) {
+                if (process.env.NODE_ENV === 'development') {
+                    console.error("Error fetching active sessions (you might need to create a Firestore index):", error);
+                }
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchSessions(); // initial fetch
+        const intervalId = setInterval(fetchSessions, 30 * 1000); // refetch every 30 seconds
+
+        return () => clearInterval(intervalId);
+    }, [firestore]);
+
+    const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_placeholder')?.imageUrl || '';
+
+    return (
+        <CardContent>
+             <div className="overflow-x-auto">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>ছবি</TableHead>
+                            <TableHead>ব্যবহারকারীর নাম</TableHead>
+                            <TableHead>লগইনের সময়</TableHead>
+                            <TableHead>সর্বশেষ সক্রিয়</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {loading && (
+                            <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center">
+                                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                                </TableCell>
+                            </TableRow>
+                        )}
+                        {!loading && sessions.length === 0 && (
+                             <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                                    বর্তমানে কোনো ব্যবহারকারী সক্রিয় নেই।
+                                </TableCell>
+                            </TableRow>
+                         )}
+                         {!loading && sessions.map((session) => (
+                            <TableRow key={session.id}>
+                                <TableCell>
+                                    <Image 
+                                        src={session.userPhoto || staffPhotoPlaceholder} 
+                                        alt={session.userName} 
+                                        width={40} 
+                                        height={40} 
+                                        className="rounded-full object-cover" 
+                                        data-ai-hint="professional portrait"
+                                    />
+                                </TableCell>
+                                <TableCell className="font-medium">{session.userName}</TableCell>
+                                <TableCell>
+                                    {session.loginTime ? format(session.loginTime.toDate(), 'p, dd/MM/yyyy', { locale: bn }) : '...'}
+                                </TableCell>
+                                <TableCell>
+                                    {session.lastSeen ? formatDistanceToNow(session.lastSeen.toDate(), { addSuffix: true, locale: bn }) : '...'}
+                                </TableCell>
+                            </TableRow>
+                         ))}
+                    </TableBody>
+                </Table>
+             </div>
+        </CardContent>
+    );
+}
+
 
 export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">সফটওয়্যার সেটিং ও নিয়ন্ত্রণ</h2>
       <Tabs defaultValue="institution" className="w-full">
-        <TabsList className="grid w-full grid-cols-1 md:grid-cols-3">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-4">
           <TabsTrigger value="institution"><Building className="mr-2 h-4 w-4" />প্রতিষ্ঠান</TabsTrigger>
           <TabsTrigger value="admin"><Lock className="mr-2 h-4 w-4" />অ্যাডমিন নিয়ন্ত্রণ</TabsTrigger>
           <TabsTrigger value="permissions"><Users className="mr-2 h-4 w-4" />স্টাফ পারমিশন</TabsTrigger>
+          <TabsTrigger value="sessions"><Wifi className="mr-2 h-4 w-4" />সক্রিয় সেশন</TabsTrigger>
         </TabsList>
 
         <TabsContent value="institution">
@@ -384,6 +478,16 @@ export default function SettingsPage() {
             </CardHeader>
             <PermissionsTable />
           </Card>
+        </TabsContent>
+
+        <TabsContent value="sessions">
+            <Card>
+                <CardHeader>
+                    <CardTitle>সক্রিয় ব্যবহারকারী সেশন</CardTitle>
+                    <CardDescription>বর্তমানে কোন ব্যবহারকারীরা সিস্টেমে লগইন করে আছেন তা দেখুন।</CardDescription>
+                </CardHeader>
+                <ActiveSessions />
+            </Card>
         </TabsContent>
 
       </Tabs>

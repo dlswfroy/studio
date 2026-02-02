@@ -11,7 +11,7 @@ import { LogIn, Loader2, UserCog, Users } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useFirestore } from "@/firebase";
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, where, getDocs, serverTimestamp } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -94,6 +94,16 @@ export default function LoginPage() {
               photo: ''
           };
           localStorage.setItem('userSession', JSON.stringify(adminSession));
+
+          const adminSessionData = {
+              userId: SUPER_ADMIN_ID,
+              userName: 'প্রধান অ্যাডমিন',
+              userPhoto: '',
+              loginTime: serverTimestamp(),
+              lastSeen: serverTimestamp(),
+          };
+          await setDoc(doc(firestore, 'sessions', SUPER_ADMIN_ID), adminSessionData);
+
           router.push('/dashboard');
           return;
       }
@@ -111,6 +121,16 @@ export default function LoginPage() {
                   photo: ''
                };
                localStorage.setItem('userSession', JSON.stringify(adminSession));
+               
+               const adminSessionData = {
+                  userId: systemConfig.adminId,
+                  userName: 'প্রধান অ্যাডমিন',
+                  userPhoto: '',
+                  loginTime: serverTimestamp(),
+                  lastSeen: serverTimestamp(),
+               };
+               await setDoc(doc(firestore, 'sessions', systemConfig.adminId), adminSessionData);
+
                router.push('/dashboard');
           } else {
                throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
@@ -193,6 +213,16 @@ export default function LoginPage() {
           photo: staffMember.photo || ''
       };
       localStorage.setItem('userSession', JSON.stringify(userSession));
+
+      const staffSessionData = {
+          userId: staffMember.id,
+          userName: staffMember.name,
+          userPhoto: staffMember.photo || '',
+          loginTime: serverTimestamp(),
+          lastSeen: serverTimestamp(),
+      };
+      await setDoc(doc(firestore, 'sessions', staffMember.id), staffSessionData);
+
       router.push('/dashboard');
 
     } catch (error: any) {
