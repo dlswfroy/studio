@@ -154,7 +154,7 @@ export default function LoginPage() {
           throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
       }
 
-      // Find staff member (case-insensitive)
+      // Find staff member by performing a case-insensitive and trim-safe search on the client
       const staffCollectionRef = collection(firestore, 'staff');
       const staffSnapshot = await getDocs(staffCollectionRef);
 
@@ -163,7 +163,15 @@ export default function LoginPage() {
       }
       
       const inputId = staffUserId.trim().toLowerCase();
-      const staffDoc = staffSnapshot.docs.find(doc => (doc.data().userId as string).toLowerCase() === inputId);
+      
+      const staffDoc = staffSnapshot.docs.find(doc => {
+          const data = doc.data();
+          if (data && typeof data.userId === 'string') {
+              // Compare after trimming and lower-casing both the input and the stored data
+              return data.userId.trim().toLowerCase() === inputId;
+          }
+          return false;
+      });
 
       if (!staffDoc) {
           throw new Error("আপনার ইউজার আইডি সঠিক নয় অথবা রেজিস্টার করা নেই।");
