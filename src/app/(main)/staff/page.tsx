@@ -98,7 +98,7 @@ export default function StaffPage() {
   });
   
   // Create a separate form for editing
-  const editStaffSchema = staffSchema.omit({ userId: true }).extend({
+  const editStaffSchema = staffSchema.extend({
       password: z.string().min(6, 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে').or(z.literal('')) // Allow empty string for password to mean "don't change"
   });
   const editForm = useForm<z.infer<typeof editStaffSchema>>({
@@ -184,6 +184,20 @@ export default function StaffPage() {
     if (!firestore || !editingStaff) return;
 
     try {
+      // Check for userId uniqueness if it was changed
+      if (data.userId && data.userId !== editingStaff.userId) {
+        const q = query(collection(firestore, "staff"), where("userId", "==", data.userId));
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+          toast({
+            variant: "destructive",
+            title: "ইউজার আইডি ব্যবহৃত",
+            description: "এই ইউজার আইডিটি ইতিমধ্যে অন্য ব্যবহারকারী ব্যবহার করছেন।",
+          });
+          return;
+        }
+      }
+
       const staffDocRef = doc(firestore, 'staff', editingStaff.id);
       
       const { password, ...restOfData } = data;
@@ -370,6 +384,9 @@ export default function StaffPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={editForm.control} name="name" render={({ field }) => (
                       <FormItem><FormLabel>নাম</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                  <FormField control={editForm.control} name="userId" render={({ field }) => (
+                      <FormItem><FormLabel>ইউজার আইডি (লগইনের জন্য)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                   )}/>
                    <FormField control={editForm.control} name="password" render={({ field }) => (
                       <FormItem><FormLabel>নতুন পাসওয়ার্ড</FormLabel><FormControl><Input type="password" placeholder="পরিবর্তন না করলে খালি রাখুন" {...field} /></FormControl><FormMessage /></FormItem>
