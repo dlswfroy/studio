@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -30,7 +31,7 @@ import { Search, Edit, Trash2, User, FileText, BarChart, CalendarDays, Loader2, 
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import type { Student, Collection, Attendance, Result } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
@@ -131,14 +132,23 @@ export default function StudentsPage() {
   const studentsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, session]);
   const { data: allStudents, loading: isLoading } = useCollection<Student>(studentsQuery);
   
-  const collectionsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'collections'), orderBy('date', 'desc')) : null), [firestore, session]);
-  const { data: allCollections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
+  const collectionsQuery = useMemoFirebase(() => {
+    if (!firestore || !session || selectedClass === 'all') return null;
+    return query(collection(firestore, 'collections'), where('class', '==', selectedClass), orderBy('date', 'desc'));
+  }, [firestore, session, selectedClass]);
+  const { data: classCollections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
   
-  const attendanceQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'attendance') : null), [firestore, session]);
-  const { data: allAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
+  const attendanceQuery = useMemoFirebase(() => {
+    if (!firestore || !session || selectedClass === 'all') return null;
+    return query(collection(firestore, 'attendance'), where('classId', '==', selectedClass));
+  }, [firestore, session, selectedClass]);
+  const { data: classAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
-  const resultsQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'results') : null), [firestore, session]);
-  const { data: allResults, loading: loadingResults } = useCollection<Result>(resultsQuery);
+  const resultsQuery = useMemoFirebase(() => {
+    if (!firestore || !session || selectedClass === 'all') return null;
+    return query(collection(firestore, 'results'), where('classId', '==', selectedClass));
+  }, [firestore, session, selectedClass]);
+  const { data: classResults, loading: loadingResults } = useCollection<Result>(resultsQuery);
 
 
   const filteredStudents = useMemo(() => {
@@ -155,11 +165,6 @@ export default function StudentsPage() {
     });
   }, [allStudents, selectedClass, searchQuery]);
 
-  const filteredCollections = useMemo(() => {
-    if (!allCollections || !filteredStudents) return [];
-    const studentIds = filteredStudents.map(s => s.id);
-    return allCollections.filter(c => studentIds.includes(c.studentId));
-  }, [allCollections, filteredStudents]);
   
   const [attendanceReport, setAttendanceReport] = useState<any[]>([]);
   const [isAttendanceLoading, setIsAttendanceLoading] = useState(true);
@@ -175,11 +180,9 @@ export default function StudentsPage() {
     };
 
     const processedResults = useMemo(() => {
-        if (!allResults || !filteredStudents) return [];
-        const studentIds = filteredStudents.map(s => s.id);
-        const filtered = allResults.filter(r => studentIds.includes(r.studentId));
+        if (!classResults) return [];
 
-        return filtered.map(res => {
+        return classResults.map(res => {
             const subjects = res.subjects || {};
             let totalMarks = 0;
             let totalPoints = 0;
@@ -212,14 +215,14 @@ export default function StudentsPage() {
             };
         }).sort((a,b) => a.roll.localeCompare(b.roll) || a.examType.localeCompare(b.examType));
 
-    }, [allResults, filteredStudents]);
+    }, [classResults]);
 
   useEffect(() => {
     if (loadingAttendance || isLoading) {
         setIsAttendanceLoading(true);
         return;
     }
-    if (!filteredStudents || !allAttendance) {
+    if (!filteredStudents || !classAttendance || selectedClass === 'all') {
         setAttendanceReport([]);
         setIsAttendanceLoading(false);
         return;
@@ -227,23 +230,13 @@ export default function StudentsPage() {
 
     setIsAttendanceLoading(true);
 
-    const attendanceByClass = allAttendance.reduce((acc, record) => {
-        if (!acc[record.classId]) {
-            acc[record.classId] = [];
-        }
-        acc[record.classId].push(record);
-        return acc;
-    }, {} as { [key: string]: Attendance[] });
+    const totalWorkingDays = classAttendance.length;
 
-    const report = filteredStudents.map(student => {
-        const classAttendanceRecords = attendanceByClass[student.class] || [];
-        const totalWorkingDays = classAttendanceRecords.length;
-
-        const presentDays = classAttendanceRecords.reduce((count, record) => {
-            if (record.studentStatus[student.id] === 'present') {
-                return count + 1;
-            }
-            return count;
+    const report = filteredStudents
+      .filter(student => student.class === selectedClass)
+      .map(student => {
+        const presentDays = classAttendance.reduce((count, record) => {
+            return count + (record.studentStatus[student.id] === 'present' ? 1 : 0);
         }, 0);
 
         const percentage = totalWorkingDays > 0 ? Math.round((presentDays / totalWorkingDays) * 100) : 0;
@@ -258,9 +251,10 @@ export default function StudentsPage() {
         };
     });
 
+
     setAttendanceReport(report);
     setIsAttendanceLoading(false);
-  }, [filteredStudents, allAttendance, isLoading, loadingAttendance]);
+  }, [filteredStudents, classAttendance, isLoading, loadingAttendance, selectedClass]);
 
 
   const showPlaceholderToast = (featureName: string) => {
@@ -553,14 +547,16 @@ export default function StudentsPage() {
                   <TableBody>
                     {loadingCollections ? (
                       <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
-                    ) : filteredCollections.length === 0 ? (
+                    ) : selectedClass === 'all' ? (
+                       <TableRow><TableCell colSpan={7} className="h-24 text-center text-muted-foreground">অনুগ্রহ করে একটি শ্রেণি নির্বাচন করে ফি-এর হিসাব দেখুন।</TableCell></TableRow>
+                    ) : !classCollections || classCollections.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                          এই শিক্ষার্থীদের জন্য কোনো আদায়ের তথ্য পাওয়া যায়নি।
+                          এই শ্রেণির জন্য কোনো আদায়ের তথ্য পাওয়া যায়নি।
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredCollections.map((item) => {
+                      classCollections.map((item) => {
                         const descriptions = [
                             item.monthly_fee > 0 && `মাসিক বেতন (${item.monthly_fee_month}): ৳${item.monthly_fee}`,
                             item.exam_fee > 0 && `পরীক্ষার ফি (${item.exam_fee_type}): ৳${item.exam_fee}`,
@@ -611,10 +607,12 @@ export default function StudentsPage() {
                     <TableBody>
                         {(isLoading || loadingResults) ? (
                             <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                        ) : selectedClass === 'all' ? (
+                            <TableRow><TableCell colSpan={8} className="h-24 text-center text-muted-foreground">অনুগ্রহ করে একটি শ্রেণি নির্বাচন করে ফলাফল দেখুন।</TableCell></TableRow>
                         ) : processedResults.length === 0 ? (
                         <TableRow>
                             <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
-                            এই শিক্ষার্থীদের জন্য কোনো ফলাফল পাওয়া যায়নি।
+                            এই শ্রেণির জন্য কোনো ফলাফল পাওয়া যায়নি।
                             </TableCell>
                         </TableRow>
                         ) : (
@@ -658,6 +656,8 @@ export default function StudentsPage() {
                             <TableBody>
                                 {isAttendanceLoading ? (
                                     <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                                ) : selectedClass === 'all' ? (
+                                     <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">অনুগ্রহ করে একটি শ্রেণি নির্বাচন করে উপস্থিতি দেখুন।</TableCell></TableRow>
                                 ) : attendanceReport.length === 0 ? (
                                     <TableRow>
                                         <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
@@ -687,3 +687,4 @@ export default function StudentsPage() {
     </div>
   );
 }
+
