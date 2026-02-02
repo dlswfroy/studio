@@ -354,6 +354,7 @@ function PermissionsTable() {
 
 function ActiveSessions() {
     const firestore = useFirestore();
+    const { toast } = useToast();
     const [sessions, setSessions] = useState<Session[]>([]);
     const [loading, setLoading] = useState(true);
     
@@ -364,41 +365,36 @@ function ActiveSessions() {
         }
 
         setLoading(true);
-        // We will fetch recent sessions and filter on the client to avoid potential clock skew issues with queries.
-        // This is acceptable for a low number of concurrent sessions.
         const q = query(
             collection(firestore, 'sessions'), 
             orderBy('lastSeen', 'desc'),
-            limit(50) // Limit to last 50 sessions to be safe
+            limit(20)
         );
 
         const unsubscribe = onSnapshot(q, (querySnapshot) => {
-            const fiveMinutesAgo = Date.now() - 5 * 60 * 1000;
             const activeSessions: Session[] = [];
-
             querySnapshot.forEach(doc => {
                 const session = { id: doc.id, ...doc.data() } as Session;
-                
-                // Ensure lastSeen is a valid Firestore Timestamp and is recent
-                if (session.lastSeen && typeof (session.lastSeen as any).toDate === 'function') {
-                    const lastSeenTime = (session.lastSeen as Timestamp).toDate().getTime();
-                    if (lastSeenTime > fiveMinutesAgo) {
-                        activeSessions.push(session);
-                    }
+                if (session.lastSeen) {
+                    activeSessions.push(session);
                 }
             });
-
             setSessions(activeSessions);
             setLoading(false);
         }, (error) => {
             if (process.env.NODE_ENV === 'development') {
                 console.error("Error fetching active sessions (you might need to create a Firestore index):", error);
             }
+             toast({
+                variant: 'destructive',
+                title: 'সেশন লোড করা যায়নি',
+                description: 'একটি ডেটাবেজ ইনডেক্স প্রয়োজন হতে পারে।'
+            });
             setLoading(false);
         });
 
         return () => unsubscribe();
-    }, [firestore]);
+    }, [firestore, toast]);
 
     const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_placeholder')?.imageUrl || '';
 
