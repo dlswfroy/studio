@@ -138,10 +138,7 @@ function AttendanceTaking() {
   const { fields, replace } = useFieldArray({ control, name: 'students' });
   const studentData = watch('students');
 
-  const absentStudents = useMemo(() => {
-    if (!studentData) return [];
-    return studentData.filter(s => s.status === 'absent');
-  }, [studentData]);
+  const absentStudents = studentData?.filter(s => s.status === 'absent') ?? [];
   
   useEffect(() => {
     if (studentList && !existingAttendance) {
@@ -302,19 +299,19 @@ function AttendanceTaking() {
                     {fields.length > 0 && !loadingStudents && (
                         <div className="mt-8">
                             {absentStudents.length > 0 && (
-                            <Card className="bg-destructive/5 border-destructive/20">
+                            <Card className="bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-800/30">
                                 <CardHeader>
-                                <CardTitle className="text-lg text-destructive">
+                                <CardTitle className="text-lg text-red-700 dark:text-red-400">
                                     অনুপস্থিত শিক্ষার্থীর তালিকা ({absentStudents.length} জন)
                                 </CardTitle>
-                                <CardDescription className="text-destructive/80">
+                                <CardDescription className="text-red-600 dark:text-red-400/80">
                                     নিচের তালিকাটি বর্তমানে অনুপস্থিত হিসেবে চিহ্নিত শিক্ষার্থীদের দেখাচ্ছে।
                                 </CardDescription>
                                 </CardHeader>
                                 <CardContent>
                                 <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-2">
                                     {absentStudents.map((student) => (
-                                    <li key={student.id} className="text-sm font-medium">
+                                    <li key={student.id} className="text-sm font-medium text-red-900 dark:text-red-200">
                                         <span className="font-bold">রোল: {student.roll}</span> - {student.name}
                                     </li>
                                     ))}
