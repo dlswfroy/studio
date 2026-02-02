@@ -1,234 +1,380 @@
 {
   "entities": {
     "Student": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Student",
-      "description": "Represents a student in the school.",
       "type": "object",
+      "description": "Represents a student in the school management system.",
       "properties": {
-        "id": { "type": "string", "description": "Auto-generated unique ID for the student." },
-        "roll": { "type": "string", "description": "Student's roll number." },
-        "class": { "type": "string", "description": "Student's class." },
-        "name_bn": { "type": "string", "description": "Student's name in Bengali." },
-        "name_en": { "type": "string", "description": "Student's name in English." },
-        "f_name_bn": { "type": "string", "description": "Father's name in Bengali." },
-        "f_name_en": { "type": "string", "description": "Father's name in English." },
-        "m_name_bn": { "type": "string", "description": "Mother's name in Bengali." },
-        "m_name_en": { "type": "string", "description": "Mother's name in English." },
-        "dob": { "type": "string", "description": "Date of birth." },
-        "brn": { "type": "string", "description": "Birth registration number." },
-        "mobile": { "type": "string", "description": "অভিভাবকের মোবাইল নম্বর।" },
-        "s_mobile": { "type": "string", "description": "শিক্ষার্থীর মোবাইল নম্বর।" },
-        "f_nid": { "type": "string", "description": "Father's NID number." },
-        "m_nid": { "type": "string", "description": "Mother's NID number." },
-        "gender": { "type": "string", "enum": ["পুরুষ", "মহিলা"] },
-        "religion": { "type": "string", "enum": ["ইসলাম", "হিন্দু", "খ্রিষ্টান"] },
-        "group": { "type": "string", "enum": ["প্রযোজ্য নয়", "বিজ্ঞান", "মানবিক"] },
-        "cur_addr": { "$ref": "#/entities/Address" },
-        "per_addr": { "$ref": "#/entities/Address" },
-        "photo": { "type": "string", "description": "URL of the student's photo." }
-      },
-      "required": ["roll", "class", "name_bn", "name_en", "f_name_bn", "f_name_en", "m_name_bn", "m_name_en", "dob", "mobile", "gender", "religion", "group", "cur_addr", "per_addr"]
-    },
-    "Address": {
-        "title": "Address",
-        "description": "Represents a physical address.",
-        "type": "object",
-        "properties": {
-            "vill": { "type": "string" },
-            "uni": { "type": "string" },
-            "post": { "type": "string" },
-            "upz": { "type": "string" },
-            "dist": { "type": "string" }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the student."
         },
-        "required": ["vill", "uni", "post", "upz", "dist"]
+        "roll": {
+          "type": "string",
+          "description": "Roll number of the student within their class."
+        },
+        "class": {
+          "type": "string",
+          "description": "Class of the student (e.g., '6', '7', '8', '9', '10')."
+        },
+        "nameBn": {
+          "type": "string",
+          "description": "Name of the student in Bengali."
+        },
+        "nameEn": {
+          "type": "string",
+          "description": "Name of the student in English."
+        },
+        "fNameBn": {
+          "type": "string",
+          "description": "Father's name in Bengali."
+        },
+        "fNameEn": {
+          "type": "string",
+          "description": "Father's name in English."
+        },
+        "mNameBn": {
+          "type": "string",
+          "description": "Mother's name in Bengali."
+        },
+        "mNameEn": {
+          "type": "string",
+          "description": "Mother's name in English."
+        },
+        "dob": {
+          "type": "string",
+          "description": "Date of birth of the student.",
+          "format": "date"
+        },
+        "brn": {
+          "type": "string",
+          "description": "Birth registration number of the student."
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Mobile number of the student or their guardian."
+        },
+        "fNid": {
+          "type": "string",
+          "description": "Father's NID (National ID)."
+        },
+        "mNid": {
+          "type": "string",
+          "description": "Mother's NID (National ID)."
+        },
+        "gender": {
+          "type": "string",
+          "description": "Gender of the student (e.g., 'Male', 'Female')."
+        },
+        "religion": {
+          "type": "string",
+          "description": "Religion of the student."
+        },
+        "group": {
+          "type": "string",
+          "description": "Group of the student (e.g., 'Science', 'Arts')."
+        },
+        "curAddr": {
+          "type": "string",
+          "description": "Current address of the student."
+        },
+        "perAddr": {
+          "type": "string",
+          "description": "Permanent address of the student."
+        },
+        "photo": {
+          "type": "string",
+          "description": "URL or base64 encoded string of the student's photo.",
+          "format": "uri"
+        },
+        "present": {
+          "type": "number",
+          "description": "Number of days the student was present."
+        },
+        "absent": {
+          "type": "number",
+          "description": "Number of days the student was absent."
+        },
+        "paid": {
+          "type": "number",
+          "description": "Total amount paid by the student."
+        },
+        "totalDue": {
+          "type": "number",
+          "description": "Total amount due from the student."
+        }
+      },
+      "required": [
+        "id",
+        "roll",
+        "class",
+        "nameBn"
+      ]
     },
     "Staff": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Staff",
-      "description": "Represents a staff member of the school.",
       "type": "object",
+      "description": "Represents a staff member (teacher or employee) of the school.",
       "properties": {
-        "userId": { "type": "string", "description": "The staff member's unique user ID for login." },
-        "password": { "type": "string", "description": "The staff member's password for login. This is stored in plaintext and is insecure." },
-        "name": { "type": "string" },
-        "desig": { "type": "string" },
-        "edu": { "type": "string" },
-        "sub": { "type": "string" },
-        "dob": { "type": "string" },
-        "doj": { "type": "string" },
-        "photo": { "type": "string" },
-        "permissions": { "type": "array", "items": { "type": "string" } }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the staff member."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the staff member."
+        },
+        "desig": {
+          "type": "string",
+          "description": "Designation of the staff member (e.g., 'Teacher', 'Principal')."
+        },
+        "edu": {
+          "type": "string",
+          "description": "Educational qualification of the staff member."
+        },
+        "sub": {
+          "type": "string",
+          "description": "Subject taught by the staff member (if applicable)."
+        },
+        "dob": {
+          "type": "string",
+          "description": "Date of birth of the staff member.",
+          "format": "date"
+        },
+        "doj": {
+          "type": "string",
+          "description": "Date of joining of the staff member.",
+          "format": "date"
+        },
+        "photo": {
+          "type": "string",
+          "description": "URL or base64 encoded string of the staff member's photo.",
+          "format": "uri"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of staff member (e.g., 'teacher', 'admin')."
+        },
+        "userId": {
+          "type": "string",
+          "description": "User ID for system login."
+        },
+        "userPass": {
+          "type": "string",
+          "description": "Password for system login."
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Indicates whether the staff member's account is verified."
+        },
+        "permissions": {
+          "type": "array",
+          "description": "List of permissions granted to the staff member.",
+          "items": {
+            "type": "string"
+          }
+        }
       },
-      "required": ["userId", "password", "name", "desig", "edu", "sub", "dob", "doj"]
+      "required": [
+        "id",
+        "name",
+        "desig"
+      ]
     },
     "Collection": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Collection",
-      "description": "Represents a single fee collection transaction.",
       "type": "object",
+      "description": "Represents a fee collection record.",
       "properties": {
-        "id": { "type": "string" },
-        "studentId": { "type": "string" },
-        "studentName": { "type": "string" },
-        "class": { "type": "string" },
-        "roll": { "type": "string" },
-        "date": { "type": "string", "format": "date-time" },
-        "collectorId": { "type": "string" },
-        "collectorName": { "type": "string" },
-        "total": { "type": "number" },
-        "monthly_fee_month": { "type": "string" },
-        "monthly_fee": { "type": "number" },
-        "exam_fee_type": { "type": "string" },
-        "exam_fee": { "type": "number" },
-        "admission_fee": { "type": "number" },
-        "session_charge": { "type": "number" },
-        "others_fee": { "type": "number" }
+        "txId": {
+          "type": "number",
+          "description": "Unique identifier for the transaction."
+        },
+        "stdId": {
+          "type": "string",
+          "description": "Reference to the Student. (Relationship: Student 1:N Collection)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of the collection.",
+          "format": "date"
+        },
+        "month": {
+          "type": "string",
+          "description": "Month for which the fee is collected."
+        },
+        "total": {
+          "type": "number",
+          "description": "Total amount collected."
+        },
+        "collector": {
+          "type": "string",
+          "description": "Name of the staff member who collected the fee."
+        }
       },
-      "required": ["studentId", "studentName", "class", "roll", "date", "collectorId", "collectorName", "total"]
+      "required": [
+        "txId",
+        "stdId",
+        "date",
+        "month",
+        "total",
+        "collector"
+      ]
     },
-    "Attendance": {
-      "title": "Attendance",
-      "description": "Represents a single day's attendance for a class.",
+    "AttendanceLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AttendanceLog",
       "type": "object",
+      "description": "Stores attendance records for students on a specific date.",
       "properties": {
-        "id": { "type": "string" },
-        "date": { "type": "string", "format": "date" },
-        "classId": { "type": "string" },
-        "studentStatus": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string",
-            "enum": ["present", "absent"]
+        "dateClass": {
+          "type": "string",
+          "description": "Date and Class which uniquely identifies this attendance log record. e.g. 2024-01-01_6"
+        },
+        "studentAttendance": {
+          "type": "string",
+          "description": "A JSON Object which stores a key-value pair of studentId and their attendance status (P or A).",
+          "items": {
+            "type": "string"
           }
+        }
+      },
+      "required": [
+        "dateClass"
+      ]
+    },
+    "Config": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Config",
+      "type": "object",
+      "description": "Stores configuration settings for the school management system.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name of the school."
         },
-        "takenById": { "type": "string", "description": "The ID of the staff member who took the attendance." },
-        "takenByName": { "type": "string", "description": "The name of the staff member who took the attendance." }
-      },
-      "required": ["date", "classId", "studentStatus"]
-    },
-    "Holiday": {
-      "title": "Holiday",
-      "description": "Represents a single school holiday.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "date": { "type": "string", "format": "date" },
-        "reason": { "type": "string", "description": "Reason for the holiday." }
-      },
-      "required": ["date", "reason"]
-    },
-    "Result": {
-      "title": "Result",
-      "description": "Represents the full result of a student for a specific exam.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "studentId": { "type": "string" },
-        "classId": { "type": "string" },
-        "roll": { "type": "string" },
-        "studentName": { "type": "string" },
-        "examType": { "type": "string" },
-        "group": { "type": "string", "enum": ["প্রযোজ্য নয়", "বিজ্ঞান", "মানবিক"] },
-        "subjects": {
-            "type": "object",
-            "description": "A map of subject names to their marks details.",
-            "additionalProperties": {
-                "type": "object",
-                "properties": {
-                    "written": { "type": "number" },
-                    "mcq": { "type": "number" },
-                    "practical": { "type": "number" },
-                    "total": { "type": "number" },
-                    "grade": { "type": "string" },
-                    "point": { "type": "number" }
-                },
-                "required": ["total", "grade", "point"]
-            }
+        "eiin": {
+          "type": "string",
+          "description": "EIIN (Educational Institution Identification Number) of the school."
         },
-        "totalMarks": { "type": "number" },
-        "gpa": { "type": "number" },
-        "finalGrade": { "type": "string" },
-        "status": { "type": "string", "enum": ["পাস", "ফেল"] }
+        "code": {
+          "type": "string",
+          "description": "Code of the school."
+        },
+        "addr": {
+          "type": "string",
+          "description": "Address of the school."
+        },
+        "logo": {
+          "type": "string",
+          "description": "URL or base64 encoded string of the school's logo.",
+          "format": "uri"
+        }
       },
-      "required": ["studentId", "classId", "roll", "studentName", "examType", "subjects"]
-    },
-    "SchoolConfig": {
-      "title": "School Configuration",
-      "description": "Stores the general information about the school.",
-      "type": "object",
-      "properties": {
-        "name": { "type": "string" },
-        "established": { "type": "string" },
-        "eiin": { "type": "string" },
-        "code": { "type": "string" },
-        "addr": { "type": "string" },
-        "mobile": { "type": "string" },
-        "logo": { "type": "string", "description": "URL of the school's logo." }
-      },
-      "required": ["name", "established", "addr", "mobile", "logo"]
-    },
-    "SystemConfig": {
-      "title": "System Configuration",
-      "description": "Global settings for the application.",
-      "type": "object",
-      "properties": {
-        "isLocked": { "type": "boolean" },
-        "adminId": { "type": "string", "description": "The primary admin's user ID for login." },
-        "adminPass": { "type": "string", "description": "The primary admin's password for login. This is stored in plaintext and is insecure." }
-      },
-      "required": ["isLocked", "adminId", "adminPass"]
-    },
-    "Session": {
-      "title": "Active User Session",
-      "description": "Represents an active user session for real-time presence.",
-      "type": "object",
-      "properties": {
-        "userId": { "type": "string", "description": "The unique ID of the logged-in user." },
-        "userName": { "type": "string", "description": "The name of the logged-in user." },
-        "userPhoto": { "type": "string", "description": "URL of the user's photo." },
-        "loginTime": { "type": "string", "format": "date-time", "description": "The time the user logged in." },
-        "lastSeen": { "type": "string", "format": "date-time", "description": "The last time the user's session sent a heartbeat." }
-      },
-      "required": ["userId", "userName", "loginTime", "lastSeen"]
+      "required": [
+        "name",
+        "eiin",
+        "code",
+        "addr"
+      ]
     }
   },
   "auth": {
-    "providers": []
+    "providers": [
+      "password",
+      "anonymous"
+    ]
   },
   "firestore": {
-    "/students/{studentId}": {
-      "schema": { "$ref": "#/entities/Student" },
-      "description": "Stores individual student documents."
-    },
-    "/staff/{staffId}": {
-      "schema": { "$ref": "#/entities/Staff" },
-      "description": "Stores individual staff documents. The document ID is the staff's Firebase Auth UID."
-    },
-    "/collections/{collectionId}": {
-      "schema": { "$ref": "#/entities/Collection" },
-      "description": "Stores individual fee collection records."
-    },
-    "/attendance/{attendanceId}": {
-      "schema": { "$ref": "#/entities/Attendance" },
-      "description": "Stores daily attendance records for each class."
-    },
-    "/holidays/{holidayId}": {
-      "schema": { "$ref": "#/entities/Holiday" },
-      "description": "Stores all school holidays."
-    },
-    "/results/{resultId}": {
-      "schema": { "$ref": "#/entities/Result" },
-      "description": "Stores compiled result documents for each student per exam."
-    },
-    "/schoolConfig/{configId}": {
-      "schema": { "$ref": "#/entities/SchoolConfig" },
-      "description": "Stores global school configuration. Should only contain one document with ID 'main'."
-    },
-    "/systemConfig/{configId}": {
-      "schema": { "$ref": "#/entities/SystemConfig" },
-      "description": "Stores global system configuration, like admin credentials and system lock status. Should only contain one document with ID 'main'."
-    },
-    "/sessions/{sessionId}": {
-      "schema": { "$ref": "#/entities/Session" },
-      "description": "Stores active user sessions. The document ID is the same as the user's ID."
-    }
+    "structure": [
+      {
+        "path": "/configs/{configId}",
+        "definition": {
+          "entityName": "Config",
+          "schema": {
+            "$ref": "#/backend/entities/Config"
+          },
+          "description": "Stores school configuration settings.  There's only one config document for the entire school.",
+          "params": [
+            {
+              "name": "configId",
+              "description": "The ID of the config document.  Should be a single, known ID (e.g., 'school_config')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/staff/{staffId}",
+        "definition": {
+          "entityName": "Staff",
+          "schema": {
+            "$ref": "#/backend/entities/Staff"
+          },
+          "description": "Stores staff member data.",
+          "params": [
+            {
+              "name": "staffId",
+              "description": "Unique identifier for the staff member."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/students/{studentId}",
+        "definition": {
+          "entityName": "Student",
+          "schema": {
+            "$ref": "#/backend/entities/Student"
+          },
+          "description": "Stores student data.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "Unique identifier for the student."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/students/{studentId}/collections/{collectionId}",
+        "definition": {
+          "entityName": "Collection",
+          "schema": {
+            "$ref": "#/backend/entities/Collection"
+          },
+          "description": "Stores fee collection records for individual students.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "Unique identifier for the student (parent document)."
+            },
+            {
+              "name": "collectionId",
+              "description": "Unique identifier for the fee collection record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/attendance_logs/{dateClass}",
+        "definition": {
+          "entityName": "AttendanceLog",
+          "schema": {
+            "$ref": "#/backend/entities/AttendanceLog"
+          },
+          "description": "Stores attendance logs with a combined date and class identifier.",
+          "params": [
+            {
+              "name": "dateClass",
+              "description": "Combined date and class identifier (e.g., '2024-01-01_6')."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure authorization independence and facilitate secure list operations (QAPs). It leverages structural segregation to maintain a homogeneous security posture within each collection. Denormalization is applied to avoid `get()` calls in security rules, enabling atomic operations. Specifically:\n\n*   `/configs/{configId}`: Stores school configuration data. There's only one config document for the entire school. This ensures all configuration data can be read without complex rules.\n*   `/staff/{staffId}`: Stores staff member data. This collection stores isVerified, permissions, and userId to be able to read this data directly without having to do a get() call.\n*   `/students/{studentId}`: Stores student data. This data contains class data to allow for listing students in a specific class without querying.\n*   `/students/{studentId}/collections/{collectionId}`: Stores fee collection records for individual students. The `studentId` is part of the path, ensuring clear ownership and simplifies security rules.\n*   `/attendance_logs/{dateClass}`: Stores attendance logs with a combined date and class identifier. This structure is optimized for efficient lookups based on date and class.\n\nThis design ensures that all documents within a collection share the same security requirements, simplifying the rules and enhancing maintainability. Denormalization of authorization data into subcollections eliminates hierarchical authorization dependencies, critical for atomic operations and debuggability."
   }
 }

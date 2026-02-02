@@ -1,10 +1,191 @@
+/**
+ * Core Philosophy:
+ * This ruleset implements a Role-Based Access Control (RBAC) model tailored for a school management system.
+ * All operations require a user to be an authenticated and verified staff member. Access to different
+ * data collections is then granted based on specific permissions (e.g., 'admin', 'manage_students')
+ * stored on the staff member's profile document. Public access is completely disabled.
+ *
+ * Data Structure:
+ * The data is organized into top-level collections for major entities: `/configs`, `/staff`,
+ * `/students`, and `/attendance_logs`. Fee collections are logically nested under the student they
+ * belong to at `/students/{studentId}/collections/{collectionId}`, creating a clear relational hierarchy.
+ *
+ * Key Security Decisions:
+ * - Default Deny: All access is denied by default. Rules explicitly grant permissions.
+ * - Authenticated Staff Only: No anonymous or unverified access is permitted for any operation. A user's
+ *   permissions are fetched from their corresponding document in the `/staff` collection.
+ * - Admin Supremacy: A staff member with the 'admin' permission has full read/write access to all data
+ *   to manage the system.
+ * - Self-Service Limitation: Staff members can update their own profiles but are strictly prohibited
+ *   from escalating their own permissions or verification status.
+ * - No Public Listing: Listing documents in any collection is restricted to verified staff members.
+ *
+ * Denormalization for Authorization:
+ * Authorization decisions rely on `isVerified` and `permissions` fields denormalized directly onto
+ * each `/staff/{staffId}` document. This requires a single `get()` call within the rules to fetch the
+ * acting user's profile, which is an efficient and acceptable pattern for implementing a robust RBAC system.
+ * This avoids slower, more complex lookups on other collections.
+ *
+ * Structural Segregation:
+ * Each top-level collection holds a distinct type of data with a uniform security requirement (e.g., all student
+ * data requires student management permissions), which simplifies the rules and enhances security.
+ */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow public read/write access for now.
-    // WARNING: This is insecure and should be changed before production.
-    match /{document=**} {
-      allow read, write: if true;
+
+    // ----------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------
+
+    /**
+     * Checks if the user is signed in.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Retrieves the acting user's own staff profile document.
+     * Caches the result for the duration of the request evaluation.
+     */
+    function getStaffProfile() {
+      return get(/databases/$(database)/documents/staff/$(request.auth.uid));
+    }
+
+    /**
+     * Checks if the user is a verified staff member based on their profile.
+     */
+    function isVerifiedStaff() {
+      let staffData = getStaffProfile().data;
+      return isSignedIn() && staffData.isVerified == true;
+    }
+
+    /**
+     * Checks if the verified staff member has a specific permission.
+     * @param permission The string name of the permission to check.
+     */
+    function hasPermission(permission) {
+      // NOTE: This assumes 'permissions' is an array of strings on the staff document.
+      return isVerifiedStaff() && permission in getStaffProfile().data.permissions;
+    }
+
+    /**
+     * Checks if the user is a verified admin.
+     * This is the highest privilege level.
+     */
+    function isAdmin() {
+      return hasPermission('admin');
+    }
+
+    /**
+     * Validates that a staff member is only updating their own profile
+     * and is NOT attempting to escalate their privileges.
+     */
+    function isOwnerUpdatingOwnProfile(staffId) {
+      let isOwner = request.auth.uid == staffId;
+      // Prevent a user from changing their own verification status or permissions.
+      let isNotChangingPermissions = request.resource.data.permissions == resource.data.permissions;
+      let isNotChangingVerification = request.resource.data.isVerified == resource.data.isVerified;
+
+      return isOwner && isNotChangingPermissions && isNotChangingVerification;
+    }
+
+    // ----------------------------------------------------------------
+    // Collection Rules
+    // ----------------------------------------------------------------
+
+    /**
+     * @description School configuration settings. Readable by all verified staff, but only writable by admins.
+     * @path /configs/{configId}
+     * @allow (get) A verified staff member reading the school's EIIN number.
+     * @deny (create) A regular staff member trying to create a new config document.
+     * @principle Enforces read-only access for general users and write restrictions for administrators.
+     */
+    match /configs/{configId} {
+      allow get: if isVerifiedStaff();
+      allow list: if isVerifiedStaff();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Staff member profiles. All staff can view profiles, but only admins can create,
+     * delete, or modify other users' permissions. Staff can update their own non-sensitive info.
+     * @path /staff/{staffId}
+     * @allow (update) A staff member with uid 'staff123' updating their own document at /staff/staff123.
+     * @deny (update) A staff member trying to change their `isVerified` field from false to true.
+     * @principle Implements a mix of ownership for self-service updates and admin control for sensitive operations.
+     */
+    match /staff/{staffId} {
+      allow get: if isVerifiedStaff();
+      allow list: if isVerifiedStaff();
+      // Only an admin can create a new staff profile. The staffId must match the auth UID.
+      allow create: if isAdmin() && request.resource.data.userId == staffId;
+      // An admin can update any profile, or a user can update their own non-permission fields.
+      allow update: if (isAdmin() || isOwnerUpdatingOwnProfile(staffId)) && resource != null;
+      // Only an admin can delete a staff profile.
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Student data records. Readable by all verified staff, but only staff with
+     * specific student management permissions (or admins) can modify them.
+     * @path /students/{studentId}
+     * @allow (get) Any verified teacher looking up a student's record.
+     * @deny (create) A staff member without 'manage_students' permission trying to add a new student.
+     * @principle Role-based access control for a core data entity.
+     */
+    match /students/{studentId} {
+      allow get: if isVerifiedStaff();
+      allow list: if isVerifiedStaff();
+      // Admins or staff with 'manage_students' permission can create, update, or delete students.
+      // NOTE: 'manage_students' is an assumed permission string.
+      allow create: if isAdmin() || hasPermission('manage_students');
+      allow update: if (isAdmin() || hasPermission('manage_students')) && resource != null;
+      allow delete: if (isAdmin() || hasPermission('manage_students')) && resource != null;
+
+      /**
+       * @description Fee collection records for a specific student. Access rules are inherited from the
+       * security posture for student data, requiring relevant permissions.
+       * @path /students/{studentId}/collections/{collectionId}
+       * @allow (create) A staff member with 'manage_collections' permission adding a new fee payment for student 'student123'.
+       * @deny (create) A teacher trying to add a fee payment if they lack the 'manage_collections' permission.
+       * @principle Validates relational integrity to ensure a fee record is always linked to the correct student.
+       */
+      match /collections/{collectionId} {
+        allow get: if isVerifiedStaff();
+        allow list: if isVerifiedStaff();
+
+        // NOTE: 'manage_collections' is an assumed permission string.
+        function canManageCollections() {
+          return isAdmin() || hasPermission('manage_collections');
+        }
+
+        // On create, ensure the fee record's internal student ID matches the path.
+        allow create: if canManageCollections() && request.resource.data.stdId == studentId;
+        // On update, ensure the student ID link is immutable.
+        allow update: if canManageCollections() && resource != null && request.resource.data.stdId == resource.data.stdId;
+        allow delete: if canManageCollections() && resource != null;
+      }
+    }
+
+    /**
+     * @description Attendance logs, identified by a composite key of date and class.
+     * Readable by all staff, writable only by those with attendance management permissions.
+     * @path /attendance_logs/{dateClass}
+     * @allow (create) A teacher with 'manage_attendance' permission submitting today's attendance log.
+     * @deny (update) A staff member without 'manage_attendance' trying to modify a past log.
+     * @principle Role-based access control for time-sensitive operational data.
+     */
+    match /attendance_logs/{dateClass} {
+      allow get: if isVerifiedStaff();
+      allow list: if isVerifiedStaff();
+      // NOTE: 'manage_attendance' is an assumed permission string.
+      allow create: if isAdmin() || hasPermission('manage_attendance');
+      allow update: if (isAdmin() || hasPermission('manage_attendance')) && resource != null;
+      allow delete: if (isAdmin() || hasPermission('manage_attendance')) && resource != null;
     }
   }
 }
