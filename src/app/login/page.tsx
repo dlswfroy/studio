@@ -7,12 +7,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogIn, Loader2 } from "lucide-react";
+import { LogIn, Loader2, UserCog, Users } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useFirestore } from "@/firebase";
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const allPermissions = [
   'ড্যাসবোর্ড',
@@ -34,8 +35,11 @@ export default function LoginPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const [userId, setUserId] = useState('');
-  const [password, setPassword] = useState('');
+  const [adminUserId, setAdminUserId] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [staffUserId, setStaffUserId] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   
@@ -47,11 +51,10 @@ export default function LoginPage() {
     } catch (error) {
       console.error("Could not access localStorage to clear user session", error);
     }
-    
     setIsLoading(false);
   }, []);
 
-  const handleLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleAdminLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     setIsLoggingIn(true);
 
@@ -61,85 +64,119 @@ export default function LoginPage() {
       return;
     }
 
-    if (!userId || !password) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
+    if (!adminUserId || !adminPassword) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে অ্যাডমিন ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
       setIsLoggingIn(false);
       return;
     }
-    
-    const inputId = userId.trim().toLowerCase();
+
+    const inputId = adminUserId.trim().toLowerCase();
 
     try {
-        const configDocRef = doc(firestore, 'systemConfig', 'main');
-        const configDoc = await getDoc(configDocRef);
+      const configDocRef = doc(firestore, 'systemConfig', 'main');
+      const configDoc = await getDoc(configDocRef);
 
-        // SCENARIO 1: System is NOT configured. Bootstrap mode for super admin.
-        if (!configDoc.exists()) {
-            if (inputId !== SUPER_ADMIN_ID) {
-                throw new Error(`সফটওয়্যারটি এখনো সেটআপ করা হয়নি। অনুগ্রহ করে '${SUPER_ADMIN_ID}' ইউজার আইডি দিয়ে প্রথমবার লগইন করুন।`);
-            }
-            
-            const newConfig = { adminId: SUPER_ADMIN_ID, adminPass: password, isLocked: false };
-            await setDoc(configDocRef, newConfig);
+      // SCENARIO 1: System is NOT configured. Bootstrap mode for super admin.
+      if (!configDoc.exists()) {
+          if (inputId !== SUPER_ADMIN_ID) {
+              throw new Error(`সফটওয়্যারটি এখনো সেটআপ করা হয়নি। অনুগ্রহ করে '${SUPER_ADMIN_ID}' ইউজার আইডি দিয়ে প্রথমবার লগইন করুন।`);
+          }
+          
+          const newConfig = { adminId: SUPER_ADMIN_ID, adminPass: adminPassword, isLocked: false };
+          await setDoc(configDocRef, newConfig);
 
-            toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট সেটআপ ও লগইন সফল হয়েছে!" });
-            
-            const adminSession = {
-                id: SUPER_ADMIN_ID,
-                name: 'প্রধান অ্যাডমিন',
-                permissions: allPermissions
-            };
-            localStorage.setItem('userSession', JSON.stringify(adminSession));
+          toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট সেটআপ ও লগইন সফল হয়েছে!" });
+          
+          const adminSession = {
+              id: SUPER_ADMIN_ID,
+              name: 'প্রধান অ্যাডমিন',
+              permissions: allPermissions
+          };
+          localStorage.setItem('userSession', JSON.stringify(adminSession));
+          router.push('/dashboard');
+          return;
+      }
+      
+      // SCENARIO 2: System is configured. Normal admin login.
+      const systemConfig = configDoc.data() as SystemConfig;
+      
+      if (inputId === systemConfig.adminId.toLowerCase()) {
+          if (adminPassword === systemConfig.adminPass) {
+               toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
+               const adminSession = {
+                  id: systemConfig.adminId,
+                  name: 'প্রধান অ্যাডমিন',
+                  permissions: allPermissions
+               };
+               localStorage.setItem('userSession', JSON.stringify(adminSession));
+               router.push('/dashboard');
+          } else {
+               throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
+          }
+      } else {
+        throw new Error("আপনার দেওয়া অ্যাডমিন ইউজার আইডি সঠিক নয়।");
+      }
 
-            router.push('/dashboard');
-            return;
-        }
-        
-        // SCENARIO 2: System is configured. Normal login flow.
-        const systemConfig = configDoc.data() as SystemConfig;
-        
-        if (inputId === systemConfig.adminId.toLowerCase()) {
-            if (password === systemConfig.adminPass) {
-                 toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
-                 const adminSession = {
-                    id: systemConfig.adminId,
-                    name: 'প্রধান অ্যাডমিন',
-                    permissions: allPermissions
-                 };
-                 localStorage.setItem('userSession', JSON.stringify(adminSession));
-                 router.push('/dashboard');
-            } else {
-                 throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
-            }
-            return;
-        }
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'অ্যাডমিন লগইন ব্যর্থ', description: error.message });
+    } finally {
+        setIsLoggingIn(false);
+    }
+  };
 
-        if (systemConfig.isLocked) {
-            throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
-        }
+  const handleStaffLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    setIsLoggingIn(true);
 
-        const staffQuery = query(collection(firestore, 'staff'), where('userId', '==', inputId));
-        const staffSnapshot = await getDocs(staffQuery);
+    if (!firestore) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ পরিষেবা প্রস্তুত নয়।' });
+      setIsLoggingIn(false);
+      return;
+    }
 
-        if (staffSnapshot.empty) {
-            throw new Error("আপনার ইউজার আইডি সঠিক নয় অথবা রেজিস্টার করা নেই।");
-        }
-        
-        const staffDoc = staffSnapshot.docs[0];
-        const staffMember = { id: staffDoc.id, ...staffDoc.data() } as Staff;
+    if (!staffUserId || !staffPassword) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে আপনার ইউজার আইডি এবং পাসওয়ার্ড দিন।' });
+      setIsLoggingIn(false);
+      return;
+    }
 
-        if (staffMember.password !== password) {
-            throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
-        }
-        
-        toast({ title: `স্বাগতম, ${staffMember.name}` });
-        const userSession = {
-            id: staffMember.id,
-            name: staffMember.name,
-            permissions: staffMember.permissions || []
-        };
-        localStorage.setItem('userSession', JSON.stringify(userSession));
-        router.push('/dashboard');
+    try {
+      // Check if system is locked
+      const configDocRef = doc(firestore, 'systemConfig', 'main');
+      const configDoc = await getDoc(configDocRef);
+
+      if (!configDoc.exists()) {
+        throw new Error('সিস্টেমটি এখনো কনফিগার করা হয়নি। অনুগ্রহ করে প্রথমে অ্যাডমিন হিসেবে লগইন করুন।');
+      }
+
+      const systemConfig = configDoc.data() as SystemConfig;
+      if (systemConfig.isLocked) {
+          throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
+      }
+
+      // Find staff member
+      const staffQuery = query(collection(firestore, 'staff'), where('userId', '==', staffUserId.trim()));
+      const staffSnapshot = await getDocs(staffQuery);
+
+      if (staffSnapshot.empty) {
+          throw new Error("আপনার ইউজার আইডি সঠিক নয় অথবা রেজিস্টার করা নেই।");
+      }
+      
+      const staffDoc = staffSnapshot.docs[0];
+      const staffMember = { id: staffDoc.id, ...staffDoc.data() } as Staff;
+
+      if (staffMember.password !== staffPassword) {
+          throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
+      }
+      
+      toast({ title: `স্বাগতম, ${staffMember.name}` });
+      const userSession = {
+          id: staffMember.id,
+          name: staffMember.name,
+          permissions: staffMember.permissions || []
+      };
+      localStorage.setItem('userSession', JSON.stringify(userSession));
+      router.push('/dashboard');
 
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: error.message });
@@ -192,29 +229,47 @@ export default function LoginPage() {
             <CardHeader>
                 <CardTitle className="text-2xl font-headline text-center">সিস্টেম লগইন</CardTitle>
                 <CardDescription className="text-center">
-                  আপনার ইউজার আইডি ও পাসওয়ার্ড দিয়ে লগইন করুন।
+                  আপনার ভূমিকা অনুযায়ী লগইন করুন।
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              
-              <div className="space-y-2">
-                  <Label htmlFor="userId">ইউজার আইডি</Label>
-                  <Input id="userId" type="text" placeholder="আপনার ইউজার আইডি লিখুন" required value={userId} onChange={(e) => setUserId(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                  <Label htmlFor="password">পাসওয়ার্ড</Label>
-                  <Input id="password" type="password" placeholder="আপনার পাসওয়ার্ড লিখুন" required value={password} onChange={(e) => setPassword(e.target.value)} />
-              </div>
-              
-              <Button className="w-full" onClick={handleLogin} disabled={isLoggingIn}>
-                  {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
-                  প্রবেশ করুন
-              </Button>
-
-              <div className="text-center">
+            <CardContent>
+                <Tabs defaultValue="admin" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="admin"><UserCog className="mr-2"/>অ্যাডমিন</TabsTrigger>
+                        <TabsTrigger value="teacher"><Users className="mr-2"/>শিক্ষক/স্টাফ</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="admin" className="space-y-4 pt-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="adminUserId">অ্যাডমিন আইডি</Label>
+                            <Input id="adminUserId" type="text" placeholder="অ্যাডমিন ইউজার আইডি" required value={adminUserId} onChange={(e) => setAdminUserId(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="adminPassword">পাসওয়ার্ড</Label>
+                            <Input id="adminPassword" type="password" placeholder="অ্যাডমিন পাসওয়ার্ড" required value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+                        </div>
+                        <Button className="w-full" onClick={handleAdminLogin} disabled={isLoggingIn}>
+                            {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
+                            অ্যাডমিন লগইন
+                        </Button>
+                    </TabsContent>
+                    <TabsContent value="teacher" className="space-y-4 pt-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="staffUserId">ইউজার আইডি</Label>
+                            <Input id="staffUserId" type="text" placeholder="আপনার ইউজার আইডি" required value={staffUserId} onChange={(e) => setStaffUserId(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="staffPassword">পাসওয়ার্ড</Label>
+                            <Input id="staffPassword" type="password" placeholder="আপনার পাসওয়ার্ড" required value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} />
+                        </div>
+                        <Button className="w-full" onClick={handleStaffLogin} disabled={isLoggingIn}>
+                            {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
+                            লগইন করুন
+                        </Button>
+                    </TabsContent>
+                </Tabs>
+              <div className="text-center mt-4">
                   <Button variant="link" className="text-xs px-0" onClick={() => toast({ title: 'অ্যাডমিনের সাথে যোগাযোগ করুন', description: 'পাসওয়ার্ড রিসেট করার জন্য অনুগ্রহ করে সিস্টেম অ্যাডমিনের সাথে যোগাযোগ করুন।' })}>পাসওয়ার্ড ভুলে গেছেন?</Button>
               </div>
-
             </CardContent>
         </Card>
       </main>
