@@ -21,7 +21,7 @@ import {
   ChevronDown,
   User,
 } from 'lucide-react';
-import { signOut, getAuth } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 
 import { useSchoolConfig } from '@/context/school-config-context';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useFirestore } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { doc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { useUserSession } from '@/context/user-session-context';
 
@@ -99,6 +99,8 @@ export function AppHeader() {
   const router = useRouter();
   const { config } = useSchoolConfig();
   const firestore = useFirestore();
+  const auth = useAuth();
+
 
   useEffect(() => {
     if (isLoading) return;
@@ -120,39 +122,39 @@ export function AppHeader() {
         }
       }, 1 * 60 * 1000); // every 1 minute
 
-      // Best-effort cleanup on tab close
-      const handleBeforeUnload = () => {
-        if (firestore && session.id) {
-          const sessionRef = doc(firestore, 'sessions', session.id);
-          deleteDoc(sessionRef);
-        }
-      };
-      window.addEventListener('beforeunload', handleBeforeUnload);
-
       return () => {
         clearInterval(intervalId);
-        window.removeEventListener('beforeunload', handleBeforeUnload);
       };
     }
   }, [session, isLoading, firestore, pathname, router]);
 
   const handleLogout = async () => {
-    if (firestore && session?.id) {
-        const sessionRef = doc(firestore, 'sessions', session.id);
+    if (firestore) {
+      // Delete the presence document
+      if (session?.id) {
         try {
-            await deleteDoc(sessionRef);
+          await deleteDoc(doc(firestore, 'sessions', session.id));
         } catch (error) {
-            console.error("Could not delete session on logout:", error);
+            console.error("Could not delete presence session on logout:", error);
         }
+      }
+      // Delete the user mapping document
+      if (session?.auth_uid) {
+        try {
+          await deleteDoc(doc(firestore, 'user_mappings', session.auth_uid));
+        } catch (error) {
+            console.error("Could not delete user mapping on logout:", error);
+        }
+      }
     }
 
+    // Clear local custom session
     localStorage.removeItem('userSession');
     
-    const auth = getAuth();
-    if (auth.currentUser) {
-        signOut(auth);
-    }
+    // Sign out from Firebase Auth
+    await signOut(auth);
     
+    // Redirect to login. The anonymous sign-in will kick in on the login page.
     router.push('/login');
   };
 

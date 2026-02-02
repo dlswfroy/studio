@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, addDoc, where, getDocs } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, addDoc, where, getDocs, writeBatch } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -53,6 +53,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog"
 import { useUserSession } from '@/context/user-session-context';
+import { getAuth, createUserWithEmailAndPassword, deleteUser } from 'firebase/auth';
 
 
 // Zod schema for validation
@@ -66,6 +67,7 @@ const staffSchema = z.object({
   dob: z.string().min(1, 'জন্ম তারিখ আবশ্যক'),
   doj: z.string().min(1, 'যোগদানের তারিখ আবশ্যক'),
   photo: z.string().optional(),
+  isVerified: z.boolean().default(true),
 });
 
 export default function StaffPage() {
@@ -97,6 +99,7 @@ export default function StaffPage() {
       dob: '',
       doj: '',
       photo: '',
+      isVerified: true,
     },
   });
   
@@ -110,7 +113,7 @@ export default function StaffPage() {
 
   useEffect(() => {
     if (editingStaff) {
-      editForm.reset({...editingStaff, password: ''}); // Don't show current password
+      editForm.reset({...editingStaff, password: '', isVerified: editingStaff.isVerified ?? true}); // Don't show current password
     }
   }, [editingStaff, editForm]);
 
@@ -156,15 +159,18 @@ export default function StaffPage() {
         return;
       }
       
+      const docRef = doc(collection(firestore, 'staff'));
+
       const staffDataForDb = {
         ...data,
+        id: docRef.id,
         photo: data.photo || staffPhotoPlaceholder,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         permissions: [] // Start with no permissions
       };
       
-      await addDoc(collection(firestore, "staff"), staffDataForDb);
+      await setDoc(docRef, staffDataForDb);
 
       toast({
         title: 'সফল হয়েছে',
@@ -234,7 +240,21 @@ export default function StaffPage() {
   const handleDeleteStaff = async (staff: Staff) => {
      if (!firestore) return;
      try {
-        await deleteDoc(doc(firestore, 'staff', staff.id));
+        const batch = writeBatch(firestore);
+
+        // Delete staff document
+        const staffDocRef = doc(firestore, 'staff', staff.id);
+        batch.delete(staffDocRef);
+
+        // Find and delete user_mappings associated with this staff
+        const mappingQuery = query(collection(firestore, 'user_mappings'), where('staffId', '==', staff.id));
+        const mappingSnapshot = await getDocs(mappingQuery);
+        mappingSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+
         toast({
             title: 'সফলভাবে মুছে ফেলা হয়েছে',
             description: `ডাটাবেজ থেকে ${staff.name}-এর তথ্য মুছে ফেলা হয়েছে।`,
@@ -356,6 +376,25 @@ export default function StaffPage() {
                                   </FormItem>
                                 )}
                               />
+                            <FormField
+                                control={form.control}
+                                name="isVerified"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-row items-center justify-start gap-3 rounded-lg border p-4 mt-4 md:col-span-2">
+                                        <div className="space-y-0.5">
+                                            <FormLabel className="text-base">
+                                                ভেরিফাইড স্টাফ
+                                            </FormLabel>
+                                            <p className='text-xs text-muted-foreground'>
+                                                ভেরিফাইড স্টাফরা সিস্টেমে লগইন করে তাদের জন্য নির্ধারিত কাজগুলো করতে পারবে।
+                                            </p>
+                                        </div>
+                                        <FormControl>
+                                            <Input type="checkbox" checked={field.value} onChange={field.onChange} className="h-5 w-5" />
+                                        </FormControl>
+                                    </FormItem>
+                                )}
+                            />
                         </div>
                     </div>
                 </CardContent>
@@ -434,6 +473,21 @@ export default function StaffPage() {
                           <FormMessage />
                         </FormItem>
                   )}/>
+                  <FormField
+                      control={editForm.control}
+                      name="isVerified"
+                      render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-start gap-3 rounded-lg border p-4 mt-4 md:col-span-2">
+                              <div className="space-y-0.5">
+                                  <FormLabel className="text-base">ভেরিফাইড স্টাফ</FormLabel>
+                                  <p className='text-xs text-muted-foreground'>স্ট্যাটাস আন-চেক করলে ব্যবহারকারী লগইন করতে পারবে না।</p>
+                              </div>
+                              <FormControl>
+                                  <Input type="checkbox" checked={field.value} onChange={field.onChange} className="h-5 w-5" />
+                              </FormControl>
+                          </FormItem>
+                      )}
+                  />
               </div>
               <DialogFooter className="pt-4">
                   <DialogClose asChild><Button type="button" variant="secondary">বাতিল</Button></DialogClose>
@@ -463,30 +517,29 @@ export default function StaffPage() {
                             <TableHead>নাম</TableHead>
                             <TableHead>ইউজার আইডি</TableHead>
                             <TableHead>পদবী</TableHead>
-                            <TableHead>শিক্ষাগত যোগ্যতা</TableHead>
                             <TableHead>পাঠদানের বিষয়</TableHead>
-                            <TableHead>জন্ম তারিখ</TableHead>
                             <TableHead>যোগদানের তারিখ</TableHead>
+                             <TableHead>স্ট্যাটাস</TableHead>
                             <TableHead className="text-right">অ্যাকশন</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                          {loadingStaff && (
                             <TableRow>
-                                <TableCell colSpan={9} className="h-24 text-center">
+                                <TableCell colSpan={8} className="h-24 text-center">
                                     <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                                 </TableCell>
                             </TableRow>
                          )}
                          {!loadingStaff && staffList?.length === 0 && (
                              <TableRow>
-                                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
+                                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                                     কোনো স্টাফের তথ্য পাওয়া যায়নি। নতুন স্টাফ যোগ করুন।
                                 </TableCell>
                             </TableRow>
                          )}
                          {!loadingStaff && staffList && staffList.map((staff) => (
-                                <TableRow key={staff.id}>
+                                <TableRow key={staff.id} className={!staff.isVerified ? 'bg-destructive/10' : ''}>
                                     <TableCell>
                                         <Image 
                                             src={staff.photo || staffPhotoPlaceholder} 
@@ -500,10 +553,11 @@ export default function StaffPage() {
                                     <TableCell className="font-medium whitespace-nowrap">{staff.name}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.userId}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.desig}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{staff.edu}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.sub}</TableCell>
-                                    <TableCell className="whitespace-nowrap">{staff.dob}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.doj}</TableCell>
+                                    <TableCell className="whitespace-nowrap font-semibold">
+                                        {staff.isVerified ? <span className="text-green-600">Verified</span> : <span className="text-red-600">Not Verified</span>}
+                                    </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
                                             <Button variant="ghost" size="icon" onClick={() => handleEditClick(staff)}>

@@ -10,10 +10,11 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Loader2, UserCog, Users } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore } from "@/firebase";
+import { useAuth, useFirestore, useUser } from "@/firebase";
 import { doc, getDoc, setDoc, collection, query, where, getDocs, serverTimestamp } from "firebase/firestore";
-import type { Staff, SystemConfig } from "@/lib/types";
+import type { Staff, SystemConfig, UserSession } from "@/lib/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { signOut } from "firebase/auth";
 
 const allPermissions = [
   'ড্যাসবোর্ড',
@@ -34,6 +35,8 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const firestore = useFirestore();
+  const auth = useAuth();
+  const { user: authUser, isUserLoading: isAuthLoading } = useUser();
 
   const [adminUserId, setAdminUserId] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
@@ -41,25 +44,46 @@ export default function LoginPage() {
   const [staffPassword, setStaffPassword] = useState('');
 
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   
   const SUPER_ADMIN_ID = 'admin';
 
   useEffect(() => {
+    // Clear any previous custom session on load
     try {
       localStorage.removeItem('userSession');
+      if (auth.currentUser) {
+        signOut(auth);
+      }
     } catch (error) {
-      console.error("Could not access localStorage to clear user session", error);
+      console.error("Could not clear previous session", error);
     }
-    setIsLoading(false);
-  }, []);
+  }, [auth]);
+
+  const createAndStoreSession = async (sessionData: Omit<UserSession, 'auth_uid'>, auth_uid: string) => {
+      const fullSession: UserSession = { ...sessionData, auth_uid };
+      
+      // Store custom session object for app-level permissions
+      localStorage.setItem('userSession', JSON.stringify(fullSession));
+
+      // Create a presence document in Firestore
+      const presenceData = {
+          userId: sessionData.id,
+          userName: sessionData.name,
+          userPhoto: sessionData.photo,
+          loginTime: serverTimestamp(),
+          lastSeen: serverTimestamp(),
+      };
+      await setDoc(doc(firestore, 'sessions', sessionData.id), presenceData);
+
+      router.push('/dashboard');
+  };
 
   const handleAdminLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     setIsLoggingIn(true);
 
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ পরিষেবা প্রস্তুত নয়।' });
+    if (!firestore || !authUser) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: ' প্রমাণীকরণ পরিষেবা প্রস্তুত নয়। অনুগ্রহ করে কিছুক্ষণ পর চেষ্টা করুন।' });
       setIsLoggingIn(false);
       return;
     }
@@ -87,25 +111,16 @@ export default function LoginPage() {
 
           toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট সেটআপ ও লগইন সফল হয়েছে!" });
           
-          const adminSession = {
+          // Map the anonymous user to the admin role
+          await setDoc(doc(firestore, 'user_mappings', authUser.uid), { role: 'admin' });
+
+          await createAndStoreSession({
               id: SUPER_ADMIN_ID,
               name: 'প্রধান অ্যাডমিন',
               permissions: allPermissions,
               photo: '',
               role: 'admin' as const,
-          };
-          localStorage.setItem('userSession', JSON.stringify(adminSession));
-
-          const adminSessionData = {
-              userId: SUPER_ADMIN_ID,
-              userName: 'প্রধান অ্যাডমিন',
-              userPhoto: '',
-              loginTime: serverTimestamp(),
-              lastSeen: serverTimestamp(),
-          };
-          await setDoc(doc(firestore, 'sessions', SUPER_ADMIN_ID), adminSessionData);
-
-          router.push('/dashboard');
+          }, authUser.uid);
           return;
       }
       
@@ -115,25 +130,17 @@ export default function LoginPage() {
       if (inputId === systemConfig.adminId.toLowerCase()) {
           if (adminPassword === systemConfig.adminPass) {
                toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
-               const adminSession = {
+               
+               // Map the anonymous user to the admin role
+               await setDoc(doc(firestore, 'user_mappings', authUser.uid), { role: 'admin' });
+
+               await createAndStoreSession({
                   id: systemConfig.adminId,
                   name: 'প্রধান অ্যাডমিন',
                   permissions: allPermissions,
                   photo: '',
                   role: 'admin' as const,
-               };
-               localStorage.setItem('userSession', JSON.stringify(adminSession));
-               
-               const adminSessionData = {
-                  userId: systemConfig.adminId,
-                  userName: 'প্রধান অ্যাডমিন',
-                  userPhoto: '',
-                  loginTime: serverTimestamp(),
-                  lastSeen: serverTimestamp(),
-               };
-               await setDoc(doc(firestore, 'sessions', systemConfig.adminId), adminSessionData);
-
-               router.push('/dashboard');
+               }, authUser.uid);
           } else {
                throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
           }
@@ -152,8 +159,8 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoggingIn(true);
 
-    if (!firestore) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ পরিষেবা প্রস্তুত নয়।' });
+    if (!firestore || !authUser) {
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'প্রমাণীকরণ পরিষেবা প্রস্তুত নয়। অনুগ্রহ করে কিছুক্ষণ পর চেষ্টা করুন।' });
       setIsLoggingIn(false);
       return;
     }
@@ -169,14 +176,15 @@ export default function LoginPage() {
       const configDocRef = doc(firestore, 'systemConfig', 'main');
       const configDoc = await getDoc(configDocRef);
 
-      if (!configDoc.exists()) {
-        throw new Error('সিস্টেমটি এখনো কনফিগার করা হয়নি। অনুগ্রহ করে প্রথমে অ্যাডমিন হিসেবে লগইন করুন।');
+      if (configDoc.exists()) {
+          const systemConfig = configDoc.data() as SystemConfig;
+          if (systemConfig.isLocked) {
+              throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
+          }
+      } else {
+         throw new Error('সিস্টেমটি এখনো কনফিগার করা হয়নি। অনুগ্রহ করে প্রথমে অ্যাডমিন হিসেবে লগইন করুন।');
       }
 
-      const systemConfig = configDoc.data() as SystemConfig;
-      if (systemConfig.isLocked) {
-          throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
-      }
 
       // Find staff member by performing a case-insensitive and trim-safe search on the client
       const staffCollectionRef = collection(firestore, 'staff');
@@ -190,11 +198,7 @@ export default function LoginPage() {
       
       const staffDoc = staffSnapshot.docs.find(doc => {
           const data = doc.data();
-          if (data && typeof data.userId === 'string') {
-              // Compare after trimming and lower-casing both the input and the stored data
-              return data.userId.trim().toLowerCase() === inputId;
-          }
-          return false;
+          return data && typeof data.userId === 'string' && data.userId.trim().toLowerCase() === inputId;
       });
 
       if (!staffDoc) {
@@ -208,25 +212,18 @@ export default function LoginPage() {
       }
       
       toast({ title: `স্বাগতম, ${staffMember.name}` });
-      const userSession = {
+
+      // Map the anonymous user to the staff ID
+      await setDoc(doc(firestore, 'user_mappings', authUser.uid), { staffId: staffMember.id });
+      
+      await createAndStoreSession({
           id: staffMember.id,
           name: staffMember.name,
           permissions: staffMember.permissions || [],
           photo: staffMember.photo || '',
           role: 'teacher' as const,
-      };
-      localStorage.setItem('userSession', JSON.stringify(userSession));
+      }, authUser.uid);
 
-      const staffSessionData = {
-          userId: staffMember.id,
-          userName: staffMember.name,
-          userPhoto: staffMember.photo || '',
-          loginTime: serverTimestamp(),
-          lastSeen: serverTimestamp(),
-      };
-      await setDoc(doc(firestore, 'sessions', staffMember.id), staffSessionData);
-
-      router.push('/dashboard');
 
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: error.message });
@@ -235,7 +232,7 @@ export default function LoginPage() {
     }
   };
   
-    if (isLoading) {
+  if (isAuthLoading) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-background">
             <Loader2 className="h-16 w-16 animate-spin text-primary" />

@@ -351,6 +351,22 @@
         "code",
         "addr"
       ]
+    },
+    "UserMapping": {
+      "title": "UserMapping",
+      "type": "object",
+      "description": "Maps an anonymous Firebase Auth UID to a staff document or admin role.",
+      "properties": {
+        "staffId": {
+          "type": "string",
+          "description": "The document ID of the staff member in the /staff collection."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "A special role, currently only 'admin'."
+        }
+      }
     }
   },
   "auth": {
@@ -450,10 +466,18 @@
           },
           "description": "Stores system-wide configurations."
         }
+      },
+      {
+        "path": "/user_mappings/{userId}",
+        "definition": {
+          "entityName": "UserMapping",
+          "schema": {
+            "$ref": "#/backend/entities/UserMapping"
+          },
+          "description": "Maps anonymous Firebase Auth UIDs to staff documents or admin roles."
+        }
       }
     ],
     "reasoning": "The Firestore structure is designed with top-level collections for each major entity to ensure clear separation of concerns and simplify security rules. Collections like `students`, `staff`, `collections` (for fees), `attendance`, `results`, `holidays`, `sessions`, and `configs` are all at the root level. This flat structure avoids complex nested queries and allows for straightforward, independent security rules for each data type, enhancing security and maintainability. For instance, student data access can be managed in `/students` without affecting rules for `/staff` or `/collections`."
   }
 }
-
-    

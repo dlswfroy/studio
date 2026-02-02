@@ -63,6 +63,7 @@ export type Staff = {
   doj: string;
   photo: string;
   permissions: string[];
+  isVerified?: boolean; // Added for verification status
   createdAt: Timestamp | FieldValue;
   updatedAt: Timestamp | FieldValue;
 };
@@ -147,9 +148,15 @@ export type Session = {
 };
 
 export interface UserSession {
-    id: string;
+    id: string; // staff document id or admin id
     name: string;
     permissions: string[];
     photo: string;
     role: 'admin' | 'teacher';
+    auth_uid: string; // Firebase Auth UID
 }
+
+export type UserMapping = {
+    staffId?: string;
+    role?: 'admin';
+};
