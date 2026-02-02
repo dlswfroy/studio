@@ -90,24 +90,15 @@ function InstitutionSettings() {
 
   const handleSave = async () => {
     setIsSaving(true);
-    try {
-        const success = await setConfig(formData);
-        if (success) {
-            toast({
-              title: "সফল হয়েছে",
-              description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
-            });
-        }
-    } catch(e) {
-        console.error(e);
+    const success = await setConfig(formData);
+    if (success) {
         toast({
-            variant: "destructive",
-            title: "ত্রুটি",
-            description: "একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।",
+          title: "সফল হয়েছে",
+          description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
         });
-    } finally {
-        setIsSaving(false);
     }
+    // Error toast is handled within setConfig
+    setIsSaving(false);
   }
   
   if (loading) {
@@ -164,7 +155,7 @@ function AdminControl() {
   const firestore = useFirestore();
 
   const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
-  const { data: systemConfig, loading: loadingConfig } = useDoc<SystemConfig>(configRef);
+  const { data: systemConfig, isLoading: loadingConfig } = useDoc<SystemConfig>(configRef);
 
   const [isLocked, setIsLocked] = useState(false);
   const [newAdminId, setNewAdminId] = useState('');
@@ -249,7 +240,7 @@ function PermissionsTable() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
-  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+  const { data: staffList, isLoading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const [localStaffData, setLocalStaffData] = useState<Staff[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -406,8 +397,6 @@ function ActiveSessions() {
             const activeSessions: Session[] = [];
             querySnapshot.forEach(doc => {
                 const session = { id: doc.id, ...doc.data() } as Session;
-                // Since we order by lastSeen, we can just take them.
-                // No need for client-side time filtering.
                 activeSessions.push(session);
             });
             setSessions(activeSessions);

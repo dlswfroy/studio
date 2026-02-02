@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, ReactNode, useEffect, useMemo } from 'react';
 import { schoolConfig as initialSchoolConfig } from '@/lib/data';
 import type { SchoolConfig } from '@/lib/types';
-import { useFirestore, useDoc } from '@/firebase';
+import { useFirestore, useDoc, setDocumentNonBlocking } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -20,13 +20,11 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     const { toast } = useToast();
 
     const configDocRef = useMemo(() => firestore ? doc(firestore, 'schoolConfig', 'main') : null, [firestore]);
-    const { data: firestoreConfig, loading } = useDoc<SchoolConfig>(configDocRef);
+    const { data: firestoreConfig, isLoading: loading } = useDoc<SchoolConfig>(configDocRef);
 
     const [config, setLocalConfig] = useState<SchoolConfig>(initialSchoolConfig);
     
     useEffect(() => {
-        // If firestoreConfig is loaded and exists, use it.
-        // Otherwise, the initialSchoolConfig is used as a fallback until loading is complete.
         if (firestoreConfig) {
             setLocalConfig(firestoreConfig);
         }
@@ -40,7 +38,9 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
         };
         
         try {
+            // Using a blocking setDoc here to wait for completion
             await setDoc(configDocRef, newConfigData, { merge: true });
+            // The local state will be updated automatically by the useDoc hook listener
             return true;
         } catch (error) {
             console.error('Could not save school config to Firestore', error);
