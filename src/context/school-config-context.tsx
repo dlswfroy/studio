@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, ReactNode, useEffect, useMemo } from 'react';
 import { schoolConfig as initialSchoolConfig } from '@/lib/data';
 import type { SchoolConfig } from '@/lib/types';
-import { useFirestore, useDoc, setDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -19,7 +19,7 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    const configDocRef = useMemo(() => firestore ? doc(firestore, 'schoolConfig', 'main') : null, [firestore]);
+    const configDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'schoolConfig', 'main') : null, [firestore]);
     const { data: firestoreConfig, isLoading: loading } = useDoc<SchoolConfig>(configDocRef);
 
     const [config, setLocalConfig] = useState<SchoolConfig>(initialSchoolConfig);

@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, addDoc, where, getDocs } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
@@ -81,7 +81,7 @@ export default function StaffPage() {
 
   const firestore = useFirestore();
 
-  const staffQuery = useMemo(() => (firestore ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore]);
+  const staffQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const form = useForm<z.infer<typeof staffSchema>>({

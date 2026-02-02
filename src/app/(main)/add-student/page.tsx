@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc, orderBy } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
@@ -114,7 +114,7 @@ export default function AddStudentPage() {
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-  const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, uploadVersion]);
+  const studentsQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, uploadVersion]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 

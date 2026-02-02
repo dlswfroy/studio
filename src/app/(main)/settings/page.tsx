@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useDoc } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, where, getDocs, limit, onSnapshot, type Timestamp } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
 import { bn } from 'date-fns/locale';
@@ -154,7 +154,7 @@ function AdminControl() {
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const configRef = useMemo(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
+  const configRef = useMemoFirebase(() => firestore ? doc(firestore, 'systemConfig', 'main') : null, [firestore]);
   const { data: systemConfig, isLoading: loadingConfig } = useDoc<SystemConfig>(configRef);
 
   const [isLocked, setIsLocked] = useState(false);
@@ -239,7 +239,7 @@ function PermissionsTable() {
   const permissions = ['ড্যাসবোর্ড', 'শিক্ষার্থীর তথ্য', 'নতুন শিক্ষার্থী যোগ', 'ডিজিটাল হাজিরা', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড তৈরি', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
   const { toast } = useToast();
   const firestore = useFirestore();
-  const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const staffQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
   const { data: staffList, isLoading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const [localStaffData, setLocalStaffData] = useState<Staff[]>([]);

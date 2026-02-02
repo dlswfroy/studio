@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid, LabelList } from 'recharts';
 import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
-import { useCollection, useFirestore } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import type { Student, Staff, Collection, Attendance } from '@/lib/types';
 import { useMemo } from 'react';
@@ -13,17 +13,17 @@ import { format } from 'date-fns';
 export default function DashboardPage() {
     const firestore = useFirestore();
 
-    const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
+    const studentsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
     const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
-    const staffQuery = useMemo(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+    const staffQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
     const { data: staff, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
-    const collectionsQuery = useMemo(() => (firestore ? collection(firestore, 'collections') : null), [firestore]);
+    const collectionsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'collections') : null), [firestore]);
     const { data: collections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
 
     const today = format(new Date(), 'yyyy-MM-dd');
-    const attendanceQuery = useMemo(() => (firestore ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null), [firestore, today]);
+    const attendanceQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null), [firestore, today]);
     const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
 
