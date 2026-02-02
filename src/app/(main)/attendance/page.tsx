@@ -110,6 +110,8 @@ function AttendanceTaking() {
     return holidays.find(h => h.date === formattedDate);
   }, [holidays, dateObj, loadingHolidays]);
 
+  const isHoliday = isWeekend || !!holidayRecord;
+
   // Check for existing attendance record
   const attendanceDocId = useMemo(() => {
     if (!selectedClass || !selectedDate || isNaN(dateObj.getTime())) return null;
@@ -139,17 +141,42 @@ function AttendanceTaking() {
   const { fields, replace } = useFieldArray({ control, name: 'students' });
   const studentData = watch('students');
 
+  type ViewState = 'initial' | 'loading' | 'holiday' | 'taken' | 'form';
+  const [view, setView] = useState<ViewState>('initial');
+
+  useEffect(() => {
+    if (!selectedClass) {
+        setView('initial');
+        return;
+    }
+    if (loadingHolidays || loadingAttendanceRecord || loadingStudents) {
+        setView('loading');
+        return;
+    }
+    if (isHoliday) {
+        setView('holiday');
+        return;
+    }
+    if (existingAttendance) {
+        setView('taken');
+        return;
+    }
+    if (studentList) { 
+        setView('form');
+    }
+  }, [selectedClass, loadingHolidays, loadingAttendanceRecord, loadingStudents, isHoliday, existingAttendance, studentList]);
+
   const absentStudents = studentData?.filter(s => s.status === 'absent') ?? [];
   const presentStudents = studentData?.filter(s => s.status === 'present') ?? [];
   
   useEffect(() => {
-    if (studentList && !existingAttendance) {
+    if (view === 'form' && studentList) {
         const formattedStudents = studentList.sort((a, b) => parseInt(a.roll) - parseInt(b.roll)).map(s => ({ id: s.id, roll: s.roll, name: s.name_bn, status: 'present' as 'present' | 'absent' }));
         replace(formattedStudents);
     } else {
         replace([]);
     }
-  }, [studentList, existingAttendance, replace]);
+  }, [view, studentList, replace]);
 
   const showPlaceholderToast = (featureName: string) => {
     toast({
@@ -193,54 +220,35 @@ function AttendanceTaking() {
     }
   };
   
-  const isHoliday = isWeekend || !!holidayRecord;
-
-  return (
-     <Card>
-      <CardHeader>
-        <CardTitle>দৈনিক হাজিরা গ্রহণ</CardTitle>
-        <CardDescription>
-          শ্রেণি ও তারিখ নির্বাচন করলেই শিক্ষার্থীর তালিকা চলে আসবে।
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Select onValueChange={setSelectedClass} value={selectedClass}>
-            <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
-            <SelectContent>
-              {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <DatePicker
-            value={selectedDate}
-            onChange={setSelectedDate}
-          />
-        </div>
-
-        {selectedClass && (loadingHolidays || loadingAttendanceRecord || loadingStudents) && (
-            <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-        )}
-
-        {selectedClass && !loadingHolidays && !loadingAttendanceRecord && !loadingStudents && (
-          <>
-            {isHoliday && (
+  const renderContent = () => {
+    switch(view) {
+        case 'loading':
+            return <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+        
+        case 'holiday':
+            return (
                 <div className="text-center p-6 bg-yellow-50 border border-yellow-200 rounded-md flex flex-col items-center gap-2">
                      <CalendarX className="w-8 h-8 text-yellow-600" />
                     <p className="font-semibold text-yellow-700">আজ ছুটির দিন।</p>
                     <p className="text-sm text-yellow-600">কারণ: {isWeekend ? 'সাপ্তাহিক ছুটি' : holidayRecord?.reason}</p>
                 </div>
-            )}
-            {!isHoliday && existingAttendance && (
+            );
+        
+        case 'taken':
+            return (
                 <div className="text-center p-6 bg-green-50 border border-green-200 rounded-md flex flex-col items-center gap-2">
                     <ShieldCheck className="w-8 h-8 text-green-600" />
                     <p className="font-semibold text-green-700">এই তারিখের হাজিরা ইতিমধ্যে নেওয়া হয়েছে।</p>
                     <p className="text-sm text-green-600">আপনি রিপোর্ট সেকশন থেকে এই দিনের রিপোর্ট দেখতে পারেন।</p>
                 </div>
-            )}
-            {!isHoliday && !existingAttendance && (
+            );
+        
+        case 'form':
+            return (
                 <form onSubmit={handleSubmit(onSubmit)}>
-                    {fields.length > 0 && (
-                        <div className="flex justify-between items-center mb-4 border-b pb-4">
+                    {fields.length > 0 ? (
+                        <>
+                         <div className="flex justify-between items-center mb-4 border-b pb-4">
                              <h3 className="text-lg font-semibold text-primary">শিক্ষার্থীর তালিকা ({fields.length} জন)</h3>
                              <div className="flex items-center gap-6">
                                  <div className="flex items-center gap-4 text-base font-bold">
@@ -252,9 +260,6 @@ function AttendanceTaking() {
                                  </Button>
                              </div>
                          </div>
-                    )}
-                    
-                    {fields.length > 0 ? (
                         <div className="overflow-x-auto rounded-lg border">
                           <Table>
                               <TableHeader>
@@ -296,6 +301,7 @@ function AttendanceTaking() {
                               </TableBody>
                           </Table>
                         </div>
+                        </>
                     ) : (
                         <div className="h-40 flex items-center justify-center text-center text-muted-foreground rounded-lg border border-dashed">
                           {selectedClass ? 'এই শ্রেণির জন্য কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি।\nপ্রথমে "নতুন শিক্ষার্থী যোগ" পাতা থেকে শিক্ষার্থী যোগ করুন।' : 'অনুগ্রহ করে একটি শ্রেণি নির্বাচন করুন।'}
@@ -339,9 +345,42 @@ function AttendanceTaking() {
                         </Button>
                     </CardFooter>}
                 </form>
-            )}
-          </>
-        )}
+            );
+        case 'initial':
+        default:
+            return (
+                <div className="h-40 flex items-center justify-center text-center text-muted-foreground rounded-lg border border-dashed">
+                    অনুগ্রহ করে একটি শ্রেণি নির্বাচন করুন।
+                </div>
+            );
+    }
+  };
+
+
+  return (
+     <Card>
+      <CardHeader>
+        <CardTitle>দৈনিক হাজিরা গ্রহণ</CardTitle>
+        <CardDescription>
+          শ্রেণি ও তারিখ নির্বাচন করলেই শিক্ষার্থীর তালিকা চলে আসবে।
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Select onValueChange={setSelectedClass} value={selectedClass}>
+            <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন করুন" /></SelectTrigger>
+            <SelectContent>
+              {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <DatePicker
+            value={selectedDate}
+            onChange={setSelectedDate}
+          />
+        </div>
+
+        {renderContent()}
+        
       </CardContent>
     </Card>
   );
