@@ -137,6 +137,11 @@ function AttendanceTaking() {
 
   const { fields, replace } = useFieldArray({ control, name: 'students' });
   const studentData = watch('students');
+
+  const absentStudents = useMemo(() => {
+    if (!studentData) return [];
+    return studentData.filter(s => s.status === 'absent');
+  }, [studentData]);
   
   useEffect(() => {
     if (studentList && !existingAttendance) {
@@ -293,10 +298,39 @@ function AttendanceTaking() {
                         </TableBody>
                     </Table>
                     </div>
-                    {fields.length > 0 && !loadingStudents && <CardFooter className="flex justify-end gap-2 pt-6">
-                        <Button variant="destructive" type="button" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
-                        <Send className="mr-2 h-4 w-4" /> অনুপস্থিতদের SMS দিন
-                        </Button>
+
+                    {fields.length > 0 && !loadingStudents && (
+                        <div className="mt-8">
+                            {absentStudents.length > 0 && (
+                            <Card className="bg-destructive/5 border-destructive/20">
+                                <CardHeader>
+                                <CardTitle className="text-lg text-destructive">
+                                    অনুপস্থিত শিক্ষার্থীর তালিকা ({absentStudents.length} জন)
+                                </CardTitle>
+                                <CardDescription className="text-destructive/80">
+                                    নিচের তালিকাটি বর্তমানে অনুপস্থিত হিসেবে চিহ্নিত শিক্ষার্থীদের দেখাচ্ছে।
+                                </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-2">
+                                    {absentStudents.map((student) => (
+                                    <li key={student.id} className="text-sm font-medium">
+                                        <span className="font-bold">রোল: {student.roll}</span> - {student.name}
+                                    </li>
+                                    ))}
+                                </ul>
+                                </CardContent>
+                                <CardFooter>
+                                <Button variant="destructive" type="button" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
+                                    <Send className="mr-2 h-4 w-4" /> {absentStudents.length} জন অনুপস্থিতকে SMS পাঠান
+                                </Button>
+                                </CardFooter>
+                            </Card>
+                            )}
+                        </div>
+                    )}
+                    
+                    {fields.length > 0 && !loadingStudents && <CardFooter className="flex justify-end gap-2 pt-6 px-0">
                         <Button type="submit">
                         <Save className="mr-2 h-4 w-4" /> হাজিরা সেভ করুন
                         </Button>
