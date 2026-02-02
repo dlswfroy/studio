@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc, orderBy } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
@@ -97,7 +97,6 @@ const studentSchema = z.object({
 export default function AddStudentPage() {
   const { toast } = useToast();
   const { session } = useUserSession();
-  const { user } = useUser();
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isSameAddress, setIsSameAddress] = useState(false);
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
@@ -115,7 +114,7 @@ export default function AddStudentPage() {
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-  const studentsQuery = useMemoFirebase(() => (firestore && user ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, user, uploadVersion]);
+  const studentsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, session, uploadVersion]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 

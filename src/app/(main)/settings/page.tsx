@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, useUser } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, where, getDocs, limit, onSnapshot, type Timestamp } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
 import { bn } from 'date-fns/locale';
@@ -239,8 +239,8 @@ function PermissionsTable() {
   const permissions = ['ড্যাসবোর্ড', 'শিক্ষার্থীর তথ্য', 'নতুন শিক্ষার্থী যোগ', 'ডিজিটাল হাজিরা', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড তৈরি', 'মেসেজ', 'রিপোর্ট', 'সেটিং'];
   const { toast } = useToast();
   const firestore = useFirestore();
-  const { user } = useUser();
-  const staffQuery = useMemoFirebase(() => (firestore && user ? collection(firestore, 'staff') : null), [firestore, user]);
+  const { session } = useUserSession();
+  const staffQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'staff') : null), [firestore, session]);
   const { data: staffList, isLoading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const [localStaffData, setLocalStaffData] = useState<Staff[]>([]);
@@ -378,12 +378,12 @@ function PermissionsTable() {
 function ActiveSessions() {
     const firestore = useFirestore();
     const { toast } = useToast();
-    const { user } = useUser();
+    const { session } = useUserSession();
     const [sessions, setSessions] = useState<Session[]>([]);
     const [loading, setLoading] = useState(true);
     
     useEffect(() => {
-        if (!firestore || !user) {
+        if (!firestore || !session) {
             setLoading(false);
             return;
         }
@@ -416,7 +416,7 @@ function ActiveSessions() {
         });
 
         return () => unsubscribe();
-    }, [firestore, user, toast]);
+    }, [firestore, session, toast]);
 
     const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_placeholder')?.imageUrl || '';
 
@@ -478,9 +478,8 @@ function ActiveSessions() {
 
 export default function SettingsPage() {
     const { session, isLoading: isSessionLoading } = useUserSession();
-    const { isUserLoading: isAuthLoading } = useUser();
 
-    if (isSessionLoading || isAuthLoading) {
+    if (isSessionLoading) {
         return (
             <div className="flex h-full w-full items-center justify-center">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />

@@ -53,7 +53,7 @@ import {
 } from 'lucide-react';
 import { DatePicker } from '@/components/ui/datepicker';
 import type { Student, Attendance, Holiday } from '@/lib/types';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, useUser } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc, setDoc, serverTimestamp, getDocs, addDoc, deleteDoc, orderBy } from 'firebase/firestore';
 import {
   AlertDialog,
@@ -99,11 +99,10 @@ function AttendanceTaking() {
   const { toast } = useToast();
   const [isSendingSms, setIsSendingSms] = useState(false);
   const { session } = useUserSession();
-  const { user } = useUser();
   
   const firestore = useFirestore();
 
-  const holidaysQuery = useMemoFirebase(() => (firestore && user ? collection(firestore, 'holidays') : null), [firestore, user]);
+  const holidaysQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'holidays') : null), [firestore, session]);
   const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
 
   const dateObj = useMemo(() => parse(selectedDate, 'MM/dd/yyyy', new Date()), [selectedDate]);
@@ -124,17 +123,17 @@ function AttendanceTaking() {
   }, [selectedClass, selectedDate, dateObj]);
 
   const attendanceRef = useMemoFirebase(() => {
-      if (!firestore || !attendanceDocId || !user) return null;
+      if (!firestore || !attendanceDocId || !session) return null;
       return doc(firestore, 'attendance', attendanceDocId);
-  }, [firestore, attendanceDocId, user]);
+  }, [firestore, attendanceDocId, session]);
 
   const { data: existingAttendance, loading: loadingAttendanceRecord } = useDoc<Attendance>(attendanceRef);
 
 
   const studentsQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedClass || !user) return null;
+    if (!firestore || !selectedClass || !session) return null;
     return query(collection(firestore, 'students'), where('class', '==', selectedClass));
-  }, [firestore, selectedClass, user]);
+  }, [firestore, selectedClass, session]);
   
   const { data: studentList, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
@@ -438,19 +437,19 @@ function AttendanceTaking() {
 function DailyAbsenteeList() {
   const { toast } = useToast();
   const firestore = useFirestore();
-  const { user } = useUser();
+  const { session } = useUserSession();
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [absentStudents, setAbsentStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [sendingSmsId, setSendingSmsId] = useState<string | null>(null);
 
-  const studentsQuery = useMemoFirebase(() => (firestore && user ? collection(firestore, 'students') : null), [firestore, user]);
+  const studentsQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'students') : null), [firestore, session]);
   const { data: allStudents, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
   const today = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const attendanceQuery = useMemoFirebase(() => (
-    firestore && user ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null
-  ), [firestore, user, today]);
+    firestore && session ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null
+  ), [firestore, session, today]);
   const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
   useEffect(() => {
@@ -727,7 +726,7 @@ function AttendanceReport() {
                      <DatePicker 
                         value={startDate}
                         onChange={setStartDate}
-                        placeholder="শুরুর তারিখ"
+                        placeholder="შুরুর তারিখ"
                      />
                      <DatePicker 
                         value={endDate}
@@ -789,12 +788,11 @@ function AddHoliday() {
     const { toast } = useToast();
     const firestore = useFirestore();
     const { session } = useUserSession();
-    const { user } = useUser();
     const [holidayDate, setHolidayDate] = useState<string>('');
     const [holidayReason, setHolidayReason] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const holidaysQuery = useMemoFirebase(() => (firestore && user ? query(collection(firestore, 'holidays'), orderBy('date', 'desc')) : null), [firestore, user]);
+    const holidaysQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'holidays'), orderBy('date', 'desc')) : null), [firestore, session]);
     const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
 
     const handleAddHoliday = async () => {
