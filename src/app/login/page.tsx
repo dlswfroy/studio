@@ -90,7 +90,8 @@ export default function LoginPage() {
           const adminSession = {
               id: SUPER_ADMIN_ID,
               name: 'প্রধান অ্যাডমিন',
-              permissions: allPermissions
+              permissions: allPermissions,
+              photo: ''
           };
           localStorage.setItem('userSession', JSON.stringify(adminSession));
           router.push('/dashboard');
@@ -106,7 +107,8 @@ export default function LoginPage() {
                const adminSession = {
                   id: systemConfig.adminId,
                   name: 'প্রধান অ্যাডমিন',
-                  permissions: allPermissions
+                  permissions: allPermissions,
+                  photo: ''
                };
                localStorage.setItem('userSession', JSON.stringify(adminSession));
                router.push('/dashboard');
@@ -187,7 +189,8 @@ export default function LoginPage() {
       const userSession = {
           id: staffMember.id,
           name: staffMember.name,
-          permissions: staffMember.permissions || []
+          permissions: staffMember.permissions || [],
+          photo: staffMember.photo || ''
       };
       localStorage.setItem('userSession', JSON.stringify(userSession));
       router.push('/dashboard');

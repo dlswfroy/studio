@@ -18,7 +18,8 @@ import {
   FileText,
   Settings,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  User,
 } from 'lucide-react';
 import { signOut, getAuth } from 'firebase/auth';
 
@@ -38,6 +39,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 
 const navItems = [
@@ -76,8 +78,12 @@ function AppHeaderSkeleton() {
                       <Skeleton key={index} className={cn("h-9", item.width)} />
                   ))}
               </div>
-              <div className="ml-auto hidden items-center md:flex">
-                  <Skeleton className="h-9 w-28" />
+              <div className="ml-auto hidden items-center md:flex gap-4">
+                <div className="flex items-center gap-2">
+                    <Skeleton className="h-8 w-8 rounded-full" />
+                    <Skeleton className="h-5 w-24" />
+                </div>
+                <Skeleton className="h-9 w-28" />
               </div>
           </div>
     </header>
@@ -87,6 +93,8 @@ function AppHeaderSkeleton() {
 export function AppHeader() {
   const [isClient, setIsClient] = useState(false);
   const [userPermissions, setUserPermissions] = useState<string[] | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [userPhoto, setUserPhoto] = useState<string | null>(null);
   
   const pathname = usePathname();
   const router = useRouter();
@@ -99,6 +107,8 @@ export function AppHeader() {
         if (session) {
             const userData = JSON.parse(session);
             setUserPermissions(userData.permissions || []);
+            setUserName(userData.name || null);
+            setUserPhoto(userData.photo || null);
         } else {
             // No session means it's an Admin, grant all permissions
             setUserPermissions(navItems.map(item => item.label));
@@ -163,7 +173,21 @@ export function AppHeader() {
                     </SheetClose>
                   ))}
                 </nav>
-                <div className="mt-auto">
+                <div className="mt-auto border-t pt-2">
+                    {userName && (
+                        <div className="flex items-center gap-3 p-2 mb-2">
+                            <Avatar className="h-9 w-9">
+                                <AvatarImage src={userPhoto || ''} alt={userName} />
+                                <AvatarFallback>
+                                    <User className="h-5 w-5" />
+                                </AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <p className="text-sm font-semibold">{userName}</p>
+                                <p className="text-xs text-muted-foreground">লগইন করা আছে</p>
+                            </div>
+                        </div>
+                    )}
                    <SheetClose asChild>
                         <Button onClick={handleLogout} variant="ghost" className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10">
                             <LogOut className="h-5 w-5" />
@@ -217,8 +241,19 @@ export function AppHeader() {
             )}
         </nav>
 
-        {/* Logout Button */}
-        <div className="hidden md:flex items-center ml-auto">
+        {/* User profile and Logout Button */}
+        <div className="hidden md:flex items-center ml-auto gap-4">
+            {userName && (
+                <div className="flex items-center gap-2">
+                    <Avatar className="h-8 w-8">
+                        <AvatarImage src={userPhoto || ''} alt={userName} />
+                        <AvatarFallback>
+                            <User className="h-4 w-4" />
+                        </AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm font-medium text-foreground">{userName}</span>
+                </div>
+            )}
             <Button onClick={handleLogout} variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10">
                 <LogOut className="mr-2 h-4 w-4" />
                 লগআউট
