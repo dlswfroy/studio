@@ -86,8 +86,11 @@ service cloud.firestore {
     }
 
     match /staff/{staffId} {
-      allow get, list: if isVerifiedStaff();
-      allow create: if isAdmin(); // Only admins can create new staff
+      // Allow listing the full collection only if verified.
+      // Allow a query with limit 1 for login purposes.
+      allow list: if isVerifiedStaff() || (request.auth != null && request.query.limit == 1);
+      allow get: if isVerifiedStaff();
+      allow create: if isAdmin();
       allow update: if isAdmin() || isOwnerUpdatingOwnProfile(staffId);
       allow delete: if isAdmin();
     }

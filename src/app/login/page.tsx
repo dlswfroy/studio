@@ -11,7 +11,7 @@ import { LogIn, Loader2, UserCog, Users } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore, useUser } from "@/firebase";
-import { doc, getDoc, setDoc, collection, query, where, getDocs, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, where, getDocs, serverTimestamp, limit } from "firebase/firestore";
 import type { Staff, SystemConfig, UserSession } from "@/lib/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { signOut } from "firebase/auth";
@@ -65,6 +65,7 @@ export default function LoginPage() {
       // Store custom session object for app-level permissions
       localStorage.setItem('userSession', JSON.stringify(fullSession));
 
+      if (!firestore) return;
       // Create a presence document in Firestore
       const presenceData = {
           userId: sessionData.id,
@@ -185,30 +186,25 @@ export default function LoginPage() {
          throw new Error('সিস্টেমটি এখনো কনফিগার করা হয়নি। অনুগ্রহ করে প্রথমে অ্যাডমিন হিসেবে লগইন করুন।');
       }
 
-
-      // Find staff member by performing a case-insensitive and trim-safe search on the client
+      // Query for the specific staff member instead of fetching all
       const staffCollectionRef = collection(firestore, 'staff');
-      const staffSnapshot = await getDocs(staffCollectionRef);
+      const inputId = staffUserId.trim();
+      const q = query(staffCollectionRef, where("userId", "==", inputId), limit(1));
+      const staffSnapshot = await getDocs(q);
 
       if (staffSnapshot.empty) {
-          throw new Error("কোনো স্টাফ রেজিস্টার করা নেই।");
-      }
-      
-      const inputId = staffUserId.trim().toLowerCase();
-      
-      const staffDoc = staffSnapshot.docs.find(doc => {
-          const data = doc.data();
-          return data && typeof data.userId === 'string' && data.userId.trim().toLowerCase() === inputId;
-      });
-
-      if (!staffDoc) {
           throw new Error("আপনার ইউজার আইডি সঠিক নয় অথবা রেজিস্টার করা নেই।");
       }
       
+      const staffDoc = staffSnapshot.docs[0];
       const staffMember = { id: staffDoc.id, ...staffDoc.data() } as Staff;
 
       if (staffMember.password !== staffPassword) {
           throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
+      }
+      
+      if (staffMember.isVerified === false) {
+        throw new Error("আপনার অ্যাকাউন্টটি ভেরিফাই করা নেই। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।");
       }
       
       toast({ title: `স্বাগতম, ${staffMember.name}` });
@@ -223,7 +219,6 @@ export default function LoginPage() {
           photo: staffMember.photo || '',
           role: 'teacher' as const,
       }, authUser.uid);
-
 
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: error.message });
