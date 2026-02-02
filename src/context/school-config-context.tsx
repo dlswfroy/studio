@@ -1,45 +1,64 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect, useMemo } from 'react';
 import { schoolConfig as initialSchoolConfig } from '@/lib/data';
 import type { SchoolConfig } from '@/lib/types';
-
+import { useFirestore, useDoc } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 interface SchoolConfigContextType {
     config: SchoolConfig;
-    setConfig: (config: SchoolConfig) => void;
+    setConfig: (config: Partial<SchoolConfig>) => Promise<void>;
+    loading: boolean;
 }
 
 const SchoolConfigContext = createContext<SchoolConfigContextType | undefined>(undefined);
 
 export function SchoolConfigProvider({ children }: { children: ReactNode }) {
-    const [config, setConfig] = useState<SchoolConfig>(initialSchoolConfig);
+    const firestore = useFirestore();
+    const { toast } = useToast();
+
+    const configDocRef = useMemo(() => firestore ? doc(firestore, 'schoolConfig', 'main') : null, [firestore]);
+    const { data: firestoreConfig, loading } = useDoc<SchoolConfig>(configDocRef);
+
+    const [config, setLocalConfig] = useState<SchoolConfig>(initialSchoolConfig);
     
     useEffect(() => {
-        // On initial client-side load, try to read from localStorage.
-        try {
-            const savedConfig = localStorage.getItem('schoolConfig');
-            if (savedConfig) {
-                setConfig(JSON.parse(savedConfig));
-            }
-        } catch (error) {
-            console.error('Could not load school config from localStorage', error);
+        // If firestoreConfig is loaded and exists, use it.
+        // Otherwise, the initialSchoolConfig is used as a fallback.
+        if (firestoreConfig) {
+            setLocalConfig(firestoreConfig);
         }
-    }, []);
+    }, [firestoreConfig]);
 
-    const updateAndPersistConfig = (newConfig: SchoolConfig) => {
-        // Update state
-        setConfig(newConfig);
-        // Persist to localStorage
+
+    const updateAndPersistConfig = async (newConfigData: Partial<SchoolConfig>) => {
+        if (!configDocRef) {
+            toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
+            return;
+        };
+        
+        // Optimistically update the local state for a responsive UI
+        setLocalConfig(prev => ({...prev, ...newConfigData}));
+        
         try {
-            localStorage.setItem('schoolConfig', JSON.stringify(newConfig));
+            // Use setDoc with merge to create the document if it doesn't exist, or update it if it does.
+            await setDoc(configDocRef, newConfigData, { merge: true });
         } catch (error) {
-            console.error('Could not save school config to localStorage', error);
+            console.error('Could not save school config to Firestore', error);
+            toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ফায়ারস্টোরে তথ্য সেভ করতে সমস্যা হয়েছে।' });
         }
     };
     
+    const contextValue = {
+        config,
+        setConfig: updateAndPersistConfig,
+        loading
+    };
+
     return (
-        <SchoolConfigContext.Provider value={{ config, setConfig: updateAndPersistConfig }}>
+        <SchoolConfigContext.Provider value={contextValue}>
             {children}
         </SchoolConfigContext.Provider>
     );

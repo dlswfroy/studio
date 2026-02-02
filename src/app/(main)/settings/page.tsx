@@ -63,10 +63,11 @@ import { useUserSession } from '@/context/user-session-context';
 
 
 function InstitutionSettings() {
-  const { config, setConfig } = useSchoolConfig();
+  const { config, setConfig, loading } = useSchoolConfig();
   const [formData, setFormData] = useState<SchoolConfig>(config);
   const { toast } = useToast();
   const { session } = useUserSession();
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setFormData(config);
@@ -87,13 +88,26 @@ function InstitutionSettings() {
       }
   };
 
-  const handleSave = () => {
-    setConfig(formData);
-    toast({
-      title: "সফল হয়েছে",
-      description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
-    });
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+        await setConfig(formData);
+        toast({
+          title: "সফল হয়েছে",
+          description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
+        });
+    } catch(e) {
+        // Error is handled in context
+        console.error(e);
+    } finally {
+        setIsSaving(false);
+    }
   }
+  
+  if (loading) {
+    return <div className="flex items-center justify-center p-6"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
+
 
   return (
     <CardContent className="space-y-6">
@@ -129,7 +143,10 @@ function InstitutionSettings() {
       </div>
       {session?.role === 'admin' && (
         <div className="flex justify-end">
-            <Button onClick={handleSave}><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
+            <Button onClick={handleSave} disabled={isSaving}>
+              {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              তথ্য সেভ করুন
+            </Button>
         </div>
       )}
     </CardContent>
@@ -383,9 +400,9 @@ function ActiveSessions() {
             const activeSessions: Session[] = [];
             querySnapshot.forEach(doc => {
                 const session = { id: doc.id, ...doc.data() } as Session;
-                if (session.lastSeen) {
-                    activeSessions.push(session);
-                }
+                // Since we order by lastSeen, we can just take them.
+                // No need for client-side time filtering.
+                activeSessions.push(session);
             });
             setSessions(activeSessions);
             setLoading(false);
