@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, addDoc, where, getDocs } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
@@ -77,11 +77,12 @@ export default function StaffPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editPhotoPreview, setEditPhotoPreview] = useState<string | null>(null);
   const { session, isLoading: isSessionLoading } = useUserSession();
+  const { user, isUserLoading: isAuthLoading } = useUser();
 
 
   const firestore = useFirestore();
 
-  const staffQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore, session]);
+  const staffQuery = useMemoFirebase(() => (firestore && user ? query(collection(firestore, 'staff'), orderBy('createdAt', 'desc')) : null), [firestore, user]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const form = useForm<z.infer<typeof staffSchema>>({
@@ -254,7 +255,7 @@ export default function StaffPage() {
     setIsEditDialogOpen(true);
   }
 
-  if (isSessionLoading) {
+  if (isSessionLoading || isAuthLoading) {
     return <div className="flex items-center justify-center p-6"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
 

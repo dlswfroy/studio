@@ -37,7 +37,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Search, Save, Printer, Download, Edit, Trash2, Loader2 } from 'lucide-react';
 import type { Collection, Staff, Student } from '@/lib/types';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { collection, addDoc, serverTimestamp, query, where, getDocs, deleteDoc, doc, orderBy, updateDoc } from 'firebase/firestore';
 import {
   AlertDialog,
@@ -98,6 +98,7 @@ export default function AccountsPage() {
   const { toast } = useToast();
   const { config } = useSchoolConfig();
   const { session } = useUserSession();
+  const { user } = useUser();
   const [searchClass, setSearchClass] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [studentName, setStudentName] = useState('');
@@ -111,10 +112,10 @@ export default function AccountsPage() {
   const [isReceiptDialogOpen, setIsReceiptDialogOpen] = useState(false);
 
   const firestore = useFirestore();
-  const staffQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'staff') : null), [firestore, session]);
+  const staffQuery = useMemoFirebase(() => (firestore && user ? collection(firestore, 'staff') : null), [firestore, user]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
-  const collectionsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'collections'), orderBy('createdAt', 'desc')) : null), [firestore, session]);
+  const collectionsQuery = useMemoFirebase(() => (firestore && user ? query(collection(firestore, 'collections'), orderBy('createdAt', 'desc')) : null), [firestore, user]);
   const { data: collectionHistory, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
 
 

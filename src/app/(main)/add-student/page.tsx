@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, updateDoc, writeBatch, setDoc, getDoc, orderBy } from 'firebase/firestore';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
@@ -34,7 +34,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { UserPlus, FileUp, Download, Save, List, Edit, Trash2, Loader2, User } from 'lucide-react';
+import { UserPlus, FileUp, Download, Save, List, Edit, Trash2, Loader2, User as UserIcon } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { DatePicker } from '@/components/ui/datepicker';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -97,6 +97,7 @@ const studentSchema = z.object({
 export default function AddStudentPage() {
   const { toast } = useToast();
   const { session } = useUserSession();
+  const { user } = useUser();
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isSameAddress, setIsSameAddress] = useState(false);
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
@@ -114,7 +115,7 @@ export default function AddStudentPage() {
   const studentPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'student_photo_placeholder')?.imageUrl || '';
 
   const firestore = useFirestore();
-  const studentsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, session, uploadVersion]);
+  const studentsQuery = useMemoFirebase(() => (firestore && user ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, user, uploadVersion]);
   const { data: students, loading: loadingStudents } = useCollection<Student>(studentsQuery);
 
 
@@ -576,7 +577,7 @@ export default function AddStudentPage() {
                                     <Image src={photoPreview} alt="Student" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="student portrait" />
                                 ) : (
                                    <div className='flex flex-col items-center gap-2 text-muted-foreground'>
-                                     <User className="w-8 h-8" />
+                                     <UserIcon className="w-8 h-8" />
                                      <span className="text-xs text-center">ছবি প্রিভিউ</span>
                                    </div>
                                 )}
@@ -778,7 +779,7 @@ export default function AddStudentPage() {
                             <Image src={editPhotoPreview} alt="Student" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="student portrait" />
                         ) : (
                             <div className='flex flex-col items-center gap-2 text-muted-foreground'>
-                                <User className="w-8 h-8" />
+                                <UserIcon className="w-8 h-8" />
                                 <span className="text-xs text-center">ছবি প্রিভিউ</span>
                             </div>
                         )}
