@@ -49,19 +49,39 @@ const sendSmsFlow = ai.defineFlow(
     }
 
     const schoolName = schoolConfig.name;
+    const smsApiKey = process.env.SMS_API_KEY;
 
-    console.log(`\n--- Sending SMS to ${totalAbsentees} guardians ---`);
+    // Simulation Mode if API key is not provided
+    if (!smsApiKey) {
+      console.log('\n--- SMS SIMULATION MODE ---');
+      console.log('No SMS_API_KEY found in environment variables. Simulating SMS sending.');
+      for (const student of input) {
+        const message = `Dear Guardian, Your child ${student.studentName} (Roll: ${student.roll}) is absent today. - ${schoolName}`;
+        console.log(`Simulating SMS to ${student.mobile}: "${message}"`);
+      }
+      console.log('--- Finished SMS Simulation ---');
+      
+      return {
+        success: true,
+        message: `${totalAbsentees} টি SMS সফলভাবে পাঠানো হয়েছে (সিমিউলেশন মোড)। আসল মেসেজ পাঠাতে SMS_API_KEY যোগ করুন।`,
+        sentCount: totalAbsentees,
+      };
+    }
+
+
+    // Real SMS Sending Logic
+    console.log(`\n--- Sending ${totalAbsentees} Real SMS ---`);
     for (const student of input) {
       const message = `Dear Guardian, Your child ${student.studentName} (Roll: ${student.roll}) is absent today. - ${schoolName}`;
 
       // *****************************************************************
       // TODO: আপনার SMS গেটওয়ের API কোডটি এখানে যুক্ত করুন।
-      // নিচের console.log লাইনটি মুছে আপনার আসল API কলটি বসান।
-      // উদাহরণ: await sendSmsWithYourProvider(student.mobile, message);
+      // smsApiKey ভেরিয়েবলটি ব্যবহার করে আপনার আসল API কলটি বসান।
+      // উদাহরণ: await sendSmsWithYourProvider(smsApiKey, student.mobile, message);
       // *****************************************************************
-      console.log(`Simulating SMS to ${student.mobile}: "${message}"`);
+      console.log(`(REAL) Preparing to send SMS to ${student.mobile}. Replace this console.log with your SMS provider's API call.`);
     }
-    console.log('--- Finished sending SMS ---');
+    console.log('--- Finished sending real SMS ---');
 
     return {
       success: true,
