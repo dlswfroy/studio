@@ -26,7 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, Edit, Trash2, User, FileText, BarChart, CalendarDays, Loader2 } from 'lucide-react';
+import { Search, Edit, Trash2, User, FileText, BarChart, CalendarDays, Loader2, Printer } from 'lucide-react';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useFirestore, useCollection } from '@/firebase';
@@ -42,6 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
 
 const classOptions = [
@@ -341,45 +342,10 @@ export default function StudentsPage() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Search and Filter Bar for table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>শিক্ষার্থী তালিকা ফিল্টার করুন</CardTitle>
-          <CardDescription>
-            নিচের টেবিলের জন্য শিক্ষার্থীর রোল, আইডি, নাম বা মোবাইল নম্বর দিয়ে এবং শ্রেণি অনুযায়ী তথ্য খুঁজে বের করুন।
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Input
-              placeholder="রোল, আইডি, নাম বা মোবাইল দিয়ে খুঁজুন..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger>
-                <SelectValue placeholder="শ্রেণি নির্বাচন করুন" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">সকল শ্রেণি</SelectItem>
-                {classOptions.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className='text-sm text-center p-2 bg-muted rounded-md'>
-                ফিল্টারকৃত শিক্ষার্থী: {isLoading ? <Loader2 className="inline-block h-4 w-4 animate-spin" /> : filteredStudents.length}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
       
       {/* Profile Dialog */}
       <Dialog open={isProfileDialogOpen} onOpenChange={setIsProfileDialogOpen}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className="sm:max-w-3xl" id="printable-profile">
           <DialogHeader>
             <DialogTitle className="font-headline text-2xl text-primary">শিক্ষার্থী প্রোফাইল</DialogTitle>
             <DialogDescription>
@@ -447,9 +413,48 @@ export default function StudentsPage() {
                 </div>
              </div>
           )}
+          <DialogFooter className="printable-profile-footer pt-4">
+            <Button variant="outline" onClick={() => setIsProfileDialogOpen(false)}>বন্ধ করুন</Button>
+            <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />প্রোফাইল প্রিন্ট করুন</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Search and Filter Bar for table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>শিক্ষার্থী তালিকা ফিল্টার করুন</CardTitle>
+          <CardDescription>
+            নিচের টেবিলের জন্য শিক্ষার্থীর রোল, আইডি, নাম বা মোবাইল নম্বর দিয়ে এবং শ্রেণি অনুযায়ী তথ্য খুঁজে বের করুন।
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Input
+              placeholder="রোল, আইডি, নাম বা মোবাইল দিয়ে খুঁজুন..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <Select value={selectedClass} onValueChange={setSelectedClass}>
+              <SelectTrigger>
+                <SelectValue placeholder="শ্রেণি নির্বাচন করুন" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">সকল শ্রেণি</SelectItem>
+                {classOptions.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className='text-sm text-center p-2 bg-muted rounded-md'>
+                ফিল্টারকৃত শিক্ষার্থী: {isLoading ? <Loader2 className="inline-block h-4 w-4 animate-spin" /> : filteredStudents.length}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      
       {/* Tabs for different information types */}
       <Tabs defaultValue="info" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">

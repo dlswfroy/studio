@@ -100,7 +100,8 @@
     }
 
     #printable-receipt,
-    #printable-marksheet {
+    #printable-marksheet,
+    #printable-profile {
         position: static !important;
         width: 100% !important;
         max-width: 100% !important;
@@ -112,18 +113,16 @@
         padding: 1rem !important;
     }
     
-    #printable-receipt > div,
-    #printable-marksheet > div {
-        max-height: none !important;
-    }
-    
     #printable-receipt .overflow-y-auto,
-    #printable-marksheet .overflow-y-auto {
+    #printable-marksheet .overflow-y-auto,
+    #printable-profile .overflow-y-auto {
+        max-height: none !important;
         overflow-y: visible !important;
     }
 
     #printable-receipt .printable-receipt-footer,
-    #printable-marksheet .printable-marksheet-footer {
+    #printable-marksheet .printable-marksheet-footer,
+    .printable-profile-footer {
         display: none !important;
     }
   }
