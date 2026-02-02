@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Student": {
@@ -189,13 +190,13 @@
       "type": "object",
       "description": "Represents a fee collection record.",
       "properties": {
-        "txId": {
-          "type": "number",
+        "id": {
+          "type": "string",
           "description": "Unique identifier for the transaction."
         },
-        "stdId": {
+        "studentId": {
           "type": "string",
-          "description": "Reference to the Student. (Relationship: Student 1:N Collection)"
+          "description": "Reference to the Student."
         },
         "date": {
           "type": "string",
@@ -216,35 +217,105 @@
         }
       },
       "required": [
-        "txId",
-        "stdId",
+        "id",
+        "studentId",
         "date",
         "month",
         "total",
         "collector"
       ]
     },
-    "AttendanceLog": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "AttendanceLog",
+    "Mark": {
+      "title": "Mark",
       "type": "object",
-      "description": "Stores attendance records for students on a specific date.",
+      "description": "Represents the marks for a single subject.",
       "properties": {
-        "dateClass": {
-          "type": "string",
-          "description": "Date and Class which uniquely identifies this attendance log record. e.g. 2024-01-01_6"
-        },
-        "studentAttendance": {
-          "type": "string",
-          "description": "A JSON Object which stores a key-value pair of studentId and their attendance status (P or A).",
-          "items": {
-            "type": "string"
-          }
-        }
+          "written": { "type": "number" },
+          "mcq": { "type": "number" },
+          "practical": { "type": "number" },
+          "total": { "type": "number" },
+          "grade": { "type": "string" },
+          "point": { "type": "number" }
       },
-      "required": [
-        "dateClass"
-      ]
+      "required": ["total", "grade", "point"]
+    },
+    "Result": {
+        "title": "Result",
+        "type": "object",
+        "description": "Represents a student's result for a specific exam.",
+        "properties": {
+            "id": { "type": "string" },
+            "studentId": { "type": "string" },
+            "classId": { "type": "string" },
+            "roll": { "type": "string" },
+            "studentName": { "type": "string" },
+            "examType": { "type": "string" },
+            "group": { "type": "string", "enum": ["প্রযোজ্য নয়", "বিজ্ঞান", "মানবিক"] },
+            "subjects": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/backend/entities/Mark" }
+            },
+            "totalMarks": { "type": "number" },
+            "gpa": { "type": "number" },
+            "finalGrade": { "type": "string" },
+            "status": { "type": "string", "enum": ["পাস", "ফেল"] },
+            "meritPosition": { "type": ["number", "string"] }
+        },
+        "required": ["id", "studentId", "classId", "roll", "studentName", "examType", "group", "subjects"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "type": "object",
+      "description": "Stores daily attendance for a class.",
+      "properties": {
+          "id": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "classId": { "type": "string" },
+          "studentStatus": {
+              "type": "object",
+              "additionalProperties": { "type": "string", "enum": ["present", "absent"] }
+          },
+          "takenById": { "type": "string" },
+          "takenByName": { "type": "string" }
+      },
+      "required": ["id", "date", "classId", "studentStatus"]
+    },
+    "Holiday": {
+      "title": "Holiday",
+      "type": "object",
+      "description": "Stores a single holiday record.",
+      "properties": {
+          "id": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "reason": { "type": "string" }
+      },
+      "required": ["id", "date", "reason"]
+    },
+    "Session": {
+      "title": "Session",
+      "type": "object",
+      "description": "Stores an active user session.",
+      "properties": {
+          "id": { "type": "string" },
+          "userId": { "type": "string" },
+          "userName": { "type": "string" },
+          "userPhoto": { "type": "string", "format": "uri" },
+          "loginTime": { "type": "string", "format": "date-time" },
+          "lastSeen": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "loginTime", "lastSeen"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "type": "object",
+      "description": "Stores system-wide configuration, like admin credentials and software lock status.",
+      "properties": {
+          "id": { "type": "string" },
+          "isLocked": { "type": "boolean" },
+          "adminId": { "type": "string" },
+          "adminPass": { "type": "string" }
+      },
+      "required": ["id", "isLocked", "adminId", "adminPass"]
     },
     "Config": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -297,13 +368,7 @@
           "schema": {
             "$ref": "#/backend/entities/Config"
           },
-          "description": "Stores school configuration settings.  There's only one config document for the entire school.",
-          "params": [
-            {
-              "name": "configId",
-              "description": "The ID of the config document.  Should be a single, known ID (e.g., 'school_config')."
-            }
-          ]
+          "description": "Stores school configuration settings. There's only one config document for the entire school."
         }
       },
       {
@@ -313,13 +378,7 @@
           "schema": {
             "$ref": "#/backend/entities/Staff"
           },
-          "description": "Stores staff member data.",
-          "params": [
-            {
-              "name": "staffId",
-              "description": "Unique identifier for the staff member."
-            }
-          ]
+          "description": "Stores staff member data."
         }
       },
       {
@@ -329,52 +388,72 @@
           "schema": {
             "$ref": "#/backend/entities/Student"
           },
-          "description": "Stores student data.",
-          "params": [
-            {
-              "name": "studentId",
-              "description": "Unique identifier for the student."
-            }
-          ]
+          "description": "Stores student data."
         }
       },
       {
-        "path": "/students/{studentId}/collections/{collectionId}",
+        "path": "/collections/{collectionId}",
         "definition": {
           "entityName": "Collection",
           "schema": {
             "$ref": "#/backend/entities/Collection"
           },
-          "description": "Stores fee collection records for individual students.",
-          "params": [
-            {
-              "name": "studentId",
-              "description": "Unique identifier for the student (parent document)."
-            },
-            {
-              "name": "collectionId",
-              "description": "Unique identifier for the fee collection record."
-            }
-          ]
+          "description": "Stores fee collection records."
         }
       },
       {
-        "path": "/attendance_logs/{dateClass}",
+        "path": "/attendance/{attendanceId}",
         "definition": {
-          "entityName": "AttendanceLog",
+          "entityName": "Attendance",
           "schema": {
-            "$ref": "#/backend/entities/AttendanceLog"
+            "$ref": "#/backend/entities/Attendance"
           },
-          "description": "Stores attendance logs with a combined date and class identifier.",
-          "params": [
-            {
-              "name": "dateClass",
-              "description": "Combined date and class identifier (e.g., '2024-01-01_6')."
-            }
-          ]
+          "description": "Stores daily attendance records for each class."
+        }
+      },
+      {
+        "path": "/results/{resultId}",
+        "definition": {
+          "entityName": "Result",
+          "schema": {
+            "$ref": "#/backend/entities/Result"
+          },
+          "description": "Stores student results for exams."
+        }
+      },
+      {
+        "path": "/holidays/{holidayId}",
+        "definition": {
+          "entityName": "Holiday",
+          "schema": {
+            "$ref": "#/backend/entities/Holiday"
+          },
+          "description": "Stores holiday information."
+        }
+      },
+      {
+        "path": "/sessions/{sessionId}",
+        "definition": {
+          "entityName": "Session",
+          "schema": {
+            "$ref": "#/backend/entities/Session"
+          },
+          "description": "Stores active user sessions."
+        }
+      },
+      {
+        "path": "/systemConfig/{configId}",
+        "definition": {
+          "entityName": "SystemConfig",
+          "schema": {
+            "$ref": "#/backend/entities/SystemConfig"
+          },
+          "description": "Stores system-wide configurations."
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to ensure authorization independence and facilitate secure list operations (QAPs). It leverages structural segregation to maintain a homogeneous security posture within each collection. Denormalization is applied to avoid `get()` calls in security rules, enabling atomic operations. Specifically:\n\n*   `/configs/{configId}`: Stores school configuration data. There's only one config document for the entire school. This ensures all configuration data can be read without complex rules.\n*   `/staff/{staffId}`: Stores staff member data. This collection stores isVerified, permissions, and userId to be able to read this data directly without having to do a get() call.\n*   `/students/{studentId}`: Stores student data. This data contains class data to allow for listing students in a specific class without querying.\n*   `/students/{studentId}/collections/{collectionId}`: Stores fee collection records for individual students. The `studentId` is part of the path, ensuring clear ownership and simplifies security rules.\n*   `/attendance_logs/{dateClass}`: Stores attendance logs with a combined date and class identifier. This structure is optimized for efficient lookups based on date and class.\n\nThis design ensures that all documents within a collection share the same security requirements, simplifying the rules and enhancing maintainability. Denormalization of authorization data into subcollections eliminates hierarchical authorization dependencies, critical for atomic operations and debuggability."
+    "reasoning": "The Firestore structure is designed with top-level collections for each major entity to ensure clear separation of concerns and simplify security rules. Collections like `students`, `staff`, `collections` (for fees), `attendance`, `results`, `holidays`, `sessions`, and `configs` are all at the root level. This flat structure avoids complex nested queries and allows for straightforward, independent security rules for each data type, enhancing security and maintainability. For instance, student data access can be managed in `/students` without affecting rules for `/staff` or `/collections`."
   }
 }
+
+    
