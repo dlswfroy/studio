@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -37,6 +36,13 @@ import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 
 const classOptions = [
   { value: '6', label: 'ষষ্ঠ' },
@@ -111,6 +117,13 @@ export default function StudentsPage() {
 
   const firestore = useFirestore();
   const { toast } = useToast();
+  
+  // State for profile popup
+  const [profileSearchClass, setProfileSearchClass] = useState('');
+  const [profileSearchRoll, setProfileSearchRoll] = useState('');
+  const [isSearchingProfile, setIsSearchingProfile] = useState(false);
+  const [profileStudent, setProfileStudent] = useState<Student | null>(null);
+  const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
 
   const studentsQuery = useMemo(() => (firestore ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore]);
   const { data: allStudents, loading: isLoading } = useCollection<Student>(studentsQuery);
@@ -254,16 +267,87 @@ export default function StudentsPage() {
     });
   };
 
+  const handleProfileSearch = () => {
+    if (!profileSearchClass || !profileSearchRoll) {
+      toast({
+        variant: 'destructive',
+        title: 'ত্রুটি',
+        description: 'শিক্ষার্থী খুঁজতে অনুগ্রহ করে শ্রেণি ও রোল নম্বর দিন।',
+      });
+      return;
+    }
+    if (!allStudents) {
+      toast({ variant: 'destructive', title: 'ডেটা লোড হয়নি', description: 'শিক্ষার্থীদের তথ্য এখনো লোড হচ্ছে। অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন।'});
+      return;
+    }
+
+    setIsSearchingProfile(true);
+    const foundStudent = allStudents.find(
+      (student) => student.class === profileSearchClass && student.roll === profileSearchRoll
+    );
+
+    if (foundStudent) {
+      setProfileStudent(foundStudent);
+      setIsProfileDialogOpen(true);
+      toast({
+        title: 'শিক্ষার্থী পাওয়া গেছে',
+        description: `নাম: ${foundStudent.name_bn}`,
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'শিক্ষার্থী পাওয়া যায়নি',
+        description: 'এই রোল নম্বরের কোনো শিক্ষার্থী এই শ্রেণিতে নেই।',
+      });
+    }
+    setIsSearchingProfile(false);
+  };
+
   return (
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">শিক্ষার্থীর তথ্য</h2>
       
-      {/* Search and Filter Bar */}
+      {/* New Quick Profile Search Card */}
       <Card>
         <CardHeader>
-          <CardTitle>শিক্ষার্থী অনুসন্ধান</CardTitle>
+          <CardTitle>দ্রুত শিক্ষার্থী প্রোফাইল দেখুন</CardTitle>
           <CardDescription>
-            শিক্ষার্থীর রোল, আইডি, নাম বা মোবাইল নম্বর দিয়ে এবং শ্রেণি অনুযায়ী তথ্য খুঁজে বের করুন।
+            শ্রেণি ও রোল নম্বর দিয়ে নির্দিষ্ট শিক্ষার্থীর সম্পূর্ণ প্রোফাইল দেখুন।
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+             <Select value={profileSearchClass} onValueChange={setProfileSearchClass}>
+              <SelectTrigger>
+                <SelectValue placeholder="শ্রেণি নির্বাচন করুন" />
+              </SelectTrigger>
+              <SelectContent>
+                {classOptions.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              placeholder="রোল নম্বর দিন..."
+              value={profileSearchRoll}
+              onChange={(e) => setProfileSearchRoll(e.target.value)}
+            />
+            <Button onClick={handleProfileSearch} disabled={isSearchingProfile}>
+                {isSearchingProfile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                প্রোফাইল দেখুন
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Search and Filter Bar for table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>শিক্ষার্থী তালিকা ফিল্টার করুন</CardTitle>
+          <CardDescription>
+            নিচের টেবিলের জন্য শিক্ষার্থীর রোল, আইডি, নাম বা মোবাইল নম্বর দিয়ে এবং শ্রেণি অনুযায়ী তথ্য খুঁজে বের করুন।
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -287,11 +371,84 @@ export default function StudentsPage() {
               </SelectContent>
             </Select>
             <div className='text-sm text-center p-2 bg-muted rounded-md'>
-                মোট শিক্ষার্থী: {isLoading ? <Loader2 className="inline-block h-4 w-4 animate-spin" /> : filteredStudents.length}
+                ফিল্টারকৃত শিক্ষার্থী: {isLoading ? <Loader2 className="inline-block h-4 w-4 animate-spin" /> : filteredStudents.length}
             </div>
           </div>
         </CardContent>
       </Card>
+      
+      {/* Profile Dialog */}
+      <Dialog open={isProfileDialogOpen} onOpenChange={setIsProfileDialogOpen}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="font-headline text-2xl text-primary">শিক্ষার্থী প্রোফাইল</DialogTitle>
+            <DialogDescription>
+              {profileStudent?.name_bn} ({profileStudent?.name_en})
+            </DialogDescription>
+          </DialogHeader>
+          {profileStudent && (
+             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 py-4 max-h-[70vh] overflow-y-auto pr-6 pl-2">
+                <div className="md:col-span-1 flex flex-col items-center">
+                    <Image
+                        src={profileStudent.photo || studentPhotoPlaceholder}
+                        alt={profileStudent.name_bn}
+                        width={150}
+                        height={150}
+                        className="rounded-lg object-cover border-4 border-primary/20 shadow-md"
+                        data-ai-hint="student portrait"
+                    />
+                    <div className="mt-4 text-center">
+                        <p className="font-bold text-lg">{profileStudent.name_bn}</p>
+                        <p className="text-sm text-muted-foreground">ID: {profileStudent.id}</p>
+                    </div>
+                </div>
+
+                <div className="md:col-span-2 space-y-6 text-sm">
+                   <div>
+                        <h4 className="font-semibold text-primary border-b mb-2 pb-1">প্রাতিষ্ঠানিক তথ্য</h4>
+                        <div className="grid grid-cols-2 gap-2">
+                            <p><strong>শ্রেণি:</strong> {classOptions.find(c => c.value === profileStudent.class)?.label}</p>
+                            <p><strong>রোল:</strong> {profileStudent.roll}</p>
+                            <p><strong>গ্রুপ:</strong> {profileStudent.group}</p>
+                        </div>
+                   </div>
+                   
+                   <div>
+                        <h4 className="font-semibold text-primary border-b mb-2 pb-1">ব্যক্তিগত তথ্য</h4>
+                        <div className="grid grid-cols-2 gap-2">
+                            <p><strong>জন্ম তারিখ:</strong> {profileStudent.dob}</p>
+                            <p><strong>লিঙ্গ:</strong> {profileStudent.gender}</p>
+                            <p><strong>ধর্ম:</strong> {profileStudent.religion}</p>
+                            <p><strong>জন্ম নিবন্ধন:</strong> {profileStudent.brn || 'N/A'}</p>
+                        </div>
+                   </div>
+
+                   <div>
+                        <h4 className="font-semibold text-primary border-b mb-2 pb-1">অভিভাবকের তথ্য</h4>
+                        <div className="grid grid-cols-1 gap-2">
+                            <p><strong>পিতার নাম:</strong> {profileStudent.f_name_bn} ({profileStudent.f_name_en})</p>
+                            <p><strong>মাতার নাম:</strong> {profileStudent.m_name_bn} ({profileStudent.m_name_en})</p>
+                            <p><strong>অভিভাবকের মোবাইল:</strong> {profileStudent.mobile}</p>
+                            <p><strong>শিক্ষার্থীর মোবাইল:</strong> {profileStudent.s_mobile || 'N/A'}</p>
+                            <p><strong>পিতার NID:</strong> {profileStudent.f_nid || 'N/A'}</p>
+                            <p><strong>মাতার NID:</strong> {profileStudent.m_nid || 'N/A'}</p>
+                        </div>
+                   </div>
+
+                    <div>
+                        <h4 className="font-semibold text-primary border-b mb-2 pb-1">বর্তমান ঠিকানা</h4>
+                        <p>{profileStudent.cur_addr.vill}, {profileStudent.cur_addr.uni}, {profileStudent.cur_addr.post}, {profileStudent.cur_addr.upz}, {profileStudent.cur_addr.dist}</p>
+                    </div>
+                    
+                     <div>
+                        <h4 className="font-semibold text-primary border-b mb-2 pb-1">স্থায়ী ঠিকানা</h4>
+                        <p>{profileStudent.per_addr.vill}, {profileStudent.per_addr.uni}, {profileStudent.per_addr.post}, {profileStudent.per_addr.upz}, {profileStudent.per_addr.dist}</p>
+                    </div>
+                </div>
+             </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Tabs for different information types */}
       <Tabs defaultValue="info" className="w-full">
