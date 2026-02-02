@@ -10,17 +10,29 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore, useAuth } from "@/firebase";
+import { useFirestore } from "@/firebase";
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
 import type { Staff, SystemConfig } from "@/lib/types";
-import { signOut } from "firebase/auth";
+
+const allPermissions = [
+  'ড্যাসবোর্ড',
+  'শিক্ষার্থীর তথ্য',
+  'নতুন শিক্ষার্থী যোগ',
+  'ডিজিটাল হাজিরা',
+  'শিক্ষক ও কর্মচারী',
+  'হিসাব',
+  'ফলাফল',
+  'আইডি কার্ড তৈরি',
+  'মেসেজ',
+  'রিপোর্ট',
+  'সেটিং',
+];
 
 export default function LoginPage() {
   const { config } = useSchoolConfig();
   const router = useRouter();
   const { toast } = useToast();
   const firestore = useFirestore();
-  const auth = useAuth(); // We still need auth to sign out any lingering Firebase Auth sessions
 
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
@@ -30,19 +42,14 @@ export default function LoginPage() {
   const SUPER_ADMIN_ID = 'admin';
 
   useEffect(() => {
-    // Clear any previous session on page load to ensure a clean login.
     try {
       localStorage.removeItem('userSession');
     } catch (error) {
       console.error("Could not access localStorage to clear user session", error);
     }
     
-    // Sign out any lingering Firebase Auth user to avoid confusion
-    if (auth && auth.currentUser) {
-        signOut(auth);
-    }
     setIsLoading(false);
-  }, [auth]);
+  }, []);
 
   const handleLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -60,7 +67,7 @@ export default function LoginPage() {
       return;
     }
     
-    const inputId = userId.trim();
+    const inputId = userId.trim().toLowerCase();
 
     try {
         const configDocRef = doc(firestore, 'systemConfig', 'main');
@@ -69,14 +76,21 @@ export default function LoginPage() {
         // SCENARIO 1: System is NOT configured. Bootstrap mode for super admin.
         if (!configDoc.exists()) {
             if (inputId !== SUPER_ADMIN_ID) {
-                throw new Error("সফটওয়্যারটি এখনো সেটআপ করা হয়নি। অনুগ্রহ করে প্রধান অ্যাডমিনের সাথে যোগাযোগ করুন।");
+                throw new Error(`সফটওয়্যারটি এখনো সেটআপ করা হয়নি। অনুগ্রহ করে '${SUPER_ADMIN_ID}' ইউজার আইডি দিয়ে প্রথমবার লগইন করুন।`);
             }
             
-            // This is the designated super admin on a fresh install.
-            // Create the config with the entered password.
-            await setDoc(configDocRef, { adminId: SUPER_ADMIN_ID, adminPass: password, isLocked: false });
+            const newConfig = { adminId: SUPER_ADMIN_ID, adminPass: password, isLocked: false };
+            await setDoc(configDocRef, newConfig);
+
             toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট সেটআপ ও লগইন সফল হয়েছে!" });
-            localStorage.removeItem('userSession'); // Ensure no staff session is active
+            
+            const adminSession = {
+                id: SUPER_ADMIN_ID,
+                name: 'প্রধান অ্যাডমিন',
+                permissions: allPermissions
+            };
+            localStorage.setItem('userSession', JSON.stringify(adminSession));
+
             router.push('/dashboard');
             return;
         }
@@ -84,11 +98,15 @@ export default function LoginPage() {
         // SCENARIO 2: System is configured. Normal login flow.
         const systemConfig = configDoc.data() as SystemConfig;
         
-        // Check if the logging-in user is the admin.
-        if (inputId === systemConfig.adminId) {
+        if (inputId === systemConfig.adminId.toLowerCase()) {
             if (password === systemConfig.adminPass) {
                  toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
-                 localStorage.removeItem('userSession'); // Ensure no staff session is active
+                 const adminSession = {
+                    id: systemConfig.adminId,
+                    name: 'প্রধান অ্যাডমিন',
+                    permissions: allPermissions
+                 };
+                 localStorage.setItem('userSession', JSON.stringify(adminSession));
                  router.push('/dashboard');
             } else {
                  throw new Error("আপনার দেওয়া পাসওয়ার্ড সঠিক নয়।");
@@ -96,12 +114,10 @@ export default function LoginPage() {
             return;
         }
 
-        // If not admin, check for system lock.
         if (systemConfig.isLocked) {
             throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
         }
 
-        // If not locked and not admin, it must be a staff member.
         const staffQuery = query(collection(firestore, 'staff'), where('userId', '==', inputId));
         const staffSnapshot = await getDocs(staffQuery);
 
