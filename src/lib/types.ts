@@ -142,6 +142,6 @@ export type Session = {
   userId: string;
   userName: string;
   userPhoto: string;
-  loginTime: Timestamp;
-  lastSeen: Timestamp;
+  loginTime: Timestamp | FieldValue;
+  lastSeen: Timestamp | FieldValue;
 };

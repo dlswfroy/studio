@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, where, getDocs } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, where, getDocs, limit, onSnapshot, type Timestamp } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
 import { bn } from 'date-fns/locale';
 
@@ -358,32 +358,46 @@ function ActiveSessions() {
     const [loading, setLoading] = useState(true);
     
     useEffect(() => {
-        if (!firestore) return;
+        if (!firestore) {
+            setLoading(false);
+            return;
+        }
 
-        const fetchSessions = async () => {
-            const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-            const q = query(
-                collection(firestore, 'sessions'), 
-                where('lastSeen', '>', fiveMinutesAgo),
-                orderBy('lastSeen', 'desc')
-            );
-            try {
-                const querySnapshot = await getDocs(q);
-                const activeSessions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Session));
-                setSessions(activeSessions);
-            } catch (error) {
-                if (process.env.NODE_ENV === 'development') {
-                    console.error("Error fetching active sessions (you might need to create a Firestore index):", error);
+        setLoading(true);
+        // We will fetch recent sessions and filter on the client to avoid potential clock skew issues with queries.
+        // This is acceptable for a low number of concurrent sessions.
+        const q = query(
+            collection(firestore, 'sessions'), 
+            orderBy('lastSeen', 'desc'),
+            limit(50) // Limit to last 50 sessions to be safe
+        );
+
+        const unsubscribe = onSnapshot(q, (querySnapshot) => {
+            const fiveMinutesAgo = Date.now() - 5 * 60 * 1000;
+            const activeSessions: Session[] = [];
+
+            querySnapshot.forEach(doc => {
+                const session = { id: doc.id, ...doc.data() } as Session;
+                
+                // Ensure lastSeen is a valid Firestore Timestamp and is recent
+                if (session.lastSeen && typeof (session.lastSeen as any).toDate === 'function') {
+                    const lastSeenTime = (session.lastSeen as Timestamp).toDate().getTime();
+                    if (lastSeenTime > fiveMinutesAgo) {
+                        activeSessions.push(session);
+                    }
                 }
-            } finally {
-                setLoading(false);
+            });
+
+            setSessions(activeSessions);
+            setLoading(false);
+        }, (error) => {
+            if (process.env.NODE_ENV === 'development') {
+                console.error("Error fetching active sessions (you might need to create a Firestore index):", error);
             }
-        };
+            setLoading(false);
+        });
 
-        fetchSessions(); // initial fetch
-        const intervalId = setInterval(fetchSessions, 30 * 1000); // refetch every 30 seconds
-
-        return () => clearInterval(intervalId);
+        return () => unsubscribe();
     }, [firestore]);
 
     const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_placeholder')?.imageUrl || '';
@@ -429,10 +443,10 @@ function ActiveSessions() {
                                 </TableCell>
                                 <TableCell className="font-medium">{session.userName}</TableCell>
                                 <TableCell>
-                                    {session.loginTime ? format(session.loginTime.toDate(), 'p, dd/MM/yyyy', { locale: bn }) : '...'}
+                                    {session.loginTime && (session.loginTime as Timestamp).toDate ? format((session.loginTime as Timestamp).toDate(), 'p, dd/MM/yyyy', { locale: bn }) : '...'}
                                 </TableCell>
                                 <TableCell>
-                                    {session.lastSeen ? formatDistanceToNow(session.lastSeen.toDate(), { addSuffix: true, locale: bn }) : '...'}
+                                    {session.lastSeen && (session.lastSeen as Timestamp).toDate ? formatDistanceToNow((session.lastSeen as Timestamp).toDate(), { addSuffix: true, locale: bn }) : '...'}
                                 </TableCell>
                             </TableRow>
                          ))}
