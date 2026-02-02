@@ -324,7 +324,24 @@ export default function AddStudentPage() {
                 const workbook = XLSX.read(data, { type: 'binary', cellDates: true });
                 const sheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[sheetName];
-                const json = XLSX.utils.sheet_to_json(worksheet);
+                
+                // Robust header handling: read sheet as an array of arrays to trim headers
+                const sheetDataAsArray: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+                
+                if (sheetDataAsArray.length < 2) {
+                    toast({ variant: "destructive", title: "ফাইল খালি", description: "আপনার এক্সেল ফাইলটিতে কোনো ডেটা নেই।" });
+                    if(e.target) e.target.value = '';
+                    return;
+                }
+
+                const headers = sheetDataAsArray[0].map(h => String(h).trim());
+                const json = sheetDataAsArray.slice(1).map(row => {
+                    const obj: { [key: string]: any } = {};
+                    headers.forEach((header, index) => {
+                        obj[header] = row[index];
+                    });
+                    return obj;
+                });
 
                 const religionMap: { [key: string]: 'ইসলাম' | 'হিন্দু' | 'খ্রিষ্টান' } = {
                     'islam': 'ইসলাম', 'ইসলাম': 'ইসলাম',
@@ -400,31 +417,53 @@ export default function AddStudentPage() {
                 });
 
                 const validatedStudents: Omit<Student, 'id' | 'createdAt' | 'updatedAt'>[] = [];
-                const errors: string[] = [];
+                const errors: { row: number; issues: string[] }[] = [];
+                
+                const friendlyFieldNames: { [key: string]: string } = {
+                    'roll': 'রোল', 'class': 'শ্রেণি', 'name_bn': 'নাম (বাংলা)', 'name_en': 'নাম (ইংরেজি)',
+                    'f_name_bn': 'পিতার নাম (বাংলা)', 'f_name_en': 'পিতার নাম (ইংরেজি)', 'm_name_bn': 'মাতার নাম (বাংলা)',
+                    'm_name_en': 'মাতার নাম (ইংরেজি)', 'dob': 'জন্ম তারিখ', 'mobile': 'মোবাইল', 'gender': 'লিঙ্গ',
+                    'religion': 'ধর্ম', 'group': 'গ্রুপ', 'cur_addr.vill': 'বর্তমান গ্রাম', 'cur_addr.uni': 'বর্তমান ইউনিয়ন',
+                    'cur_addr.post': 'বর্তমান ডাকঘর', 'cur_addr.upz': 'বর্তমান উপজেলা', 'cur_addr.dist': 'বর্তমান জেলা',
+                    'per_addr.vill': 'স্থায়ী গ্রাম', 'per_addr.uni': 'স্থায়ী ইউনিয়ন', 'per_addr.post': 'স্থায়ী ডাকঘর',
+                    'per_addr.upz': 'স্থায়ী উপজেলা', 'per_addr.dist': 'স্থায়ী জেলা',
+                };
+
 
                 studentsToUpload.forEach((student, index) => {
                     const result = studentSchema.safeParse(student);
                     if (result.success) {
                         validatedStudents.push(result.data as any);
                     } else {
-                        const errorIssues = result.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join(', ');
-                        errors.push(`সারি ${index + 2}: ${errorIssues}`);
+                        const formattedIssues = result.error.issues.map(issue => {
+                            const path = issue.path.join('.');
+                            const fieldName = friendlyFieldNames[path] || path;
+                            return `${fieldName}: ${issue.message}`;
+                        });
+                        errors.push({ row: index + 2, issues: formattedIssues });
                     }
                 });
 
                 if (errors.length > 0) {
                     toast({
                         variant: 'destructive',
-                        title: 'ফাইল ভ্যালিডেশনে সমস্যা',
+                        title: `ফাইল ভ্যালিডেশনে ${errors.length}টি সারিতে সমস্যা পাওয়া গেছে`,
                         description: (
-                          <div>
-                            <p>ফাইলে কিছু ভুল আছে। প্রথম কয়েকটি ভুল:</p>
-                            <ul className="mt-2 list-disc list-inside">
-                              {errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
+                          <div className="max-h-60 overflow-y-auto text-xs">
+                            <p className="font-semibold mb-2">প্রথম কয়েকটি সারির ভুলের তালিকা:</p>
+                            <ul className="space-y-2">
+                              {errors.slice(0, 5).map((err) => (
+                                <li key={err.row} className="border-t pt-1">
+                                  <span className="font-bold">সারি #{err.row}</span>
+                                  <ul className="list-disc list-inside pl-3">
+                                    {err.issues.map((issue, i) => <li key={i}>{issue}</li>)}
+                                  </ul>
+                                </li>
+                              ))}
                             </ul>
                           </div>
                         ),
-                        duration: 12000,
+                        duration: 20000,
                     });
                     return;
                 }
