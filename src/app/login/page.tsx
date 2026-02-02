@@ -154,15 +154,21 @@ export default function LoginPage() {
           throw new Error('সিস্টেমটি বর্তমানে শুধুমাত্র প্রধান অ্যাডমিনের জন্য খোলা আছে।');
       }
 
-      // Find staff member
-      const staffQuery = query(collection(firestore, 'staff'), where('userId', '==', staffUserId.trim()));
-      const staffSnapshot = await getDocs(staffQuery);
+      // Find staff member (case-insensitive)
+      const staffCollectionRef = collection(firestore, 'staff');
+      const staffSnapshot = await getDocs(staffCollectionRef);
 
       if (staffSnapshot.empty) {
+          throw new Error("কোনো স্টাফ রেজিস্টার করা নেই।");
+      }
+      
+      const inputId = staffUserId.trim().toLowerCase();
+      const staffDoc = staffSnapshot.docs.find(doc => (doc.data().userId as string).toLowerCase() === inputId);
+
+      if (!staffDoc) {
           throw new Error("আপনার ইউজার আইডি সঠিক নয় অথবা রেজিস্টার করা নেই।");
       }
       
-      const staffDoc = staffSnapshot.docs[0];
       const staffMember = { id: staffDoc.id, ...staffDoc.data() } as Staff;
 
       if (staffMember.password !== staffPassword) {
