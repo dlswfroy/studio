@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -258,9 +257,9 @@ function AttendanceTaking() {
                 <div className="text-center p-6 bg-green-50 border border-green-200 rounded-md flex flex-col items-center gap-2">
                     <ShieldCheck className="w-8 h-8 text-green-600" />
                     <p className="font-semibold text-green-700">এই তারিখের হাজিরা ইতিমধ্যে নেওয়া হয়েছে।</p>
-                    {existingAttendance?.takenByName && (
-                      <p className="text-sm text-green-600">হাজিরা নিয়েছেন: <span className="font-bold">{existingAttendance.takenByName}</span></p>
-                    )}
+                    <p className="text-sm text-green-600">
+                        হাজিরা নিয়েছেন: <span className="font-bold">{existingAttendance?.takenByName || '(পূর্বের রেকর্ড)'}</span>
+                    </p>
                     <p className="text-sm text-green-600">আপনি রিপোর্ট সেকশন থেকে এই দিনের রিপোর্ট দেখতে পারেন।</p>
                 </div>
             );
