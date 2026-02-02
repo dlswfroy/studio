@@ -103,8 +103,8 @@ service cloud.firestore {
      * @principle Enforces read-only access for general users and write restrictions for administrators.
      */
     match /configs/{configId} {
-      allow get: if isVerifiedStaff();
-      allow list: if isVerifiedStaff();
+      allow get: if true;
+      allow list: if true;
       allow create: if isAdmin();
       allow update: if isAdmin() && resource != null;
       allow delete: if isAdmin() && resource != null;

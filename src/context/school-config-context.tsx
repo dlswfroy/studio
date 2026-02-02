@@ -19,7 +19,7 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    const configDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'schoolConfig', 'main') : null, [firestore]);
+    const configDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'configs', 'main') : null, [firestore]);
     const { data: firestoreConfig, isLoading: loading } = useDoc<SchoolConfig>(configDocRef);
 
     const [config, setLocalConfig] = useState<SchoolConfig>(initialSchoolConfig);
@@ -40,6 +40,10 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
         try {
             // Using a blocking setDoc here to wait for completion
             await setDoc(configDocRef, newConfigData, { merge: true });
+            toast({
+                title: "সফল হয়েছে",
+                description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
+            });
             // The local state will be updated automatically by the useDoc hook listener
             return true;
         } catch (error) {
