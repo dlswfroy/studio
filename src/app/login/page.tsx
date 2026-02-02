@@ -249,6 +249,7 @@ export default function LoginPage() {
         <div className="container mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Image
+                key={config.logo}
                 src={config.logo}
                 alt="School Logo"
                 width={56}

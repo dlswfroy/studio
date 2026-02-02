@@ -226,6 +226,7 @@ export function AppHeader() {
         {/* Logo and Name */}
         <Link href="/dashboard" className="flex items-center gap-3 mr-6">
           <Image
+            key={config.logo}
             src={config.logo}
             alt="School Logo"
             width={40}
