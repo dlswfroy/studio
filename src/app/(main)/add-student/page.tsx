@@ -81,6 +81,7 @@ const studentSchema = z.object({
   dob: z.string().min(1, 'জন্ম তারিখ আবশ্যক'),
   brn: z.string().optional(),
   mobile: z.string().min(11, '১১ সংখ্যার মোবাইল নম্বর দিন'),
+  s_mobile: z.string().optional(),
   f_nid: z.string().optional(),
   m_nid: z.string().optional(),
   gender: z.enum(['পুরুষ', 'মহিলা'], { required_error: 'লিঙ্গ নির্বাচন করুন' }),
@@ -129,6 +130,7 @@ export default function AddStudentPage() {
       dob: '',
       brn: '',
       mobile: '',
+      s_mobile: '',
       f_nid: '',
       m_nid: '',
       gender: undefined,
@@ -210,6 +212,7 @@ export default function AddStudentPage() {
       const studentDataForDb = {
         ...data,
         brn: data.brn || '',
+        s_mobile: data.s_mobile || '',
         f_nid: data.f_nid || '',
         m_nid: data.m_nid || '',
         photo: data.photo || studentPhotoPlaceholder,
@@ -264,6 +267,7 @@ export default function AddStudentPage() {
             ...data,
             photo: data.photo || studentPhotoPlaceholder,
             brn: data.brn || '',
+            s_mobile: data.s_mobile || '',
             f_nid: data.f_nid || '',
             m_nid: data.m_nid || '',
             updatedAt: serverTimestamp(),
@@ -325,7 +329,7 @@ export default function AddStudentPage() {
                 const religionMap: { [key: string]: 'ইসলাম' | 'হিন্দু' | 'খ্রিষ্টান' } = {
                     'islam': 'ইসলাম', 'ইসলাম': 'ইসলাম',
                     'hindu': 'হিন্দু', 'হিন্দু ধর্ম': 'হিন্দু',
-                    'christian': 'খ্রিষ্টান', 'খ্রিস্টান': 'খ্রিষ্টান',
+                    'christian': 'ख্রিষ্টান', 'খ্রিস্টান': 'খ্রিষ্টান',
                 };
                 const genderMap: { [key: string]: 'পুরুষ' | 'মহিলা' } = {
                     'male': 'পুরুষ', 'm': 'পুরুষ', 'পুরুষ': 'পুরুষ',
@@ -369,6 +373,7 @@ export default function AddStudentPage() {
                         dob: formattedDob,
                         brn: String(row['জন্ম নিবন্ধন নম্বর'] || ''),
                         mobile: String(row['মোবাইল'] || '').replace(/\s+/g, ''),
+                        s_mobile: String(row['শিক্ষার্থীর মোবাইল নম্বর'] || '').replace(/\s+/g, ''),
                         f_nid: String(row['পিতার NID'] || ''),
                         m_nid: String(row['মাতার NID'] || ''),
                         gender: genderMap[genderExcel],
@@ -492,7 +497,7 @@ export default function AddStudentPage() {
   };
 
   const handleDownloadSample = () => {
-      const headers = ['রোল', 'শ্রেণি', 'নাম (বাংলা)', 'নাম (ইংরেজি)', 'পিতার নাম (বাংলা)', 'পিতার নাম (ইংরেজি)', 'মাতার নাম (বাংলা)', 'মাতার নাম (ইংরেজি)', 'জন্ম তারিখ', 'জন্ম নিবন্ধন নম্বর', 'মোবাইল', 'পিতার NID', 'মাতার NID', 'লিঙ্গ', 'ধর্ম', 'গ্রুপ', 'বর্তমান গ্রাম', 'বর্তমান ইউনিয়ন', 'বর্তমান ডাকঘর', 'বর্তমান উপজেলা', 'বর্তমান জেলা', 'স্থায়ী গ্রাম', 'স্থায়ী ইউনিয়ন', 'স্থায়ী ডাকঘর', 'স্থায়ী উপজেলা', 'স্থায়ী জেলা'];
+      const headers = ['রোল', 'শ্রেণি', 'নাম (বাংলা)', 'নাম (ইংরেজি)', 'পিতার নাম (বাংলা)', 'পিতার নাম (ইংরেজি)', 'মাতার নাম (বাংলা)', 'মাতার নাম (ইংরেজি)', 'জন্ম তারিখ', 'জন্ম নিবন্ধন নম্বর', 'মোবাইল', 'শিক্ষার্থীর মোবাইল নম্বর', 'পিতার NID', 'মাতার NID', 'লিঙ্গ', 'ধর্ম', 'গ্রুপ', 'বর্তমান গ্রাম', 'বর্তমান ইউনিয়ন', 'বর্তমান ডাকঘর', 'বর্তমান উপজেলা', 'বর্তমান জেলা', 'স্থায়ী গ্রাম', 'স্থায়ী ইউনিয়ন', 'স্থায়ী ডাকঘর', 'স্থায়ী উপজেলা', 'স্থায়ী জেলা'];
       const ws = XLSX.utils.json_to_sheet([{}], { header: headers });
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "ছাত্র তালিকা");
@@ -608,7 +613,10 @@ export default function AddStudentPage() {
                             <FormItem><FormLabel>জন্ম নিবন্ধন নম্বর</FormLabel><FormControl><Input placeholder="জন্ম নিবন্ধন নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
                         <FormField control={form.control} name="mobile" render={({ field }) => (
-                            <FormItem><FormLabel>মোবাইল নম্বর</FormLabel><FormControl><Input placeholder="অভিভাবকের মোবাইল নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>মোবাইল নম্বর (অভিভাবক)</FormLabel><FormControl><Input placeholder="অভিভাবকের মোবাইল নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <FormField control={form.control} name="s_mobile" render={({ field }) => (
+                            <FormItem><FormLabel>শিক্ষার্থীর মোবাইল নম্বর</FormLabel><FormControl><Input placeholder="শিক্ষার্থীর মোবাইল (ঐচ্ছিক)" {...field} /></FormControl><FormMessage /></FormItem>
                         )}/>
                         <FormField control={form.control} name="f_nid" render={({ field }) => (
                             <FormItem><FormLabel>পিতার NID</FormLabel><FormControl><Input placeholder="পিতার জাতীয় পরিচয়পত্র নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
@@ -788,7 +796,10 @@ export default function AddStudentPage() {
                         <FormItem><FormLabel>জন্ম নিবন্ধন</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                     )}/>
                     <FormField control={editForm.control} name="mobile" render={({ field }) => (
-                        <FormItem><FormLabel>মোবাইল</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem><FormLabel>মোবাইল (অভিভাবক)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="s_mobile" render={({ field }) => (
+                        <FormItem><FormLabel>শিক্ষার্থীর মোবাইল</FormLabel><FormControl><Input placeholder="ঐচ্ছিক" {...field} /></FormControl><FormMessage /></FormItem>
                     )}/>
                     <FormField control={editForm.control} name="f_nid" render={({ field }) => (
                         <FormItem><FormLabel>পিতার NID</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
@@ -902,7 +913,8 @@ export default function AddStudentPage() {
                             <TableHead className="whitespace-nowrap">মাতার নাম (ইংরেজিতে)</TableHead>
                             <TableHead className="whitespace-nowrap">জন্ম তারিখ</TableHead>
                             <TableHead className="whitespace-nowrap">জন্ম নিবন্ধন নম্বর</TableHead>
-                            <TableHead className="whitespace-nowrap">মোবাইল</TableHead>
+                            <TableHead className="whitespace-nowrap">অভিভাবকের মোবাইল</TableHead>
+                            <TableHead className="whitespace-nowrap">শিক্ষার্থীর মোবাইল</TableHead>
                             <TableHead className="whitespace-nowrap">পিতার NID</TableHead>
                             <TableHead className="whitespace-nowrap">মাতার NID</TableHead>
                             <TableHead className="whitespace-nowrap">লিঙ্গ</TableHead>
@@ -924,14 +936,14 @@ export default function AddStudentPage() {
                     <TableBody>
                         {loadingStudents && (
                           <TableRow>
-                            <TableCell colSpan={29} className="h-24 text-center">
+                            <TableCell colSpan={30} className="h-24 text-center">
                               <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                             </TableCell>
                           </TableRow>
                         )}
                         {!loadingStudents && filteredStudents?.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={29} className="h-24 text-center text-muted-foreground">
+                            <TableCell colSpan={30} className="h-24 text-center text-muted-foreground">
                                 কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। নতুন শিক্ষার্থী যোগ করুন।
                             </TableCell>
                           </TableRow>
@@ -953,6 +965,7 @@ export default function AddStudentPage() {
                                 <TableCell className="whitespace-nowrap">{student.dob}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.brn}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.mobile}</TableCell>
+                                <TableCell className="whitespace-nowrap">{student.s_mobile}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.f_nid}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.m_nid}</TableCell>
                                 <TableCell className="whitespace-nowrap">{student.gender}</TableCell>

@@ -323,16 +323,17 @@ export default function StudentsPage() {
                       <TableHead>শ্রেণি</TableHead>
                       <TableHead>নাম</TableHead>
                       <TableHead>পিতার নাম</TableHead>
-                      <TableHead>মোবাইল</TableHead>
+                      <TableHead>অভিভাবকের মোবাইল</TableHead>
+                      <TableHead>শিক্ষার্থীর মোবাইল</TableHead>
                       <TableHead className="text-right">অ্যাকশন</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {isLoading ? (
-                        <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+                        <TableRow><TableCell colSpan={9} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
                     ) : filteredStudents.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                        <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                           কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি।
                         </TableCell>
                       </TableRow>
@@ -348,6 +349,7 @@ export default function StudentsPage() {
                            <TableCell>{student.name_bn}</TableCell>
                            <TableCell>{student.f_name_bn}</TableCell>
                            <TableCell>{student.mobile}</TableCell>
+                           <TableCell>{student.s_mobile}</TableCell>
                            <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
                                 <Button variant="ghost" size="icon" onClick={() => showPlaceholderToast('এডিট')}><Edit className="h-4 w-4" /></Button>

@@ -30,6 +30,7 @@ export type Student = {
   dob: string;
   brn: string;
   mobile: string;
+  s_mobile?: string;
   f_nid: string;
   m_nid: string;
   gender: 'পুরুষ' | 'মহিলা';
