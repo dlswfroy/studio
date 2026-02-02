@@ -91,14 +91,20 @@ function InstitutionSettings() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-        await setConfig(formData);
-        toast({
-          title: "সফল হয়েছে",
-          description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
-        });
+        const success = await setConfig(formData);
+        if (success) {
+            toast({
+              title: "সফল হয়েছে",
+              description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
+            });
+        }
     } catch(e) {
-        // Error is handled in context
         console.error(e);
+        toast({
+            variant: "destructive",
+            title: "ত্রুটি",
+            description: "একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।",
+        });
     } finally {
         setIsSaving(false);
     }

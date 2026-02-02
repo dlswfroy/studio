@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 
 interface SchoolConfigContextType {
     config: SchoolConfig;
-    setConfig: (config: Partial<SchoolConfig>) => Promise<void>;
+    setConfig: (config: Partial<SchoolConfig>) => Promise<boolean>;
     loading: boolean;
 }
 
@@ -33,18 +33,19 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     }, [firestoreConfig]);
 
 
-    const updateAndPersistConfig = async (newConfigData: Partial<SchoolConfig>) => {
+    const updateAndPersistConfig = async (newConfigData: Partial<SchoolConfig>): Promise<boolean> => {
         if (!configDocRef) {
             toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
-            return;
+            return false;
         };
         
         try {
-            // Write to Firestore first. The UI will update reactively via the useDoc hook.
             await setDoc(configDocRef, newConfigData, { merge: true });
+            return true;
         } catch (error) {
             console.error('Could not save school config to Firestore', error);
             toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ফায়ারস্টোরে তথ্য সেভ করতে সমস্যা হয়েছে।' });
+            return false;
         }
     };
     
