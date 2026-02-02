@@ -67,6 +67,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { sendSmsToGuardians, type SendSmsInput } from '@/ai/flows/send-sms-flow';
+import { useUserSession } from '@/context/user-session-context';
 
 
 const attendanceSchema = z.object({
@@ -95,22 +96,11 @@ const classOptions = [
 function AttendanceTaking() {
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'MM/dd/yyyy'));
-  const [currentUser, setCurrentUser] = useState<{ id: string; name: string; } | null>(null);
   const { toast } = useToast();
   const [isSendingSms, setIsSendingSms] = useState(false);
+  const { session } = useUserSession();
   
   const firestore = useFirestore();
-
-  useEffect(() => {
-    try {
-      const session = localStorage.getItem('userSession');
-      if (session) {
-        setCurrentUser(JSON.parse(session));
-      }
-    } catch (e) {
-      console.error("Failed to parse user session", e);
-    }
-  }, []);
 
   const holidaysQuery = useMemo(() => (firestore ? collection(firestore, 'holidays') : null), [firestore]);
   const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
@@ -243,7 +233,7 @@ function AttendanceTaking() {
         return;
     }
 
-    if (!currentUser) {
+    if (!session) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ব্যবহারকারীর সেশন খুঁজে পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।'});
         return;
     }
@@ -260,8 +250,8 @@ function AttendanceTaking() {
             classId: selectedClass,
             studentStatus: studentStatusMap,
             createdAt: serverTimestamp(),
-            takenById: currentUser.id,
-            takenByName: currentUser.name,
+            takenById: session.id,
+            takenByName: session.name,
         }, { merge: true });
 
         toast({
@@ -796,6 +786,7 @@ function AttendanceReport() {
 function AddHoliday() {
     const { toast } = useToast();
     const firestore = useFirestore();
+    const { session } = useUserSession();
     const [holidayDate, setHolidayDate] = useState<string>('');
     const [holidayReason, setHolidayReason] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -855,18 +846,20 @@ function AddHoliday() {
                 <CardDescription>সরকারি ছুটি ব্যতীত অন্য কোনো বিশেষ প্রয়োজনে ছুটি যোগ করুন। যোগ করা তারিখে হাজিরা গ্রহণ বন্ধ থাকবে।</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <DatePicker 
-                        placeholder="mm/dd/yyyy"
-                        value={holidayDate}
-                        onChange={setHolidayDate}
-                    />
-                    <Input placeholder="ছুটির কারণ" value={holidayReason} onChange={(e) => setHolidayReason(e.target.value)} />
-                    <Button onClick={handleAddHoliday} disabled={isSubmitting}>
-                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4"/>}
-                        ছুটি যোগ করুন
-                    </Button>
-                 </div>
+                 {session?.role === 'admin' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <DatePicker 
+                            placeholder="mm/dd/yyyy"
+                            value={holidayDate}
+                            onChange={setHolidayDate}
+                        />
+                        <Input placeholder="ছুটির কারণ" value={holidayReason} onChange={(e) => setHolidayReason(e.target.value)} />
+                        <Button onClick={handleAddHoliday} disabled={isSubmitting}>
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4"/>}
+                            ছুটি যোগ করুন
+                        </Button>
+                    </div>
+                 )}
                  <div className="mt-6">
                     <h4 className="font-semibold mb-2">যোগ করা ছুটির তালিকা</h4>
                      <div className="overflow-x-auto rounded-lg border">
@@ -887,21 +880,23 @@ function AddHoliday() {
                                             <TableCell>{format(new Date(h.date), 'dd MMMM, yyyy', {locale: bn})}</TableCell>
                                             <TableCell>{h.reason}</TableCell>
                                             <TableCell className="text-right">
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent>
-                                                        <AlertDialogHeader>
-                                                        <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
-                                                        <AlertDialogDescription>এই ছুটির রেকর্ডটি স্থায়ীভাবে মুছে যাবে।</AlertDialogDescription>
-                                                        </AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                        <AlertDialogCancel>বাতিল</AlertDialogCancel>
-                                                        <AlertDialogAction onClick={() => handleDeleteHoliday(h.id)}>মুছে ফেলুন</AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
+                                                {session?.role === 'admin' && (
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent>
+                                                            <AlertDialogHeader>
+                                                            <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                            <AlertDialogDescription>এই ছুটির রেকর্ডটি স্থায়ীভাবে মুছে যাবে।</AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleDeleteHoliday(h.id)}>মুছে ফেলুন</AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))

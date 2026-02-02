@@ -2,11 +2,14 @@
 
 import { SchoolConfigProvider } from '@/context/school-config-context';
 import { FirebaseClientProvider } from '@/firebase';
+import { UserSessionProvider } from '@/context/user-session-context';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SchoolConfigProvider>
-      <FirebaseClientProvider>{children}</FirebaseClientProvider>
+      <UserSessionProvider>
+        <FirebaseClientProvider>{children}</FirebaseClientProvider>
+      </UserSessionProvider>
     </SchoolConfigProvider>
   );
 }

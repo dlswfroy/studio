@@ -91,7 +91,8 @@ export default function LoginPage() {
               id: SUPER_ADMIN_ID,
               name: 'প্রধান অ্যাডমিন',
               permissions: allPermissions,
-              photo: ''
+              photo: '',
+              role: 'admin' as const,
           };
           localStorage.setItem('userSession', JSON.stringify(adminSession));
 
@@ -118,7 +119,8 @@ export default function LoginPage() {
                   id: systemConfig.adminId,
                   name: 'প্রধান অ্যাডমিন',
                   permissions: allPermissions,
-                  photo: ''
+                  photo: '',
+                  role: 'admin' as const,
                };
                localStorage.setItem('userSession', JSON.stringify(adminSession));
                
@@ -210,7 +212,8 @@ export default function LoginPage() {
           id: staffMember.id,
           name: staffMember.name,
           permissions: staffMember.permissions || [],
-          photo: staffMember.photo || ''
+          photo: staffMember.photo || '',
+          role: 'teacher' as const,
       };
       localStorage.setItem('userSession', JSON.stringify(userSession));
 

@@ -42,6 +42,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useFirestore } from '@/firebase';
 import { doc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { useUserSession } from '@/context/user-session-context';
 
 
 const navItems = [
@@ -93,71 +94,51 @@ function AppHeaderSkeleton() {
 }
 
 export function AppHeader() {
-  const [isClient, setIsClient] = useState(false);
-  const [userPermissions, setUserPermissions] = useState<string[] | null>(null);
-  const [userName, setUserName] = useState<string | null>(null);
-  const [userPhoto, setUserPhoto] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-
+  const { session, isLoading } = useUserSession();
   const pathname = usePathname();
   const router = useRouter();
   const { config } = useSchoolConfig();
   const firestore = useFirestore();
 
   useEffect(() => {
-    setIsClient(true);
-    try {
-        const session = localStorage.getItem('userSession');
-        if (session) {
-            const userData = JSON.parse(session);
-            setUserPermissions(userData.permissions || []);
-            setUserName(userData.name || null);
-            setUserPhoto(userData.photo || null);
-            setSessionId(userData.id || null);
-        } else if (pathname !== '/login') {
-            router.push('/login');
-        }
-    } catch (e) {
-        console.error("Failed to parse user session", e);
-        if (pathname !== '/login') {
-            router.push('/login');
-        }
+    if (isLoading) return;
+
+    if (!session && pathname !== '/login') {
+      router.push('/login');
     }
-  }, [pathname, router]);
 
-  useEffect(() => {
-    if (!firestore || !sessionId) return;
-
-    // Heartbeat interval to keep the session alive
-    const intervalId = setInterval(() => {
-      const sessionRef = doc(firestore, 'sessions', sessionId);
-      updateDoc(sessionRef, { lastSeen: serverTimestamp() }).catch(err => {
-        if (process.env.NODE_ENV === 'development') {
-            console.warn("Heartbeat failed (session might have ended):", err.message);
+    if (session) {
+      // Heartbeat interval to keep the session alive
+      const intervalId = setInterval(() => {
+        if (firestore && session.id) {
+          const sessionRef = doc(firestore, 'sessions', session.id);
+          updateDoc(sessionRef, { lastSeen: serverTimestamp() }).catch(err => {
+            if (process.env.NODE_ENV === 'development') {
+                console.warn("Heartbeat failed (session might have ended):", err.message);
+            }
+          });
         }
-      });
-    }, 1 * 60 * 1000); // every 1 minute
+      }, 1 * 60 * 1000); // every 1 minute
 
-    // Best-effort cleanup on tab close
-    const handleBeforeUnload = () => {
-      if (firestore && sessionId) {
-        const sessionRef = doc(firestore, 'sessions', sessionId);
-        deleteDoc(sessionRef);
-      }
-    };
+      // Best-effort cleanup on tab close
+      const handleBeforeUnload = () => {
+        if (firestore && session.id) {
+          const sessionRef = doc(firestore, 'sessions', session.id);
+          deleteDoc(sessionRef);
+        }
+      };
+      window.addEventListener('beforeunload', handleBeforeUnload);
 
-    window.addEventListener('beforeunload', handleBeforeUnload);
-
-    return () => {
-      clearInterval(intervalId);
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [firestore, sessionId]);
-
+      return () => {
+        clearInterval(intervalId);
+        window.removeEventListener('beforeunload', handleBeforeUnload);
+      };
+    }
+  }, [session, isLoading, firestore, pathname, router]);
 
   const handleLogout = async () => {
-    if (firestore && sessionId) {
-        const sessionRef = doc(firestore, 'sessions', sessionId);
+    if (firestore && session?.id) {
+        const sessionRef = doc(firestore, 'sessions', session.id);
         try {
             await deleteDoc(sessionRef);
         } catch (error) {
@@ -167,7 +148,6 @@ export function AppHeader() {
 
     localStorage.removeItem('userSession');
     
-    // Also sign out from Firebase Auth if a user happened to be logged in
     const auth = getAuth();
     if (auth.currentUser) {
         signOut(auth);
@@ -177,14 +157,14 @@ export function AppHeader() {
   };
 
   const visibleNavItems = useMemo(() => {
-    if (!userPermissions) return [];
-    return navItems.filter(item => userPermissions.includes(item.label));
-  }, [userPermissions]);
+    if (!session) return [];
+    return navItems.filter(item => session.permissions.includes(item.label));
+  }, [session]);
 
   const primaryNavItems = visibleNavItems.slice(0, 5);
   const secondaryNavItems = visibleNavItems.slice(5);
 
-  if (!isClient || !userPermissions) {
+  if (isLoading || !session) {
     return <AppHeaderSkeleton />;
   }
 
@@ -218,16 +198,16 @@ export function AppHeader() {
                   ))}
                 </nav>
                 <div className="mt-auto border-t pt-2">
-                    {userName && (
+                    {session.name && (
                         <div className="flex items-center gap-3 p-2 mb-2">
                             <Avatar className="h-9 w-9">
-                                <AvatarImage src={userPhoto || ''} alt={userName} />
+                                <AvatarImage src={session.photo || ''} alt={session.name} />
                                 <AvatarFallback>
                                     <User className="h-5 w-5" />
                                 </AvatarFallback>
                             </Avatar>
                             <div>
-                                <p className="text-sm font-semibold">{userName}</p>
+                                <p className="text-sm font-semibold">{session.name}</p>
                                 <p className="text-xs text-muted-foreground">লগইন করা আছে</p>
                             </div>
                         </div>
@@ -287,15 +267,15 @@ export function AppHeader() {
 
         {/* User profile and Logout Button */}
         <div className="hidden md:flex items-center ml-auto gap-4">
-            {userName && (
+            {session.name && (
                 <div className="flex items-center gap-2">
                     <Avatar className="h-8 w-8">
-                        <AvatarImage src={userPhoto || ''} alt={userName} />
+                        <AvatarImage src={session.photo || ''} alt={session.name} />
                         <AvatarFallback>
                             <User className="h-4 w-4" />
                         </AvatarFallback>
                     </Avatar>
-                    <span className="text-sm font-medium text-foreground">{userName}</span>
+                    <span className="text-sm font-medium text-foreground">{session.name}</span>
                 </div>
             )}
             <Button onClick={handleLogout} variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10">

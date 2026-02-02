@@ -59,12 +59,14 @@ import { Switch } from '@/components/ui/switch';
 import { useSchoolConfig } from '@/context/school-config-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
+import { useUserSession } from '@/context/user-session-context';
 
 
 function InstitutionSettings() {
   const { config, setConfig } = useSchoolConfig();
   const [formData, setFormData] = useState<SchoolConfig>(config);
   const { toast } = useToast();
+  const { session } = useUserSession();
 
   useEffect(() => {
     setFormData(config);
@@ -105,25 +107,31 @@ function InstitutionSettings() {
               className="h-32 w-32 rounded-lg border-2 border-dashed bg-muted object-contain p-1"
               data-ai-hint="school logo"
             />
-            <Label htmlFor="logoInput" className="cursor-pointer text-sm text-primary hover:underline">লোগো পরিবর্তন করুন</Label>
-            <Input id="logoInput" type="file" onChange={handleLogoChange} className="hidden" accept="image/*" />
+            {session?.role === 'admin' && (
+              <>
+                <Label htmlFor="logoInput" className="cursor-pointer text-sm text-primary hover:underline">লোগো পরিবর্তন করুন</Label>
+                <Input id="logoInput" type="file" onChange={handleLogoChange} className="hidden" accept="image/*" />
+              </>
+            )}
         </div>
         <div className="md:col-span-2 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><Label>প্রতিষ্ঠানের নাম</Label><Input name="name" value={formData.name} onChange={handleInputChange} /></div>
-            <div><Label> স্থাপিত</Label><Input name="established" value={formData.established} onChange={handleInputChange} /></div>
+            <div><Label>প্রতিষ্ঠানের নাম</Label><Input name="name" value={formData.name} onChange={handleInputChange} disabled={session?.role !== 'admin'} /></div>
+            <div><Label> স্থাপিত</Label><Input name="established" value={formData.established} onChange={handleInputChange} disabled={session?.role !== 'admin'} /></div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div><Label>EIIN নম্বর</Label><Input name="eiin" value={formData.eiin} onChange={handleInputChange} /></div>
-            <div><Label>প্রতিষ্ঠান কোড</Label><Input name="code" value={formData.code} onChange={handleInputChange} /></div>
+            <div><Label>EIIN নম্বর</Label><Input name="eiin" value={formData.eiin} onChange={handleInputChange} disabled={session?.role !== 'admin'} /></div>
+            <div><Label>প্রতিষ্ঠান কোড</Label><Input name="code" value={formData.code} onChange={handleInputChange} disabled={session?.role !== 'admin'} /></div>
           </div>
-           <div><Label>ঠিকানা</Label><Input name="addr" value={formData.addr} onChange={handleInputChange} /></div>
-           <div><Label>মোবাইল নং</Label><Input name="mobile" value={formData.mobile} onChange={handleInputChange} /></div>
+           <div><Label>ঠিকানা</Label><Input name="addr" value={formData.addr} onChange={handleInputChange} disabled={session?.role !== 'admin'} /></div>
+           <div><Label>মোবাইল নং</Label><Input name="mobile" value={formData.mobile} onChange={handleInputChange} disabled={session?.role !== 'admin'} /></div>
         </div>
       </div>
-      <div className="flex justify-end">
-          <Button onClick={handleSave}><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
-      </div>
+      {session?.role === 'admin' && (
+        <div className="flex justify-end">
+            <Button onClick={handleSave}><Save className="mr-2 h-4 w-4" /> তথ্য সেভ করুন</Button>
+        </div>
+      )}
     </CardContent>
   );
 }
@@ -455,6 +463,29 @@ function ActiveSessions() {
 
 
 export default function SettingsPage() {
+    const { session, isLoading } = useUserSession();
+
+    if (isLoading) {
+        return (
+            <div className="flex h-full w-full items-center justify-center">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+            </div>
+        );
+    }
+    
+    if (session?.role !== 'admin') {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-destructive">অ্যাক্সেস নেই</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p>এই পাতাটি দেখার জন্য আপনার অনুমতি নেই।</p>
+                </CardContent>
+            </Card>
+        )
+    }
+
   return (
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">সফটওয়্যার সেটিং ও নিয়ন্ত্রণ</h2>

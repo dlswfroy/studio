@@ -52,6 +52,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog"
+import { useUserSession } from '@/context/user-session-context';
 
 
 // Zod schema for validation
@@ -75,6 +76,7 @@ export default function StaffPage() {
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editPhotoPreview, setEditPhotoPreview] = useState<string | null>(null);
+  const { session, isLoading: isSessionLoading } = useUserSession();
 
 
   const firestore = useFirestore();
@@ -250,6 +252,23 @@ export default function StaffPage() {
     setEditingStaff(staff);
     setEditPhotoPreview(staff.photo || null);
     setIsEditDialogOpen(true);
+  }
+
+  if (isSessionLoading) {
+    return <div className="flex items-center justify-center p-6"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  }
+
+  if (session?.role !== 'admin') {
+      return (
+          <Card>
+              <CardHeader>
+                  <CardTitle className="text-destructive">অ্যাক্সেস নেই</CardTitle>
+              </CardHeader>
+              <CardContent>
+                  <p>এই পাতাটি দেখার জন্য আপনার অনুমতি নেই।</p>
+              </CardContent>
+          </Card>
+      )
   }
 
   return (

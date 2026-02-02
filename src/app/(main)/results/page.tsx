@@ -64,6 +64,7 @@ import {
 import { useSchoolConfig } from '@/context/school-config-context';
 import { format } from 'date-fns';
 import { Form } from '@/components/ui/form';
+import { useUserSession } from '@/context/user-session-context';
 
 const subjectTotalMarks: { [key: string]: number } = {
   'বাংলা প্রথম': 100,
@@ -634,6 +635,7 @@ function ResultsView() {
     const { toast } = useToast();
     const firestore = useFirestore();
     const { config: schoolConfig } = useSchoolConfig();
+    const { session } = useUserSession();
 
     const [selectedClass, setSelectedClass] = useState('');
     const [selectedGroup, setSelectedGroup] = useState('');
@@ -919,22 +921,26 @@ function ResultsView() {
                                       <TableCell className="font-bold text-center">{res.meritPosition}</TableCell>
                                       <TableCell className="text-right">
                                           <div className="flex justify-end gap-2">
-                                              <Button variant="ghost" size="icon" onClick={() => handleEditClick(res)}><Edit className="h-4 w-4" /></Button>
-                                              <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
-                                                        <AlertDialogDescription>এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে এই ছাত্রের সম্পূর্ণ ফলাফল মুছে ফেলবে।</AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>বাতিল</AlertDialogCancel>
-                                                        <AlertDialogAction onClick={() => handleDeleteResult(res.id)}>মুছে ফেলুন</AlertDialogAction>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                              </AlertDialog>
+                                              {session?.role === 'admin' && (
+                                                  <>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleEditClick(res)}><Edit className="h-4 w-4" /></Button>
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent>
+                                                            <AlertDialogHeader>
+                                                                <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                                <AlertDialogDescription>এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে এই ছাত্রের সম্পূর্ণ ফলাফল মুছে ফেলবে।</AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                                <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                                <AlertDialogAction onClick={() => handleDeleteResult(res.id)}>মুছে ফেলুন</AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                  </>
+                                              )}
                                               <Button variant="outline" size="sm" onClick={() => handlePrintMarksheet(res)}><FileDown className="mr-1 h-3 w-3"/>মার্কশিট</Button>
                                           </div>
                                       </TableCell>
@@ -1419,13 +1425,23 @@ function MarksheetPrint() {
 
 
 export default function ResultsPage() {
+  const { session, isLoading } = useUserSession();
+
+  if (isLoading) {
+    return (
+        <div className="flex h-full w-full items-center justify-center">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">ফলাফল ম্যানেজমেন্ট</h2>
       <Tabs defaultValue="view-results" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
-          <TabsTrigger value="entry-junior"><PencilLine className="mr-2" />নম্বর ইনপুট (৬ষ্ঠ-৮ম)</TabsTrigger>
-          <TabsTrigger value="entry-senior"><PencilLine className="mr-2" />নম্বর ইনপুট (৯ম-১০ম)</TabsTrigger>
+          <TabsTrigger value="entry-junior" disabled={session?.role !== 'admin'}><PencilLine className="mr-2" />নম্বর ইনপুট (৬ষ্ঠ-৮ম)</TabsTrigger>
+          <TabsTrigger value="entry-senior" disabled={session?.role !== 'admin'}><PencilLine className="mr-2" />নম্বর ইনপুট (৯ম-১০ম)</TabsTrigger>
           <TabsTrigger value="view-results"><Award className="mr-2" />ফলাফল দেখুন</TabsTrigger>
           <TabsTrigger value="print-marksheet"><Printer className="mr-2" />মার্কশিট প্রিন্ট</TabsTrigger>
         </TabsList>

@@ -62,6 +62,7 @@ import {
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useSchoolConfig } from '@/context/school-config-context';
+import { useUserSession } from '@/context/user-session-context';
 
 
 // Schema for the collection form
@@ -96,6 +97,7 @@ const classOptions = [
 export default function AccountsPage() {
   const { toast } = useToast();
   const { config } = useSchoolConfig();
+  const { session } = useUserSession();
   const [searchClass, setSearchClass] = useState('');
   const [searchRoll, setSearchRoll] = useState('');
   const [studentName, setStudentName] = useState('');
@@ -698,22 +700,26 @@ export default function AccountsPage() {
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
                                             <Button variant="outline" size="sm" onClick={() => handleReceiptClick(item)}><Printer className="mr-1 h-3 w-3" />রসিদ</Button>
-                                            <Button variant="ghost" size="icon" onClick={() => handleEditClick(item)}><Edit className="h-4 w-4" /></Button>
-                                            <AlertDialog>
-                                              <AlertDialogTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                              </AlertDialogTrigger>
-                                              <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                  <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
-                                                  <AlertDialogDescription>এই কাজটি ফিরিয়ে আনা যাবে না। এই আদায়ের রেকর্ডটি স্থায়ীভাবে মুছে যাবে।</AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                  <AlertDialogCancel>বাতিল</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteCollection(item.id)}>মুছে ফেলুন</AlertDialogAction>
-                                                </AlertDialogFooter>
-                                              </AlertDialogContent>
-                                            </AlertDialog>
+                                            {session?.role === 'admin' && (
+                                                <>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleEditClick(item)}><Edit className="h-4 w-4" /></Button>
+                                                    <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="ghost" size="icon" className="text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                        <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                        <AlertDialogDescription>এই কাজটি ফিরিয়ে আনা যাবে না। এই আদায়ের রেকর্ডটি স্থায়ীভাবে মুছে যাবে।</AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                        <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleDeleteCollection(item.id)}>মুছে ফেলুন</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                    </AlertDialog>
+                                                </>
+                                            )}
                                         </div>
                                     </TableCell>
                                 </TableRow>

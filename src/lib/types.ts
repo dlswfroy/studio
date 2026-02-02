@@ -145,3 +145,11 @@ export type Session = {
   loginTime: Timestamp | FieldValue;
   lastSeen: Timestamp | FieldValue;
 };
+
+export interface UserSession {
+    id: string;
+    name: string;
+    permissions: string[];
+    photo: string;
+    role: 'admin' | 'teacher';
+}

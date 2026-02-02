@@ -58,6 +58,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog"
+import { useUserSession } from '@/context/user-session-context';
 
 
 // Zod schema for validation
@@ -95,6 +96,7 @@ const studentSchema = z.object({
 
 export default function AddStudentPage() {
   const { toast } = useToast();
+  const { session } = useUserSession();
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isSameAddress, setIsSameAddress] = useState(false);
   const [selectedClassFilter, setSelectedClassFilter] = useState('all');
@@ -1024,30 +1026,34 @@ export default function AddStudentPage() {
                                 <TableCell className="whitespace-nowrap">{student.per_addr.dist}</TableCell>
                                 <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
-                                    <Button variant="ghost" size="icon" onClick={() => handleEditClick(student)}>
-                                        <Edit className="h-4 w-4" />
-                                    </Button>
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
-                                          <Trash2 className="h-4 w-4" />
-                                        </Button>
-                                      </AlertDialogTrigger>
-                                      <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                          <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
-                                          <AlertDialogDescription>
-                                            এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে শিক্ষার্থীর সকল তথ্য স্থায়ীভাবে মুছে ফেলবে।
-                                          </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                          <AlertDialogCancel>বাতিল</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => handleDeleteStudent(student.id)}>
-                                            মুছে ফেলুন
-                                          </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
+                                    {session?.role === 'admin' && (
+                                        <>
+                                            <Button variant="ghost" size="icon" onClick={() => handleEditClick(student)}>
+                                                <Edit className="h-4 w-4" />
+                                            </Button>
+                                            <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                                                <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    এই কাজটি ফিরিয়ে আনা যাবে না। এটি ডাটাবেজ থেকে শিক্ষার্থীর সকল তথ্য স্থায়ীভাবে মুছে ফেলবে।
+                                                </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleDeleteStudent(student.id)}>
+                                                    মুছে ফেলুন
+                                                </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                            </AlertDialog>
+                                        </>
+                                    )}
                                 </div>
                                 </TableCell>
                             </TableRow>
