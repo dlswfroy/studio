@@ -26,23 +26,29 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  
+  const SUPER_ADMIN_EMAIL = 'dlswf.roy@gmail.com';
 
   useEffect(() => {
+    // Clear any previous session on page load to ensure a clean login.
     try {
       localStorage.removeItem('userSession');
     } catch (error) {
       console.error("Could not access localStorage to clear user session", error);
-    } finally {
-        setIsLoading(false);
     }
-  }, []);
+    // Check if auth is ready. If a user is already logged in, sign them out.
+    if (auth && auth.currentUser) {
+        auth.signOut();
+    }
+    setIsLoading(false);
+  }, [auth]);
 
   const handleLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     setIsLoggingIn(true);
 
     if (!firestore || !auth) {
-      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ বা প্রমাণীকরণ পরিষেবা লোড করা যায়নি।' });
+      toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ বা প্রমাণীকরণ পরিষেবা প্রস্তুত নয়।' });
       setIsLoggingIn(false);
       return;
     }
@@ -59,47 +65,42 @@ export default function LoginPage() {
         const configDocRef = doc(firestore, 'systemConfig', 'main');
         const configDoc = await getDoc(configDocRef);
 
-        // SCENARIO 1: System is NOT configured yet. Bootstrap mode.
+        // SCENARIO 1: System is NOT configured. Bootstrap mode.
         if (!configDoc.exists()) {
-            const superAdminEmail = 'dlswf.roy@gmail.com';
-            
-            if (userEmail !== superAdminEmail) {
+            if (userEmail !== SUPER_ADMIN_EMAIL) {
                 throw new Error("সফটওয়্যারটি এখনো সেটআপ করা হয়নি। অনুগ্রহ করে প্রধান অ্যাডমিনের সাথে যোগাযোগ করুন।");
             }
             
             // This is the designated super admin on a fresh install.
             try {
-                // Try to sign in first. Maybe the auth user was created but config doc was deleted.
-                await signInWithEmailAndPassword(auth, email, password);
-                toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
-                // Ensure config exists now
-                await setDoc(configDocRef, { adminEmail: superAdminEmail, isLocked: false }, { merge: true });
-                localStorage.removeItem('userSession');
-                router.push('/dashboard');
+                // Try to sign in first. Maybe the auth user exists but config doc was deleted.
+                await signInWithEmailAndPassword(auth, userEmail, password);
             } catch (signInError: any) {
                 // If user does not exist, create them. This is the first-ever login.
-                if (signInError.code === 'auth/user-not-found') {
-                    await createUserWithEmailAndPassword(auth, email, password);
-                    await setDoc(configDocRef, { adminEmail: superAdminEmail, isLocked: false });
-                    toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট তৈরি ও লগইন সফল হয়েছে!" });
-                    localStorage.removeItem('userSession');
-                    router.push('/dashboard');
+                if (signInError.code === 'auth/user-not-found' || signInError.code === 'auth/invalid-credential') {
+                    await createUserWithEmailAndPassword(auth, userEmail, password);
                 } else {
-                    // For other sign-in errors (e.g., wrong password), re-throw them.
+                    // For other sign-in errors (e.g., wrong password for an existing auth user), re-throw them.
                     throw signInError;
                 }
             }
-            return; // End of bootstrap logic
+
+            // By now, the super admin auth user exists and is signed in. Create the config.
+            await setDoc(configDocRef, { adminEmail: SUPER_ADMIN_EMAIL, isLocked: false });
+            toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট সেটআপ ও লগইন সফল হয়েছে!" });
+            localStorage.removeItem('userSession');
+            router.push('/dashboard');
+            return;
         }
         
         // SCENARIO 2: System is configured. Normal login flow.
         const systemConfig = configDoc.data() as SystemConfig;
         const adminEmail = systemConfig.adminEmail?.trim().toLowerCase();
-
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        
+        const userCredential = await signInWithEmailAndPassword(auth, userEmail, password);
         const user = userCredential.user;
 
-        // Is the logged-in user the admin?
+        // Check if the logged-in user is the admin.
         if (userEmail === adminEmail) {
             toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
             localStorage.removeItem('userSession');
@@ -153,8 +154,11 @@ export default function LoginPage() {
                 case 'auth/network-request-failed':
                     description = 'নেটওয়ার্ক সমস্যা। আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন।';
                     break;
+                case 'auth/user-not-found':
+                     description = 'এই ইমেল দিয়ে কোনো অ্যাকাউন্ট রেজিস্টার করা নেই।';
+                     break;
                 default:
-                    description = error.message; // Use Firebase's message
+                    description = error.message; // Use Firebase's message or our custom one
                     break;
             }
         } else {
