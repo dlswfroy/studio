@@ -93,6 +93,8 @@ export type Attendance = {
   classId: string;
   studentStatus: { [studentId: string]: 'present' | 'absent' };
   createdAt?: Timestamp | FieldValue;
+  takenById?: string;
+  takenByName?: string;
 };
 
 export type AttendanceLog = {

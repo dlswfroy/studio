@@ -94,9 +94,21 @@ const classOptions = [
 function AttendanceTaking() {
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'MM/dd/yyyy'));
+  const [currentUser, setCurrentUser] = useState<{ id: string; name: string; } | null>(null);
   const { toast } = useToast();
   
   const firestore = useFirestore();
+
+  useEffect(() => {
+    try {
+      const session = localStorage.getItem('userSession');
+      if (session) {
+        setCurrentUser(JSON.parse(session));
+      }
+    } catch (e) {
+      console.error("Failed to parse user session", e);
+    }
+  }, []);
 
   const holidaysQuery = useMemo(() => (firestore ? collection(firestore, 'holidays') : null), [firestore]);
   const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
@@ -196,6 +208,11 @@ function AttendanceTaking() {
         return;
     }
 
+    if (!currentUser) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ব্যবহারকারীর সেশন খুঁজে পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।'});
+        return;
+    }
+
     const studentStatusMap: { [studentId: string]: 'present' | 'absent' } = {};
     data.students.forEach(student => {
         studentStatusMap[student.id] = student.status;
@@ -208,6 +225,8 @@ function AttendanceTaking() {
             classId: selectedClass,
             studentStatus: studentStatusMap,
             createdAt: serverTimestamp(),
+            takenById: currentUser.id,
+            takenByName: currentUser.name,
         }, { merge: true });
 
         toast({
@@ -239,6 +258,9 @@ function AttendanceTaking() {
                 <div className="text-center p-6 bg-green-50 border border-green-200 rounded-md flex flex-col items-center gap-2">
                     <ShieldCheck className="w-8 h-8 text-green-600" />
                     <p className="font-semibold text-green-700">এই তারিখের হাজিরা ইতিমধ্যে নেওয়া হয়েছে।</p>
+                    {existingAttendance?.takenByName && (
+                      <p className="text-sm text-green-600">হাজিরা নিয়েছেন: <span className="font-bold">{existingAttendance.takenByName}</span></p>
+                    )}
                     <p className="text-sm text-green-600">আপনি রিপোর্ট সেকশন থেকে এই দিনের রিপোর্ট দেখতে পারেন।</p>
                 </div>
             );
