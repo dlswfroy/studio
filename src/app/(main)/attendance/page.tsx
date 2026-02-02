@@ -386,6 +386,117 @@ function AttendanceTaking() {
   );
 }
 
+function DailyAbsenteeList() {
+  const { toast } = useToast();
+  const firestore = useFirestore();
+  const [selectedClass, setSelectedClass] = useState<string>('');
+  const [absentStudents, setAbsentStudents] = useState<Student[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const studentsQuery = useMemo(() => (firestore ? collection(firestore, 'students') : null), [firestore]);
+  const { data: allStudents, loading: loadingStudents } = useCollection<Student>(studentsQuery);
+
+  const today = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+  const attendanceQuery = useMemo(() => (
+    firestore ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null
+  ), [firestore, today]);
+  const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
+
+  useEffect(() => {
+    if (!selectedClass) {
+      setAbsentStudents([]);
+      return;
+    }
+    if (loadingStudents || loadingAttendance) {
+      setIsLoading(true);
+      return;
+    }
+
+    setIsLoading(true);
+    
+    const studentsInClass = allStudents?.filter(s => s.class === selectedClass) || [];
+    const attendanceRecord = todaysAttendance?.find(a => a.classId === selectedClass);
+
+    if (attendanceRecord) {
+      const absentIds = Object.keys(attendanceRecord.studentStatus).filter(
+        studentId => attendanceRecord.studentStatus[studentId] === 'absent'
+      );
+      const absentees = studentsInClass.filter(student => absentIds.includes(student.id))
+        .sort((a,b) => parseInt(a.roll) - parseInt(b.roll));
+      setAbsentStudents(absentees);
+    } else {
+      setAbsentStudents([]); // No attendance record for this class today
+    }
+    
+    setIsLoading(false);
+  }, [selectedClass, allStudents, todaysAttendance, loadingStudents, loadingAttendance]);
+
+  const showPlaceholderToast = (featureName: string) => {
+    toast({
+      title: 'শীঘ্রই আসছে!',
+      description: `${featureName} ফিচারটি এখনো নির্মাণাধীন।`,
+    });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>শ্রেণিভিত্তিক আজকের অনুপস্থিত তালিকা</CardTitle>
+        <CardDescription>যেকোনো শ্রেণির আজকের অনুপস্থিত শিক্ষার্থীদের তালিকা দেখুন এবং তাদের অভিভাবকদের মেসেজ পাঠান।</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Select onValueChange={setSelectedClass} value={selectedClass}>
+          <SelectTrigger className="md:w-1/4">
+            <SelectValue placeholder="একটি শ্রেণি নির্বাচন করুন" />
+          </SelectTrigger>
+          <SelectContent>
+            {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        
+        <div className="overflow-x-auto rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>রোল</TableHead>
+                <TableHead>শিক্ষার্থীর নাম</TableHead>
+                <TableHead>অভিভাবকের মোবাইল</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow><TableCell colSpan={3} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow>
+              ) : absentStudents.length > 0 ? (
+                absentStudents.map(student => (
+                  <TableRow key={student.id}>
+                    <TableCell>{student.roll}</TableCell>
+                    <TableCell>{student.name_bn}</TableCell>
+                    <TableCell>{student.mobile}</TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
+                    {selectedClass ? 'আজ এই শ্রেণির হাজিরা নেওয়া হয়নি অথবা সবাই উপস্থিত।' : 'অনুগ্রহ করে একটি শ্রেণি নির্বাচন করুন।'}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+      {selectedClass && absentStudents.length > 0 && (
+        <CardFooter>
+          <Button variant="destructive" onClick={() => showPlaceholderToast('SMS পাঠানো')}>
+            <Send className="mr-2 h-4 w-4" /> {absentStudents.length} জন অনুপস্থিতকে SMS পাঠান
+          </Button>
+        </CardFooter>
+      )}
+    </Card>
+  );
+}
+
+
 interface ReportData {
     id: string;
     roll: string;
@@ -702,6 +813,7 @@ export default function AttendancePage() {
             <AttendanceTaking />
         </TabsContent>
         <TabsContent value="report" className="space-y-6">
+            <DailyAbsenteeList />
             <AttendanceReport />
             <AddHoliday />
         </TabsContent>
