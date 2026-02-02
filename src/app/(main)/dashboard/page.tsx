@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
-import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2 } from 'lucide-react';
+import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useFirestore } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
@@ -51,7 +51,7 @@ export default function DashboardPage() {
 
     }, [collections]);
 
-    const { chartData, totalPresent, totalAbsent } = useMemo(() => {
+    const { chartData, totalPresent, totalAbsent, attendancePercentage } = useMemo(() => {
         const classNames: {[key: string]: string} = { '6': '৬ষ্ঠ', '7': '৭ম', '8': '৮ম', '9': '৯ম', '10': '১০ম' };
         
         let data = [
@@ -87,7 +87,10 @@ export default function DashboardPage() {
             });
         }
         
-        return { chartData: data, totalPresent: presentCount, totalAbsent: absentCount };
+        const totalStudents = students?.length || 0;
+        const percentage = totalStudents > 0 ? (presentCount / totalStudents) * 100 : 0;
+        
+        return { chartData: data, totalPresent: presentCount, totalAbsent: absentCount, attendancePercentage: percentage };
 
     }, [students, todaysAttendance]);
 
@@ -108,7 +111,7 @@ export default function DashboardPage() {
           <CardContent>
             {loadingStudents ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">{students?.length || 0}</div>}
             <p className="text-xs text-muted-foreground">সর্বমোট শিক্ষার্থী</p>
-            <div className="mt-4 grid grid-cols-2 gap-4">
+            <div className="mt-4 grid grid-cols-2 gap-4 border-b pb-4">
                 <div className='text-center'>
                     <div className="flex items-center justify-center gap-2">
                         <UserCheck className="h-5 w-5 text-green-500" />
@@ -123,6 +126,13 @@ export default function DashboardPage() {
                     </div>
                     <p className="text-xs text-muted-foreground">আজ অনুপস্থিত</p>
                 </div>
+            </div>
+            <div className="mt-4">
+                <div className="flex items-center justify-center gap-2">
+                    <TrendingUp className="h-5 w-5 text-blue-500" />
+                    {(loadingStudents || loadingAttendance) ? <Loader2 className="h-6 w-6 animate-spin" /> : <span className="text-2xl font-bold">{attendancePercentage.toFixed(0)}%</span>}
+                </div>
+                <p className="text-center text-xs text-muted-foreground">আজকের মোট উপস্থিতির হার</p>
             </div>
           </CardContent>
         </Card>
