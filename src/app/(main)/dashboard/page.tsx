@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid, LabelList } from 'recharts';
 import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useFirestore } from '@/firebase';
@@ -55,14 +55,15 @@ export default function DashboardPage() {
         const classNames: {[key: string]: string} = { '6': '৬ষ্ঠ', '7': '৭ম', '8': '৮ম', '9': '৯ম', '10': '১০ম' };
         
         let data = [
-          { name: '৬ষ্ঠ', উপস্থিত: 0, অনুপস্থিত: 0 },
-          { name: '৭ম', উপস্থিত: 0, অনুপস্থিত: 0 },
-          { name: '৮ম', উপস্থিত: 0, অনুপস্থিত: 0 },
-          { name: '৯ম', উপস্থিত: 0, অনুপস্থিত: 0 },
-          { name: '১০ম', উপস্থিত: 0, অনুপস্থিত: 0 },
+          { name: '৬ষ্ঠ', উপস্থিত: 0, অনুপস্থিত: 0, total: 0 },
+          { name: '৭ম', উপস্থিত: 0, অনুপস্থিত: 0, total: 0 },
+          { name: '৮ম', উপস্থিত: 0, অনুপস্থিত: 0, total: 0 },
+          { name: '৯ম', উপস্থিত: 0, অনুপস্থিত: 0, total: 0 },
+          { name: '১০ম', উপস্থিত: 0, অনুপস্থিত: 0, total: 0 },
         ];
         let presentCount = 0;
         let absentCount = 0;
+        let totalStudentsWithAttendance = 0;
 
         if (todaysAttendance && students) {
             const studentCountByClass: {[key: string]: number} = {};
@@ -80,19 +81,34 @@ export default function DashboardPage() {
                     
                     classData.উপস্থিত = presentInClass;
                     classData.অনুপস্থিত = absentInClass > 0 ? absentInClass : 0;
+                    classData.total = totalInClass;
 
                     presentCount += classData.উপস্থিত;
                     absentCount += classData.অনুপস্থিত;
+                    totalStudentsWithAttendance += totalInClass;
                 }
             });
         }
         
-        const totalStudents = students?.length || 0;
-        const percentage = totalStudents > 0 ? (presentCount / totalStudents) * 100 : 0;
+        const percentage = totalStudentsWithAttendance > 0 ? (presentCount / totalStudentsWithAttendance) * 100 : 0;
         
         return { chartData: data, totalPresent: presentCount, totalAbsent: absentCount, attendancePercentage: percentage };
 
     }, [students, todaysAttendance]);
+
+    const renderCustomizedLabel = (props: any, type: 'present' | 'absent') => {
+        const { x, y, width, value, payload } = props;
+        if (value === 0 || !payload || payload.total === 0) return null;
+    
+        const percentage = (value / payload.total) * 100;
+        const fillColor = type === 'present' ? 'hsl(var(--primary))' : 'hsl(var(--destructive))';
+    
+        return (
+          <text x={x + width / 2} y={y} dy={-4} fill={fillColor} fontSize={11} fontWeight="bold" textAnchor="middle">
+            {`${value} (${percentage.toFixed(0)}%)`}
+          </text>
+        );
+    };
 
   return (
     <div className="space-y-6">
@@ -174,7 +190,7 @@ export default function DashboardPage() {
       <Card>
           <CardHeader>
               <CardTitle>শ্রেণিভিত্তিক উপস্থিতি হার (আজ)</CardTitle>
-               <CardDescription>আজকের হাজিরা নেওয়া হয়েছে এমন শ্রেণির লাইভ তথ্য।</CardDescription>
+               <CardDescription>আজকের হাজিরা নেওয়া হয়েছে এমন শ্রেণির লাইভ তথ্য। বারের উপরে মোট সংখ্যা ও শতাংশ দেখানো হয়েছে।</CardDescription>
           </CardHeader>
           <CardContent className="h-80">
             {(loadingStudents || loadingAttendance) ? (
@@ -183,14 +199,25 @@ export default function DashboardPage() {
                 </div>
              ) : (
                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                  <BarChart data={chartData} margin={{ top: 25, right: 20, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
                     <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))' }}/>
+                    <Tooltip 
+                        contentStyle={{ backgroundColor: 'hsl(var(--background))', borderColor: 'hsl(var(--border))' }}
+                        formatter={(value, name, props) => {
+                            const total = props.payload.total;
+                            const percentage = total > 0 ? (Number(value) / total) * 100 : 0;
+                            return `${value} জন (${percentage.toFixed(0)}%)`;
+                        }}
+                    />
                     <Legend wrapperStyle={{fontSize: "14px"}}/>
-                    <Bar dataKey="উপস্থিত" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="অনুপস্থিত" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="উপস্থিত" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]}>
+                        <LabelList dataKey="উপস্থিত" content={(props) => renderCustomizedLabel(props, 'present')} />
+                    </Bar>
+                    <Bar dataKey="অনুপস্থিত" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]}>
+                         <LabelList dataKey="অনুপস্থিত" content={(props) => renderCustomizedLabel(props, 'absent')} />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
             )}
