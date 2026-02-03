@@ -60,7 +60,7 @@ import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { defaultRoutine } from '@/lib/routine-data';
-import { getTeacherIdForSubject } from '@/lib/teacher-subject-mapping';
+import { getTeacherIdForSubject, allSubjects } from '@/lib/teacher-subject-mapping';
 
 
 // Schema and Constants
@@ -91,7 +91,7 @@ const classOptions = [
 ];
 
 const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
-const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ'];
+const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম'];
 
 // Analysis Component
 function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: Routine[], staffList: Staff[], teacherColorMap: Map<string, string> }) {
@@ -410,6 +410,7 @@ export default function RoutinePage() {
             '৪র্থ': { startTime: '13:00', endTime: '13:50' },
             '৫ম': { startTime: '14:30', endTime: '15:20' },
             '৬ষ্ঠ': { startTime: '15:20', endTime: '16:10' },
+            '৭ম': { startTime: '16:10', endTime: '17:00' },
         }
     }
     const times: { [key: string]: { startTime: string; endTime: string } } = {};
@@ -875,10 +876,15 @@ export default function RoutinePage() {
                 
                 <div className="space-y-4 rounded-md border p-4">
                     <h4 className="font-medium">১ম বিষয়</h4>
-                    <FormField control={form.control} name="subject" render={({ field }) => (
+                     <FormField control={form.control} name="subject" render={({ field }) => (
                       <div>
                         <Label>বিষয়</Label>
-                        <Input placeholder="বিষয়" {...field} />
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
+                            <SelectContent>
+                                {allSubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
                         {form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}
                       </div>
                     )} />
@@ -892,7 +898,12 @@ export default function RoutinePage() {
                              <FormField control={form.control} name="subject2" render={({ field }) => (
                                 <div>
                                   <Label>বিষয়</Label>
-                                  <Input placeholder="২য় বিষয় (ঐচ্ছিক)" {...field} />
+                                   <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger><SelectValue placeholder="২য় বিষয় (ঐচ্ছিক)" /></SelectTrigger>
+                                        <SelectContent>
+                                            {allSubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
                                   {form.formState.errors.subject2 && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject2.message}</p>}
                                 </div>
                               )} />

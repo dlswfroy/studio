@@ -49,6 +49,12 @@ export const defaultRoutine: RoutineEntry[] = [
     { day: 'রবিবার', period: '৬ষ্ঠ', classId: '9', subject: 'পৌরনীতি ও নাগরিকতা', teacherName: 'জান্নাতুন', startTime: '15:20', endTime: '16:10' },
     { day: 'রবিবার', period: '৬ষ্ঠ', classId: '10', subject: 'ভূগোল ও পরিবেশ', teacherName: 'সারমিন আক্তার', startTime: '15:20', endTime: '16:10', subject2: 'রসায়ন', teacherName2: 'ধনঞ্জয় কুমার রায়' },
     
+    { day: 'রবিবার', period: '৭ম', classId: '6', subject: 'ইংরেজী দ্বিতীয়', teacherName: 'যুধিষ্ঠির চন্দ্র রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'রবিবার', period: '৭ম', classId: '7', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
+    { day: 'রবিবার', period: '৭ম', classId: '8', subject: 'গণিত', teacherName: 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'রবিবার', period: '৭ম', classId: '9', subject: 'ইংরেজী ১ম', teacherName: 'মো: আরিফুর রহমান', startTime: '16:10', endTime: '17:00' },
+    { day: 'রবিবার', period: '৭ম', classId: '10', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
+
     // সোমবার
     { day: 'সোমবার', period: '১ম', classId: '6', subject: 'ইংরেজী ১ম', teacherName: 'মো: আরিফুর রহমান', startTime: '10:30', endTime: '11:20' },
     { day: 'সোমবার', period: '১ম', classId: '7', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '10:30', endTime: '11:20' },
@@ -85,6 +91,12 @@ export const defaultRoutine: RoutineEntry[] = [
     { day: 'সোমবার', period: '৬ষ্ঠ', classId: '8', subject: 'ইংরেজী ১ম', teacherName: 'মো: আরিফুর রহমান', startTime: '15:20', endTime: '16:10' },
     { day: 'সোমবার', period: '৬ষ্ঠ', classId: '9', subject: 'ইসলাম ধর্ম ও নৈত্তিক শিক্ষা', teacherName: 'মোঃ মাহাবুর রহমান', subject2: 'হিন্দু ধর্ম ও নৈত্তিক শিক্ষা', teacherName2: 'নীলা রায়', startTime: '15:20', endTime: '16:10' },
     { day: 'সোমবার', period: '৬ষ্ঠ', classId: '10', subject: 'বাংলা দ্বিতীয়', teacherName: 'যুধিষ্ঠির চন্দ্র রায়', startTime: '15:20', endTime: '16:10' },
+
+    { day: 'সোমবার', period: '৭ম', classId: '6', subject: 'গণিত', teacherName: 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'সোমবার', period: '৭ম', classId: '7', subject: 'ইংরেজী ১ম', teacherName: 'মো: আরিফুর রহমান', startTime: '16:10', endTime: '17:00' },
+    { day: 'সোমবার', period: '৭ম', classId: '8', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
+    { day: 'সোমবার', period: '৭ম', classId: '9', subject: 'গণিত', teacherName: 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'সোমবার', period: '৭ম', classId: '10', subject: 'ইংরেজী ১ম', teacherName: 'মো: আরিফুর রহমান', startTime: '16:10', endTime: '17:00' },
 
     // মঙ্গলবার
     { day: 'মঙ্গলবার', period: '১ম', classId: '6', subject: 'গণিত', teacherName: 'ধনঞ্জয় কুমার রায়', startTime: '10:30', endTime: '11:20' },
@@ -123,6 +135,12 @@ export const defaultRoutine: RoutineEntry[] = [
     { day: 'মঙ্গলবার', period: '৬ষ্ঠ', classId: '9', subject: 'ইতিহাস ও বিশ্ব সভ্যতা', teacherName: 'জান্নাতুন', subject2: 'পদার্থ', teacherName2: 'ধনঞ্জয় কুমার রায়', startTime: '15:20', endTime: '16:10' },
     { day: 'মঙ্গলবার', period: '৬ষ্ঠ', classId: '10', subject: 'সাধারন বিজ্ঞান', teacherName: 'শান্তি আরা', subject2: 'বাংলাদেশ ও বিশ্ব পরিচয়', teacherName2: 'আনিছুর রহমান', startTime: '15:20', endTime: '16:10' },
 
+    { day: 'মঙ্গলবার', period: '৭ম', classId: '6', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
+    { day: 'মঙ্গলবার', period: '৭ম', classId: '7', subject: 'গণিত', teacherName: 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'মঙ্গলবার', period: '৭ম', classId: '8', subject: 'ইংরেজী দ্বিতীয়', teacherName: 'যুধিষ্ঠির চন্দ্র রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'মঙ্গলবার', period: '৭ম', classId: '9', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
+    { day: 'মঙ্গলবার', period: '৭ম', classId: '10', subject: 'গণিত', teacherName: 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+
     // বুধবার
     { day: 'বুধবার', period: '১ম', classId: '6', subject: 'বাংলা দ্বিতীয়', teacherName: 'যুধিষ্ঠির চন্দ্র রায়', startTime: '10:30', endTime: '11:20' },
     { day: 'বুধবার', period: '১ম', classId: '7', subject: 'বাংলা দ্বিতীয়', teacherName: 'যুধিষ্ঠির চন্দ্র রায়', startTime: '10:30', endTime: '11:20' },
@@ -159,6 +177,12 @@ export const defaultRoutine: RoutineEntry[] = [
     { day: 'বুধবার', period: '৬ষ্ঠ', classId: '8', 'subject': 'শারিরিক শিক্ষা', 'teacherName': 'নীলা রায়', startTime: '15:20', endTime: '16:10' },
     { day: 'বুধবার', period: '৬ষ্ঠ', classId: '9', 'subject': 'বাংলা দ্বিতীয়', 'teacherName': 'যুধিষ্ঠির চন্দ্র রায়', startTime: '15:20', endTime: '16:10' },
     { day: 'বুধবার', period: '৬ষ্ঠ', classId: '10', 'subject': 'ইংরেজী দ্বিতীয়', 'teacherName': 'মো: আরিফুর রহমান', startTime: '15:20', endTime: '16:10' },
+
+    { day: 'বুধবার', period: '৭ম', classId: '6', subject: 'ইংরেজী ১ম', teacherName: 'মো: আরিফুর রহমান', startTime: '16:10', endTime: '17:00' },
+    { day: 'বুধবার', period: '৭ম', classId: '7', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
+    { day: 'বুধবার', period: '৭ম', classId: '8', subject: 'গণিত', teacherName: 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'বুধবার', period: '৭ম', classId: '9', subject: 'ইংরেজী ১ম', teacherName: 'মো: আরিফুর রহমান', startTime: '16:10', endTime: '17:00' },
+    { day: 'বুধবার', period: '৭ম', classId: '10', subject: 'বাংলা ১ম', teacherName: 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
     
     // বৃহস্পতিবার
     { day: 'বৃহস্পতিবার', period: '১ম', classId: '6', subject: 'শারিরিক শিক্ষা', teacherName: 'মোঃ মাহাবুর রহমান', startTime: '10:30', endTime: '11:20' },
@@ -196,4 +220,10 @@ export const defaultRoutine: RoutineEntry[] = [
     { day: 'বৃহস্পতিবার', period: '৬ষ্ঠ', classId: '8', 'subject': 'গণিত', 'teacherName': 'ধনঞ্জয় কুমার রায়', startTime: '15:20', endTime: '16:10' },
     { day: 'বৃহস্পতিবার', period: '৬ষ্ঠ', classId: '9', 'subject': 'গণিত', 'teacherName': 'ধনঞ্জয় কুমার রায়', startTime: '15:20', endTime: '16:10' },
     { day: 'বৃহস্পতিবার', period: '৬ষ্ঠ', classId: '10', 'subject': 'বাংলা ১ম', 'teacherName': 'মোছা: ওবায়দা আক্তার', startTime: '15:20', endTime: '16:10' },
+
+    { day: 'বৃহস্পতিবার', period: '৭ম', classId: '6', 'subject': 'গণিত', 'teacherName': 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'বৃহস্পতিবার', period: '৭ম', classId: '7', 'subject': 'ইংরেজী ১ম', 'teacherName': 'মো: আরিফুর রহমান', startTime: '16:10', endTime: '17:00' },
+    { day: 'বৃহস্পতিবার', period: '৭ম', classId: '8', 'subject': 'বাংলা ১ম', 'teacherName': 'মোছা: ওবায়দা আক্তার', startTime: '16:10', endTime: '17:00' },
+    { day: 'বৃহস্পতিবার', period: '৭ম', classId: '9', 'subject': 'গণিত', 'teacherName': 'ধনঞ্জয় কুমার রায়', startTime: '16:10', endTime: '17:00' },
+    { day: 'বৃহস্পতিবার', period: '৭ম', classId: '10', 'subject': 'ইংরেজী ১ম', 'teacherName': 'মো: আরিফুর রহমান', startTime: '16:10', endTime: '17:00' },
 ];
