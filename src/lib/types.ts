@@ -56,6 +56,10 @@ export type Staff = {
   userId: string; // The user ID for login
   password: string; // The password for login (insecurely stored)
   name: string;
+  f_name_bn?: string;
+  m_name_bn?: string;
+  mobile?: string;
+  address?: string;
   desig: string;
   edu: string;
   sub: string;

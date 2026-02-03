@@ -127,6 +127,22 @@
           "type": "string",
           "description": "Name of the staff member."
         },
+        "f_name_bn": {
+          "type": "string",
+          "description": "Father's name in Bengali."
+        },
+        "m_name_bn": {
+          "type": "string",
+          "description": "Mother's name in Bengali."
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Mobile number of the staff member."
+        },
+        "address": {
+          "type": "string",
+          "description": "Address of the staff member."
+        },
         "desig": {
           "type": "string",
           "description": "Designation of the staff member (e.g., 'Teacher', 'Principal')."

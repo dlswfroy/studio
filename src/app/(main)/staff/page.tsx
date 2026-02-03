@@ -54,11 +54,16 @@ import {
 } from "@/components/ui/dialog"
 import { useUserSession } from '@/context/user-session-context';
 import { getAuth, createUserWithEmailAndPassword, deleteUser } from 'firebase/auth';
+import { Textarea } from '@/components/ui/textarea';
 
 
 // Zod schema for validation
 const staffSchema = z.object({
   name: z.string().min(1, 'নাম আবশ্যক'),
+  f_name_bn: z.string().optional(),
+  m_name_bn: z.string().optional(),
+  mobile: z.string().optional(),
+  address: z.string().optional(),
   userId: z.string().min(3, 'ইউজার আইডি কমপক্ষে ৩ অক্ষরের হতে হবে'),
   password: z.string().min(6, 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'),
   desig: z.string().min(1, 'পদবী আবশ্যক'),
@@ -90,6 +95,10 @@ export default function StaffPage() {
     resolver: zodResolver(staffSchema),
     defaultValues: {
       name: '',
+      f_name_bn: '',
+      m_name_bn: '',
+      mobile: '',
+      address: '',
       userId: '',
       password: '',
       desig: '',
@@ -332,6 +341,15 @@ export default function StaffPage() {
                              <FormField control={form.control} name="password" render={({ field }) => (
                                 <FormItem><FormLabel>পাসওয়ার্ড (লগইনের জন্য)</FormLabel><FormControl><Input type="password" placeholder="একটি শক্তিশালী পাসওয়ার্ড দিন" {...field} /></FormControl><FormMessage /></FormItem>
                             )}/>
+                            <FormField control={form.control} name="mobile" render={({ field }) => (
+                                <FormItem><FormLabel>মোবাইল নম্বর</FormLabel><FormControl><Input placeholder="মোবাইল নম্বর" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                             <FormField control={form.control} name="f_name_bn" render={({ field }) => (
+                                <FormItem><FormLabel>পিতার নাম</FormLabel><FormControl><Input placeholder="পিতার নাম" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                             <FormField control={form.control} name="m_name_bn" render={({ field }) => (
+                                <FormItem><FormLabel>মাতার নাম</FormLabel><FormControl><Input placeholder="মাতার নাম" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
                             <FormField control={form.control} name="desig" render={({ field }) => (
                                 <FormItem><FormLabel>পদবী</FormLabel><FormControl><Input placeholder="যেমন: সহকারী শিক্ষক" {...field} /></FormControl><FormMessage /></FormItem>
                             )}/>
@@ -340,6 +358,9 @@ export default function StaffPage() {
                             )}/>
                              <FormField control={form.control} name="sub" render={({ field }) => (
                                 <FormItem><FormLabel>পাঠদানের বিষয়</FormLabel><FormControl><Input placeholder="যেমন: উচ্চতর গণিত" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={form.control} name="address" render={({ field }) => (
+                                <FormItem><FormLabel>ঠিকানা</FormLabel><FormControl><Textarea placeholder="সম্পূর্ণ ঠিকানা" {...field} /></FormControl><FormMessage /></FormItem>
                             )}/>
                             <FormField
                                 control={form.control}
@@ -449,6 +470,15 @@ export default function StaffPage() {
                    <FormField control={editForm.control} name="password" render={({ field }) => (
                       <FormItem><FormLabel>নতুন পাসওয়ার্ড</FormLabel><FormControl><Input type="password" placeholder="পরিবর্তন না করলে খালি রাখুন" {...field} /></FormControl><FormMessage /></FormItem>
                   )}/>
+                  <FormField control={editForm.control} name="mobile" render={({ field }) => (
+                      <FormItem><FormLabel>মোবাইল নম্বর</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                   <FormField control={editForm.control} name="f_name_bn" render={({ field }) => (
+                      <FormItem><FormLabel>পিতার নাম</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                   <FormField control={editForm.control} name="m_name_bn" render={({ field }) => (
+                      <FormItem><FormLabel>মাতার নাম</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
                   <FormField control={editForm.control} name="desig" render={({ field }) => (
                       <FormItem><FormLabel>পদবী</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                   )}/>
@@ -457,6 +487,9 @@ export default function StaffPage() {
                   )}/>
                    <FormField control={editForm.control} name="sub" render={({ field }) => (
                       <FormItem><FormLabel>পাঠদানের বিষয়</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                  )}/>
+                   <FormField control={editForm.control} name="address" render={({ field }) => (
+                      <FormItem className="md:col-span-2"><FormLabel>ঠিকানা</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>
                   )}/>
                    <FormField control={editForm.control} name="dob" render={({ field }) => (
                         <FormItem>
@@ -516,6 +549,9 @@ export default function StaffPage() {
                             <TableHead>নাম</TableHead>
                             <TableHead>ইউজার আইডি</TableHead>
                             <TableHead>পদবী</TableHead>
+                            <TableHead>মোবাইল নং</TableHead>
+                            <TableHead>পিতার নাম</TableHead>
+                            <TableHead>ঠিকানা</TableHead>
                             <TableHead>পাঠদানের বিষয়</TableHead>
                             <TableHead>যোগদানের তারিখ</TableHead>
                              <TableHead>স্ট্যাটাস</TableHead>
@@ -525,14 +561,14 @@ export default function StaffPage() {
                     <TableBody>
                          {loadingStaff && (
                             <TableRow>
-                                <TableCell colSpan={8} className="h-24 text-center">
+                                <TableCell colSpan={11} className="h-24 text-center">
                                     <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
                                 </TableCell>
                             </TableRow>
                          )}
                          {!loadingStaff && staffList?.length === 0 && (
                              <TableRow>
-                                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                                <TableCell colSpan={11} className="h-24 text-center text-muted-foreground">
                                     কোনো স্টাফের তথ্য পাওয়া যায়নি। নতুন স্টাফ যোগ করুন।
                                 </TableCell>
                             </TableRow>
@@ -552,6 +588,9 @@ export default function StaffPage() {
                                     <TableCell className="font-medium whitespace-nowrap">{staff.name}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.userId}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.desig}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{staff.mobile}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{staff.f_name_bn}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{staff.address}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.sub}</TableCell>
                                     <TableCell className="whitespace-nowrap">{staff.doj}</TableCell>
                                     <TableCell className="whitespace-nowrap font-semibold">
