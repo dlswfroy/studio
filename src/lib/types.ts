@@ -164,3 +164,16 @@ export type UserMapping = {
     staffId?: string;
     role?: 'admin';
 };
+
+export type Routine = {
+  id: string;
+  classId: string;
+  day: string;
+  period: string;
+  subject: string;
+  teacherId: string;
+  teacherName: string;
+  startTime: string;
+  endTime: string;
+  createdAt?: Timestamp | FieldValue;
+};

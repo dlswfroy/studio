@@ -19,27 +19,27 @@
           "type": "string",
           "description": "Class of the student (e.g., '6', '7', '8', '9', '10')."
         },
-        "nameBn": {
+        "name_bn": {
           "type": "string",
           "description": "Name of the student in Bengali."
         },
-        "nameEn": {
+        "name_en": {
           "type": "string",
           "description": "Name of the student in English."
         },
-        "fNameBn": {
+        "f_name_bn": {
           "type": "string",
           "description": "Father's name in Bengali."
         },
-        "fNameEn": {
+        "f_name_en": {
           "type": "string",
           "description": "Father's name in English."
         },
-        "mNameBn": {
+        "m_name_bn": {
           "type": "string",
           "description": "Mother's name in Bengali."
         },
-        "mNameEn": {
+        "m_name_en": {
           "type": "string",
           "description": "Mother's name in English."
         },
@@ -56,11 +56,11 @@
           "type": "string",
           "description": "Mobile number of the student or their guardian."
         },
-        "fNid": {
+        "f_nid": {
           "type": "string",
           "description": "Father's NID (National ID)."
         },
-        "mNid": {
+        "m_nid": {
           "type": "string",
           "description": "Mother's NID (National ID)."
         },
@@ -76,11 +76,11 @@
           "type": "string",
           "description": "Group of the student (e.g., 'Science', 'Arts')."
         },
-        "curAddr": {
+        "cur_addr": {
           "type": "string",
           "description": "Current address of the student."
         },
-        "perAddr": {
+        "per_addr": {
           "type": "string",
           "description": "Permanent address of the student."
         },
@@ -110,7 +110,7 @@
         "id",
         "roll",
         "class",
-        "nameBn"
+        "name_bn"
       ]
     },
     "Staff": {
@@ -178,7 +178,7 @@
           "type": "string",
           "description": "User ID for system login."
         },
-        "userPass": {
+        "password": {
           "type": "string",
           "description": "Password for system login."
         },
@@ -383,6 +383,55 @@
           "description": "A special role, currently only 'admin'."
         }
       }
+    },
+    "Routine": {
+      "title": "Routine",
+      "type": "object",
+      "description": "Represents a single period in the class routine.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "classId": {
+          "type": "string",
+          "description": "The class for which this routine entry is."
+        },
+        "day": {
+          "type": "string",
+          "description": "Day of the week (e.g., 'শনিবার')."
+        },
+        "period": {
+          "type": "string",
+          "description": "The period number (e.g., '1st', '2nd')."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Name of the subject."
+        },
+        "teacherId": {
+          "type": "string",
+          "description": "ID of the teacher taking the class."
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Name of the teacher."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Start time of the period (e.g., '10:00')."
+        },
+        "endTime": {
+          "type": "string",
+          "description": "End time of the period (e.g., '10:45')."
+        }
+      },
+      "required": [
+        "classId",
+        "day",
+        "period",
+        "subject",
+        "teacherName"
+      ]
     }
   },
   "auth": {
@@ -491,6 +540,16 @@
             "$ref": "#/backend/entities/UserMapping"
           },
           "description": "Maps anonymous Firebase Auth UIDs to staff documents or admin roles."
+        }
+      },
+      {
+        "path": "/routines/{routineId}",
+        "definition": {
+          "entityName": "Routine",
+          "schema": {
+            "$ref": "#/backend/entities/Routine"
+          },
+          "description": "Stores class routine information."
         }
       }
     ],

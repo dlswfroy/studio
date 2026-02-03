@@ -80,5 +80,11 @@ service cloud.firestore {
        allow read: if request.auth != null;
        allow write: if isAdmin();
     }
+    
+    // Routines can be read by any staff/admin, but only written by an admin.
+    match /routines/{routineId} {
+       allow read: if isStaffOrAdmin();
+       allow write: if isAdmin();
+    }
   }
 }

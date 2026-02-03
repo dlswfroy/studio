@@ -101,7 +101,8 @@
 
     #printable-receipt,
     #printable-marksheet,
-    #printable-profile {
+    #printable-profile,
+    #printable-routine {
         position: static !important;
         width: 100% !important;
         max-width: 100% !important;
@@ -122,7 +123,8 @@
 
     #printable-receipt .printable-receipt-footer,
     #printable-marksheet .printable-marksheet-footer,
-    .printable-profile-footer {
+    .printable-profile-footer,
+    #printable-routine .printable-routine-footer {
         display: none !important;
     }
   }

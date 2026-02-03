@@ -1,0 +1,346 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { useToast } from '@/hooks/use-toast';
+import { PlusCircle, Edit, Trash2, Printer, Loader2 } from 'lucide-react';
+import type { Routine, Staff } from '@/lib/types';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { useUserSession } from '@/context/user-session-context';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+  DialogClose,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+// Schema and Constants
+const routineSchema = z.object({
+  classId: z.string().min(1, 'শ্রেণি নির্বাচন করুন'),
+  day: z.string().min(1, 'দিন নির্বাচন করুন'),
+  period: z.string().min(1, 'পিরিয়ড নির্বাচন করুন'),
+  subject: z.string().min(1, 'বিষয় আবশ্যক'),
+  teacherId: z.string().min(1, 'শিক্ষক নির্বাচন করুন'),
+  startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "HH:MM format is required"),
+  endTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "HH:MM format is required"),
+});
+
+const classOptions = [
+    { value: '6', label: 'ষষ্ঠ' },
+    { value: '7', label: 'সপ্তম' },
+    { value: '8', label: 'অষ্টম' },
+    { value: '9', label: 'নবম' },
+    { value: '10', 'label': 'দশম' },
+];
+
+const daysOfWeek = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
+const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম'];
+
+// Main Component
+export default function RoutinePage() {
+  const { toast } = useToast();
+  const firestore = useFirestore();
+  const { session } = useUserSession();
+
+  const [selectedClass, setSelectedClass] = useState('6');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
+
+  const routinesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'routines') : null), [firestore]);
+  const { data: routines, loading: loadingRoutines } = useCollection<Routine>(routinesQuery);
+
+  const staffQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+
+  const form = useForm<z.infer<typeof routineSchema>>({
+    resolver: zodResolver(routineSchema),
+    defaultValues: {
+      classId: '',
+      day: '',
+      period: '',
+      subject: '',
+      teacherId: '',
+      startTime: '',
+      endTime: '',
+    },
+  });
+
+  const routineForTable = useMemo(() => {
+    if (!routines) return {};
+    const filtered = routines.filter(r => r.classId === selectedClass);
+    const tableData: { [key: string]: { [key: string]: Routine } } = {};
+
+    periods.forEach(p => {
+        tableData[p] = {};
+        daysOfWeek.forEach(d => {
+            const entry = filtered.find(r => r.period === p && r.day === d);
+            if (entry) {
+                tableData[p][d] = entry;
+            }
+        });
+    });
+    return tableData;
+  }, [routines, selectedClass]);
+  
+  const handleAddNew = () => {
+    setEditingRoutine(null);
+    form.reset({ classId: selectedClass, day: '', period: '', subject: '', teacherId: '', startTime: '', endTime: '' });
+    setIsDialogOpen(true);
+  };
+
+  const handleEdit = (routine: Routine) => {
+    setEditingRoutine(routine);
+    form.reset({
+      classId: routine.classId,
+      day: routine.day,
+      period: routine.period,
+      subject: routine.subject,
+      teacherId: routine.teacherId,
+      startTime: routine.startTime,
+      endTime: routine.endTime,
+    });
+    setIsDialogOpen(true);
+  };
+  
+  const handleDelete = async (routineId: string) => {
+    if (!firestore) return;
+    try {
+        await deleteDoc(doc(firestore, 'routines', routineId));
+        toast({ title: "সফল", description: "রুটিন এন্ট্রি মুছে ফেলা হয়েছে।" });
+    } catch (e) {
+        toast({ variant: 'destructive', title: "ব্যর্থ", description: "মুছে ফেলতে সমস্যা হয়েছে।" });
+    }
+  };
+
+  const onSubmit = async (data: z.infer<typeof routineSchema>) => {
+    if (!firestore) return;
+    const teacher = staffList?.find(s => s.id === data.teacherId);
+    if (!teacher) {
+        toast({ variant: 'destructive', title: "শিক্ষক পাওয়া যায়নি" });
+        return;
+    }
+    
+    const routineData = {
+        ...data,
+        teacherName: teacher.name,
+    };
+
+    try {
+        if (editingRoutine) {
+            // Update
+            const docRef = doc(firestore, 'routines', editingRoutine.id);
+            await updateDoc(docRef, routineData);
+            toast({ title: "সফল", description: "রুটিন আপডেট করা হয়েছে।" });
+        } else {
+            // Create
+            await addDoc(collection(firestore, 'routines'), { ...routineData, createdAt: serverTimestamp() });
+            toast({ title: "সফল", description: "নতুন রুটিন এন্ট্রি যোগ করা হয়েছে।" });
+        }
+        setIsDialogOpen(false);
+    } catch (e) {
+        toast({ variant: 'destructive', title: "ব্যর্থ", description: "তথ্য সেভ করতে সমস্যা হয়েছে।" });
+    }
+  };
+  
+  const printRoutine = () => {
+    window.print();
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card id="printable-routine">
+        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between printable-routine-footer">
+          <div>
+            <CardTitle className="font-headline text-3xl font-bold text-primary">ক্লাস রুটিন</CardTitle>
+            <CardDescription>শ্রেণি নির্বাচন করে ক্লাস রুটিন দেখুন।</CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <Select value={selectedClass} onValueChange={setSelectedClass}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="শ্রেণি নির্বাচন করুন" />
+              </SelectTrigger>
+              <SelectContent>
+                {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button onClick={printRoutine} variant="outline"><Printer className="mr-2"/> প্রিন্ট</Button>
+            {session?.role === 'admin' && (
+              <Button onClick={handleAddNew}><PlusCircle className="mr-2"/> নতুন এন্ট্রি</Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {(loadingRoutines || loadingStaff) ? (
+            <div className="flex justify-center items-center h-64">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : (
+            <div className="overflow-x-auto border rounded-lg">
+              <Table className='text-center'>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[100px] text-center border-r font-bold">পিরিয়ড</TableHead>
+                    {daysOfWeek.map(day => (
+                      <TableHead key={day} className="text-center border-r font-bold">{day}</TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {periods.map(period => (
+                    <TableRow key={period} className="border-b">
+                      <TableCell className="font-bold border-r">{period}</TableCell>
+                      {daysOfWeek.map(day => {
+                        const entry = routineForTable[period]?.[day];
+                        return (
+                          <TableCell key={day} className="border-r p-2 align-top h-24">
+                            {entry ? (
+                              <div className='relative group h-full'>
+                                <p className='font-semibold'>{entry.subject}</p>
+                                <p className='text-xs text-muted-foreground'>{entry.teacherName}</p>
+                                <p className='text-xs text-muted-foreground mt-1'>{entry.startTime} - {entry.endTime}</p>
+                                {session?.role === 'admin' && (
+                                    <div className='absolute top-0 right-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEdit(entry)}><Edit className="h-3 w-3"/></Button>
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleDelete(entry.id)}><Trash2 className="h-3 w-3"/></Button>
+                                    </div>
+                                )}
+                              </div>
+                            ) : null}
+                          </TableCell>
+                        )
+                      })}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingRoutine ? 'রুটিন এন্ট্রি সম্পাদনা' : 'নতুন রুটিন এন্ট্রি'}</DialogTitle>
+            <DialogDescription>
+              ক্লাস রুটিনের জন্য নতুন একটি পিরিয়ড যোগ করুন।
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <Controller
+                  control={form.control}
+                  name="classId"
+                  render={({ field }) => (
+                    <div>
+                      <Label>শ্রেণি</Label>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger>
+                          <SelectContent>
+                              {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                          </SelectContent>
+                      </Select>
+                      {form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}
+                    </div>
+                  )}
+              />
+               <Controller
+                  control={form.control}
+                  name="day"
+                  render={({ field }) => (
+                    <div>
+                      <Label>দিন</Label>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger>
+                          <SelectContent>
+                              {daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                          </SelectContent>
+                      </Select>
+                       {form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}
+                    </div>
+                  )}
+              />
+               <Controller
+                  control={form.control}
+                  name="period"
+                  render={({ field }) => (
+                    <div>
+                      <Label>পিরিয়ড</Label>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger><SelectValue placeholder="পিরিয়ড নির্বাচন" /></SelectTrigger>
+                          <SelectContent>
+                              {periods.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                          </SelectContent>
+                      </Select>
+                       {form.formState.errors.period && <p className="text-sm text-destructive mt-1">{form.formState.errors.period.message}</p>}
+                    </div>
+                  )}
+              />
+              <FormField control={form.control} name="subject" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="বিষয়" />{form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}</div>)} />
+              <Controller
+                  control={form.control}
+                  name="teacherId"
+                  render={({ field }) => (
+                    <div>
+                      <Label>শিক্ষক</Label>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger><SelectValue placeholder="শিক্ষক নির্বাচন করুন" /></SelectTrigger>
+                          <SelectContent>
+                              {loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> :
+                               staffList?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                          </SelectContent>
+                      </Select>
+                       {form.formState.errors.teacherId && <p className="text-sm text-destructive mt-1">{form.formState.errors.teacherId.message}</p>}
+                    </div>
+                  )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                  <FormField control={form.control} name="startTime" render={({ field }) => (<div><Label>শুরুর সময়</Label><Input type="time" {...field} />{form.formState.errors.startTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.startTime.message}</p>}</div>)} />
+                  <FormField control={form.control} name="endTime" render={({ field }) => (<div><Label>শেষ সময়</Label><Input type="time" {...field} />{form.formState.errors.endTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.endTime.message}</p>}</div>)} />
+              </div>
+
+              <DialogFooter className="pt-4">
+                <DialogClose asChild><Button variant="outline">বাতিল</Button></DialogClose>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                   {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'সেভ করুন'}
+                </Button>
+              </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+    </div>
+  );
+}
