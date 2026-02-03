@@ -14,11 +14,6 @@ service cloud.firestore {
       return request.auth != null && userMapping.data.role == 'admin';
     }
 
-    function isOwner(userId) {
-      // Checks if the logged-in user's UID matches the document's ID they are trying to access.
-      return request.auth != null && request.auth.uid == userId;
-    }
-
     // By default, deny all access to prevent any unauthorized data leakage.
     match /{document=**} {
       allow read, write: if false;
@@ -37,13 +32,14 @@ service cloud.firestore {
     
     // Users can create and delete their own mapping (on login/logout), but only admins can modify others.
     match /user_mappings/{userId} {
-      allow read, create, delete: if isOwner(userId);
+      allow read, create, delete: if request.auth.uid == userId;
       allow update: if isAdmin();
     }
 
-    // Users can only manage their own session documents for online status.
-    match /sessions/{sessionId} {
-      allow read, write: if isOwner(sessionId);
+    // A user can read/write their own session. An admin can read all sessions.
+    match /sessions/{userId} {
+      allow read: if request.auth.uid == userId || isAdmin();
+      allow write: if request.auth.uid == userId;
     }
     
     // Core data collections like students, collections, attendance, and results are accessible only to staff and admins.
