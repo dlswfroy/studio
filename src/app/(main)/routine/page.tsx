@@ -404,13 +404,13 @@ export default function RoutinePage() {
     if (!routines || routines.length === 0) {
         // Fallback if routine is empty
         return {
-            '১ম': { startTime: '10:30', endTime: '11:20' },
-            '২য়': { startTime: '11:20', endTime: '12:10' },
-            '৩য়': { startTime: '12:10', endTime: '13:00' },
-            '৪র্থ': { startTime: '13:00', endTime: '13:50' },
-            '৫ম': { startTime: '14:30', endTime: '15:20' },
-            '৬ষ্ঠ': { startTime: '15:20', endTime: '16:10' },
-            '৭ম': { startTime: '16:10', endTime: '17:00' },
+            '১ম': { startTime: '10:30', endTime: '11:15' },
+            '২য়': { startTime: '11:15', endTime: '12:00' },
+            '৩য়': { startTime: '12:00', endTime: '12:40' },
+            '৪র্থ': { startTime: '12:40', endTime: '13:20' },
+            '৫ম': { startTime: '14:00', endTime: '14:45' },
+            '৬ষ্ঠ': { startTime: '14:45', endTime: '15:30' },
+            '৭ম': { startTime: '15:30', endTime: '16:10' },
         }
     }
     const times: { [key: string]: { startTime: string; endTime: string } } = {};
@@ -743,7 +743,7 @@ export default function RoutinePage() {
                     })}
                     <TableHead className="text-center border border-foreground/20 font-bold align-middle bg-muted/50 text-muted-foreground p-1">
                         <div>বিরতি</div>
-                        <div className="text-xs font-normal">(১৩:৫০ - ১৪:৩০)</div>
+                        <div className="text-xs font-normal">(০১:২০ - ০২:০০)</div>
                     </TableHead>
                     {periods.slice(4).map(period => {
                       const time = periodTimes[period];
@@ -879,12 +879,7 @@ export default function RoutinePage() {
                      <FormField control={form.control} name="subject" render={({ field }) => (
                       <div>
                         <Label>বিষয়</Label>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করুন" /></SelectTrigger>
-                            <SelectContent>
-                                {allSubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
+                        <Input placeholder="বিষয় লিখুন..." {...field} />
                         {form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}
                       </div>
                     )} />
@@ -898,12 +893,7 @@ export default function RoutinePage() {
                              <FormField control={form.control} name="subject2" render={({ field }) => (
                                 <div>
                                   <Label>বিষয়</Label>
-                                   <Select onValueChange={field.onChange} value={field.value}>
-                                        <SelectTrigger><SelectValue placeholder="২য় বিষয় (ঐচ্ছিক)" /></SelectTrigger>
-                                        <SelectContent>
-                                            {allSubjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                  <Input placeholder="২য় বিষয় (ঐচ্ছিক)" {...field} />
                                   {form.formState.errors.subject2 && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject2.message}</p>}
                                 </div>
                               )} />
