@@ -114,6 +114,8 @@ export const subjectTeacherMap: { [subject: string]: { [classId: string]: string
   },
 };
 
+export const allSubjects = Object.keys(subjectTeacherMap).sort((a, b) => a.localeCompare(b, 'bn'));
+
 export function getTeacherIdForSubject(subject: string, classId: string, staffList: Staff[]): string | undefined {
     if (!subject || !classId || !staffList) return undefined;
     
