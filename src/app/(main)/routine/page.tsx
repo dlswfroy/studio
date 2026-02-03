@@ -346,7 +346,7 @@ export default function RoutinePage() {
         }
     }
 
-    // --- Conflict 2: Same teacher has consecutive periods in the same class ---
+    // --- Prepare data for next conflicts ---
     const scheduleByDayAndClass = new Map<string, Routine[]>(); // key: 'day-classId'
     routines.forEach(routine => {
         const key = `${routine.day}-${routine.classId}`;
@@ -356,6 +356,7 @@ export default function RoutinePage() {
         scheduleByDayAndClass.get(key)!.push(routine);
     });
 
+    // --- Conflict 2: Same teacher has consecutive periods in the same class ---
     for (const classRoutines of scheduleByDayAndClass.values()) {
         const sortedRoutines = classRoutines.sort((a, b) => periods.indexOf(a.period) - periods.indexOf(b.period));
 
@@ -376,6 +377,35 @@ export default function RoutinePage() {
                          conflictSet.add(next.id);
                     }
                 }
+            }
+        }
+    }
+
+    // --- Conflict 3: Same subject taught more than once per day in the same class ---
+    for (const classRoutines of scheduleByDayAndClass.values()) {
+        const subjectCounts = new Map<string, string[]>(); // Map of subject -> array of routine IDs
+
+        classRoutines.forEach(routine => {
+            // Count first subject
+            if (routine.subject) {
+                if (!subjectCounts.has(routine.subject)) {
+                    subjectCounts.set(routine.subject, []);
+                }
+                subjectCounts.get(routine.subject)!.push(routine.id);
+            }
+
+            // Count second subject if it exists
+            if (routine.subject2) {
+                if (!subjectCounts.has(routine.subject2)) {
+                    subjectCounts.set(routine.subject2, []);
+                }
+                subjectCounts.get(routine.subject2)!.push(routine.id);
+            }
+        });
+
+        for (const routineIds of subjectCounts.values()) {
+            if (routineIds.length > 1) {
+                routineIds.forEach(id => conflictSet.add(id));
             }
         }
     }
@@ -753,3 +783,5 @@ export default function RoutinePage() {
     </div>
   );
 }
+
+    
