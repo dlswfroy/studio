@@ -125,11 +125,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     
-    match /sessions/{sessionId} {
+    match /sessions/{userId} {
       allow get, list: if isVerifiedStaff();
-      // Only a verified user can write to their own session document.
-      // The session ID is the staff document ID.
-      allow write: if getStaffId() == sessionId;
+      // Allow a user to write to their own session document.
+      // The document ID is now the Firebase Auth UID.
+      allow write: if request.auth.uid == userId;
     }
     
     match /systemConfig/main {

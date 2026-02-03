@@ -111,9 +111,8 @@ export function AppHeader() {
     let intervalId: NodeJS.Timeout | undefined;
 
     if (session && firestore) {
-      const sessionRef = doc(firestore, 'sessions', session.id);
+      const sessionRef = doc(firestore, 'sessions', session.auth_uid);
       
-      // Create or update the session document immediately upon session availability
       const presenceData = {
           userId: session.id,
           userName: session.name,
@@ -133,7 +132,7 @@ export function AppHeader() {
 
       // Heartbeat interval to keep the session alive
       intervalId = setInterval(() => {
-        if (session.id) {
+        if (session.auth_uid) {
           updateDoc(sessionRef, { lastSeen: serverTimestamp() }).catch(err => {
             if (process.env.NODE_ENV === 'development') {
                 console.warn("Heartbeat failed (session might have ended):", err.message);
@@ -162,8 +161,8 @@ export function AppHeader() {
     if (firestore && sessionToClear) {
       try {
         // Delete the presence document
-        if (sessionToClear.id) {
-          await deleteDoc(doc(firestore, 'sessions', sessionToClear.id));
+        if (sessionToClear.auth_uid) {
+          await deleteDoc(doc(firestore, 'sessions', sessionToClear.auth_uid));
         }
         // Delete the user mapping document
         if (sessionToClear.auth_uid) {
