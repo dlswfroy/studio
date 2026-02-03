@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth, useFirestore } from '@/firebase';
 import { signInAnonymously, onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, query, where, getDocs, doc, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, setDoc, writeBatch, getDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
