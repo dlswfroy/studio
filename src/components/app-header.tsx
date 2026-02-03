@@ -1,9 +1,9 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import {
   Menu,
@@ -18,7 +18,6 @@ import {
   Send,
   FileText,
   Settings,
-  LogOut,
   ChevronDown,
   User,
 } from 'lucide-react';
@@ -38,10 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { doc, updateDoc, deleteDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useUserSession } from '@/context/user-session-context';
 
 
@@ -59,120 +55,10 @@ const navItems = [
   { href: '/settings', icon: Settings, label: 'সেটিং' },
 ];
 
-function AppHeaderSkeleton() {
-    const skeletonNavItems = [
-        { width: 'w-24' },
-        { width: 'w-32' },
-        { width: 'w-40' },
-        { width: 'w-32' },
-        { width: 'w-36' },
-        { width: 'w-20' },
-    ];
-  return (
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="container flex h-16 items-center">
-              <Skeleton className="mr-4 h-9 w-9 md:hidden" />
-              <div className="mr-6 flex items-center gap-3">
-                  <Skeleton className="h-10 w-10 rounded-lg" />
-                  <Skeleton className="hidden h-7 w-48 sm:block" />
-              </div>
-              <div className="hidden flex-1 items-center gap-1 md:flex">
-                  {skeletonNavItems.map((item, index) => (
-                      <Skeleton key={index} className={cn("h-9", item.width)} />
-                  ))}
-              </div>
-              <div className="ml-auto hidden items-center md:flex gap-4">
-                <div className="flex items-center gap-2">
-                    <Skeleton className="h-8 w-8 rounded-full" />
-                    <Skeleton className="h-5 w-24" />
-                </div>
-                <Skeleton className="h-9 w-28" />
-              </div>
-          </div>
-    </header>
-  );
-}
-
 export function AppHeader() {
-  const { session, isLoading } = useUserSession();
+  const { session } = useUserSession();
   const pathname = usePathname();
-  const router = useRouter();
   const { config } = useSchoolConfig();
-  const firestore = useFirestore();
-
-
-  useEffect(() => {
-    if (isLoading) return;
-
-    if (!session && pathname !== '/login') {
-      router.push('/login');
-    }
-    
-    let intervalId: NodeJS.Timeout | undefined;
-
-    if (session && firestore) {
-      const sessionRef = doc(firestore, 'sessions', session.auth_uid);
-      
-      const presenceData = {
-          userId: session.id,
-          userName: session.name,
-          userPhoto: session.photo,
-          loginTime: serverTimestamp(),
-          lastSeen: serverTimestamp(),
-      };
-      
-      setDoc(sessionRef, presenceData, { merge: true }).catch(err => {
-        const contextualError = new FirestorePermissionError({
-          path: sessionRef.path,
-          operation: 'write',
-          requestResourceData: presenceData,
-        });
-        errorEmitter.emit('permission-error', contextualError);
-      });
-
-      // Heartbeat interval to keep the session alive
-      intervalId = setInterval(() => {
-        if (session.auth_uid) {
-          updateDoc(sessionRef, { lastSeen: serverTimestamp() }).catch(err => {
-            if (process.env.NODE_ENV === 'development') {
-                console.warn("Heartbeat failed (session might have ended):", err.message);
-            }
-          });
-        }
-      }, 1 * 60 * 1000); // every 1 minute
-    }
-
-    return () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-      }
-    };
-  }, [session, isLoading, firestore, pathname, router]);
-
-  const handleLogout = async () => {
-    const sessionToClear = session;
-    // Clear local custom session immediately for faster UI response
-    localStorage.removeItem('userSession');
-    
-    // Redirect to login page
-    router.push('/login');
-
-    // Perform Firestore cleanup in the background
-    if (firestore && sessionToClear) {
-      try {
-        // Delete the presence document
-        if (sessionToClear.auth_uid) {
-          await deleteDoc(doc(firestore, 'sessions', sessionToClear.auth_uid));
-        }
-        // Delete the user mapping document
-        if (sessionToClear.auth_uid) {
-          await deleteDoc(doc(firestore, 'user_mappings', sessionToClear.auth_uid));
-        }
-      } catch (error) {
-          console.error("Could not clean up session documents on logout:", error);
-      }
-    }
-  };
 
   const visibleNavItems = useMemo(() => {
     if (!session) return [];
@@ -181,10 +67,6 @@ export function AppHeader() {
 
   const primaryNavItems = visibleNavItems.slice(0, 5);
   const secondaryNavItems = visibleNavItems.slice(5);
-
-  if (isLoading || !session) {
-    return <AppHeaderSkeleton />;
-  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -216,7 +98,7 @@ export function AppHeader() {
                   ))}
                 </nav>
                 <div className="mt-auto border-t pt-2">
-                    {session.name && (
+                    {session?.name && (
                         <div className="flex items-center gap-3 p-2 mb-2">
                             <Avatar className="h-9 w-9">
                                 <AvatarImage src={session.photo || ''} alt={session.name} />
@@ -226,16 +108,10 @@ export function AppHeader() {
                             </Avatar>
                             <div>
                                 <p className="text-sm font-semibold">{session.name}</p>
-                                <p className="text-xs text-muted-foreground">লগইন করা আছে</p>
+                                <p className="text-xs text-muted-foreground">অ্যাডমিন মোড</p>
                             </div>
                         </div>
                     )}
-                   <SheetClose asChild>
-                        <Button onClick={handleLogout} variant="ghost" className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10">
-                            <LogOut className="h-5 w-5" />
-                            <span>লগআউট</span>
-                        </Button>
-                   </SheetClose>
                 </div>
               </SheetContent>
             </Sheet>
@@ -284,9 +160,9 @@ export function AppHeader() {
             )}
         </nav>
 
-        {/* User profile and Logout Button */}
+        {/* User profile */}
         <div className="hidden md:flex items-center ml-auto gap-4">
-            {session.name && (
+            {session?.name && (
                 <div className="flex items-center gap-2">
                     <Avatar className="h-8 w-8">
                         <AvatarImage src={session.photo || ''} alt={session.name} />
@@ -297,10 +173,6 @@ export function AppHeader() {
                     <span className="text-sm font-medium text-foreground">{session.name}</span>
                 </div>
             )}
-            <Button onClick={handleLogout} variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                <LogOut className="mr-2 h-4 w-4" />
-                লগআউট
-            </Button>
         </div>
       </div>
     </header>

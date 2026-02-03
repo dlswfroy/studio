@@ -1,9 +1,7 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { createContext, useContext, ReactNode } from 'react';
 import type { UserSession } from '@/lib/types';
-
 
 interface UserSessionContextType {
     session: UserSession | null;
@@ -12,33 +10,31 @@ interface UserSessionContextType {
 
 const UserSessionContext = createContext<UserSessionContextType | undefined>(undefined);
 
+// Hardcoded admin session to bypass login for development
+const adminSession: UserSession = {
+    id: 'admin',
+    name: 'প্রধান অ্যাডমিন',
+    permissions: [
+      'ড্যাসবোর্ড',
+      'শিক্ষার্থীর তথ্য',
+      'নতুন শিক্ষার্থী যোগ',
+      'ডিজিটাল হাজিরা',
+      'শিক্ষক ও কর্মচারী',
+      'হিসাব',
+      'ফলাফল',
+      'আইডি কার্ড তৈরি',
+      'মেসেজ',
+      'রিপোর্ট',
+      'সেটিং',
+    ],
+    photo: '',
+    role: 'admin',
+    auth_uid: 'admin_user_uid', // A fake but consistent UID
+};
+
 export function UserSessionProvider({ children }: { children: ReactNode }) {
-    const [session, setSession] = useState<UserSession | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const router = useRouter();
-    const pathname = usePathname();
-
-    useEffect(() => {
-        setIsLoading(true);
-        try {
-            const storedSession = localStorage.getItem('userSession');
-            if (storedSession) {
-                const userData = JSON.parse(storedSession);
-                setSession(userData);
-            } else if (pathname !== '/login') {
-                router.push('/login');
-            }
-        } catch (e) {
-            console.error("Failed to parse user session", e);
-            if (pathname !== '/login') {
-                router.push('/login');
-            }
-        } finally {
-            setIsLoading(false);
-        }
-    }, [pathname, router]);
-
-    const value = { session, isLoading };
+    // The session is always the admin session, and it's never loading.
+    const value = { session: adminSession, isLoading: false };
 
     return (
         <UserSessionContext.Provider value={value}>
