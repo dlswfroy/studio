@@ -69,7 +69,7 @@ const classOptions = [
 ];
 
 const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
-const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম'];
+const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ'];
 
 // Analysis Component
 function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffList: Staff[] }) {
@@ -421,7 +421,19 @@ export default function RoutinePage() {
                   <TableRow>
                     <TableHead className="w-[100px] text-center border font-bold align-middle">দিন</TableHead>
                     <TableHead className="w-[100px] text-center border font-bold align-middle">শ্রেণি</TableHead>
-                    {periods.map(period => {
+                    {periods.slice(0, 3).map(period => {
+                      const time = periodTimes[period];
+                      return (
+                        <TableHead key={period} className="text-center border font-bold p-1 align-top">
+                          <div>{period}</div>
+                          {time && <div className="text-xs font-normal text-muted-foreground">{`${time.startTime} - ${time.endTime}`}</div>}
+                        </TableHead>
+                      );
+                    })}
+                    <TableHead className="text-center border font-bold align-middle bg-muted/50 text-muted-foreground p-1">
+                        বিরতি
+                    </TableHead>
+                    {periods.slice(3).map(period => {
                       const time = periodTimes[period];
                       return (
                         <TableHead key={period} className="text-center border font-bold p-1 align-top">
@@ -438,11 +450,42 @@ export default function RoutinePage() {
                       <TableRow key={`${day}-${cls.value}`} className="border-b">
                         {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border align-middle">{day}</TableCell>}
                         <TableCell className="font-semibold border">{cls.label}</TableCell>
-                        {periods.map(period => {
+                        {periods.slice(0,3).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
                           return (
-                            <TableCell key={period} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                            <TableCell key={`${period}-pre`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                              {entry ? (
+                                <div className='h-full w-full p-1'>
+                                  <p className='font-semibold text-sm'>{entry.subject}</p>
+                                  <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                  {session?.role === 'admin' && (
+                                      <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
+                                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
+                                          <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleDelete(entry.id)}><Trash2 className="h-3 w-3"/></Button>
+                                      </div>
+                                  )}
+                                </div>
+                              ) : (
+                                  session?.role === 'admin' && (
+                                    <div className="h-full w-full flex items-center justify-center">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100" onClick={() => handleOpenDialog(null, day, period, cls.value)}>
+                                        <PlusCircle className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  )
+                              )}
+                            </TableCell>
+                          )
+                        })}
+                        <TableCell className="border p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs">
+                          <div className="[writing-mode:vertical-rl] rotate-180 whitespace-nowrap">বিরতি</div>
+                        </TableCell>
+                        {periods.slice(3).map(period => {
+                          const entry = masterRoutineTable[day]?.[cls.value]?.[period];
+                          const isConflict = entry && conflictIds.has(entry.id);
+                          return (
+                            <TableCell key={`${period}-post`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                   <p className='font-semibold text-sm'>{entry.subject}</p>
