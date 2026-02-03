@@ -710,7 +710,7 @@ export default function RoutinePage() {
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField control={form.control} name="classId" render={({ field }) => ( <div><Label>শ্রেণি</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger><SelectContent>{classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>{form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}</div> )} />
                   <FormField control={form.control} name="day" render={({ field }) => ( <div><Label>দিন</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger><SelectContent>{daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select>{form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}</div> )} />
