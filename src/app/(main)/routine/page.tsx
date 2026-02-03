@@ -634,7 +634,15 @@ export default function RoutinePage() {
   
   const printRoutine = () => {
     window.print();
-  }
+  };
+
+  const dayBgColors = [
+    "bg-background",
+    "bg-muted/30",
+    "bg-background",
+    "bg-muted/30",
+    "bg-background",
+  ];
 
   return (
     <div className="space-y-6">
@@ -710,9 +718,9 @@ export default function RoutinePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {daysOfWeek.map(day => (
+                  {daysOfWeek.map((day, dayIndex) => (
                     classOptions.map((cls, classIndex) => (
-                      <TableRow key={`${day}-${cls.value}`} className="border-b">
+                      <TableRow key={`${day}-${cls.value}`} className={cn("border-b", dayBgColors[dayIndex])}>
                         {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border align-middle">{day}</TableCell>}
                         <TableCell className="font-semibold border">{cls.label}</TableCell>
                         {periods.slice(0,3).map(period => {
@@ -733,7 +741,7 @@ export default function RoutinePage() {
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
-                                      <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
+                                      <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 printable-routine-footer'>
                                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
                                           <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleDelete(entry.id)}><Trash2 className="h-3 w-3"/></Button>
                                       </div>
@@ -742,7 +750,7 @@ export default function RoutinePage() {
                               ) : (
                                   session?.role === 'admin' && (
                                     <div className="h-full w-full flex items-center justify-center">
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100" onClick={() => handleOpenDialog(null, day, period, cls.value)}>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 printable-routine-footer" onClick={() => handleOpenDialog(null, day, period, cls.value)}>
                                         <PlusCircle className="h-4 w-4" />
                                       </Button>
                                     </div>
@@ -772,7 +780,7 @@ export default function RoutinePage() {
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
-                                      <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
+                                      <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 printable-routine-footer'>
                                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
                                           <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleDelete(entry.id)}><Trash2 className="h-3 w-3"/></Button>
                                       </div>
@@ -781,7 +789,7 @@ export default function RoutinePage() {
                               ) : (
                                   session?.role === 'admin' && (
                                     <div className="h-full w-full flex items-center justify-center">
-                                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100" onClick={() => handleOpenDialog(null, day, period, cls.value)}>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 printable-routine-footer" onClick={() => handleOpenDialog(null, day, period, cls.value)}>
                                         <PlusCircle className="h-4 w-4" />
                                       </Button>
                                     </div>
