@@ -37,7 +37,6 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const firestore = useFirestore();
-  const auth = useAuth();
   const { user: authUser, isUserLoading: isAuthLoading } = useUser();
 
   const [adminUserId, setAdminUserId] = useState('');
@@ -52,7 +51,6 @@ export default function LoginPage() {
   const createAndStoreSession = async (sessionData: Omit<UserSession, 'auth_uid'>, auth_uid: string) => {
       const fullSession: UserSession = { ...sessionData, auth_uid };
       
-      // Store custom session object for app-level permissions
       localStorage.setItem('userSession', JSON.stringify(fullSession));
 
       if (!firestore) {
@@ -61,21 +59,10 @@ export default function LoginPage() {
       };
 
       // Create a mapping to associate the anonymous user with their actual role/staff entry.
-      // This is critical for security rules.
       const mapping = sessionData.role === 'admin' 
           ? { role: 'admin' as const } 
           : { staffId: sessionData.id };
       await setDoc(doc(firestore, 'user_mappings', auth_uid), mapping);
-
-      // Create a presence document in Firestore
-      const presenceData = {
-          userId: sessionData.id,
-          userName: sessionData.name,
-          userPhoto: sessionData.photo,
-          loginTime: serverTimestamp(),
-          lastSeen: serverTimestamp(),
-      };
-      await setDoc(doc(firestore, 'sessions', sessionData.id), presenceData);
 
       router.push('/dashboard');
   };

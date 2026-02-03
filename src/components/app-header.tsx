@@ -22,7 +22,6 @@ import {
   ChevronDown,
   User,
 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
 
 import { useSchoolConfig } from '@/context/school-config-context';
 import { cn } from '@/lib/utils';
@@ -41,8 +40,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useAuth, useFirestore } from '@/firebase';
-import { doc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { doc, updateDoc, deleteDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useUserSession } from '@/context/user-session-context';
 
 
@@ -100,7 +99,6 @@ export function AppHeader() {
   const router = useRouter();
   const { config } = useSchoolConfig();
   const firestore = useFirestore();
-  const auth = useAuth();
 
 
   useEffect(() => {
@@ -109,12 +107,33 @@ export function AppHeader() {
     if (!session && pathname !== '/login') {
       router.push('/login');
     }
+    
+    let intervalId: NodeJS.Timeout | undefined;
 
-    if (session) {
+    if (session && firestore) {
+      const sessionRef = doc(firestore, 'sessions', session.id);
+      
+      // Create or update the session document immediately upon session availability
+      const presenceData = {
+          userId: session.id,
+          userName: session.name,
+          userPhoto: session.photo,
+          loginTime: serverTimestamp(),
+          lastSeen: serverTimestamp(),
+      };
+      
+      setDoc(sessionRef, presenceData, { merge: true }).catch(err => {
+        const contextualError = new FirestorePermissionError({
+          path: sessionRef.path,
+          operation: 'write',
+          requestResourceData: presenceData,
+        });
+        errorEmitter.emit('permission-error', contextualError);
+      });
+
       // Heartbeat interval to keep the session alive
-      const intervalId = setInterval(() => {
-        if (firestore && session.id) {
-          const sessionRef = doc(firestore, 'sessions', session.id);
+      intervalId = setInterval(() => {
+        if (session.id) {
           updateDoc(sessionRef, { lastSeen: serverTimestamp() }).catch(err => {
             if (process.env.NODE_ENV === 'development') {
                 console.warn("Heartbeat failed (session might have ended):", err.message);
@@ -122,11 +141,13 @@ export function AppHeader() {
           });
         }
       }, 1 * 60 * 1000); // every 1 minute
-
-      return () => {
-        clearInterval(intervalId);
-      };
     }
+
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
+    };
   }, [session, isLoading, firestore, pathname, router]);
 
   const handleLogout = async () => {
