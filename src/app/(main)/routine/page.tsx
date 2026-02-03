@@ -94,7 +94,7 @@ const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গল
 const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ'];
 
 // Analysis Component
-function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffList: Staff[] }) {
+function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: Routine[], staffList: Staff[], teacherColorMap: Map<string, string> }) {
   const classAnalysis = useMemo(() => {
     if (!routines) return {};
     const analysis: { [classId: string]: { [subject: string]: number } } = {};
@@ -249,17 +249,18 @@ function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffLi
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {Object.values(teacherAnalysis).sort((a, b) => b.totalClasses - a.totalClasses).map(teacherData => {
+                    {Object.entries(teacherAnalysis).sort((a, b) => b[1].totalClasses - a[1].totalClasses).map(([teacherId, teacherData]) => {
                         const { name, breakdown, totalClasses } = teacherData;
                         const totalRowsForTeacher = Object.values(breakdown).reduce((acc, subjects) => acc + Object.keys(subjects).length, 0);
                         let isFirstRowForTeacher = true;
+                        const colorClass = teacherColorMap.get(teacherId) || 'text-foreground';
 
                         return Object.entries(breakdown).map(([classId, subjects]) => 
                             Object.entries(subjects).map(([subject, count]) => {
                                 const row = (
                                     <TableRow key={`${name}-${classId}-${subject}`}>
                                         {isFirstRowForTeacher && (
-                                            <TableCell rowSpan={totalRowsForTeacher} className="font-semibold align-top border-r">
+                                            <TableCell rowSpan={totalRowsForTeacher} className={cn("font-semibold align-top border-r", colorClass)}>
                                                 {name} <span className="font-mono font-normal text-muted-foreground">({totalClasses})</span>
                                             </TableCell>
                                         )}
@@ -290,17 +291,20 @@ function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffLi
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {Object.values(teacherDailyAnalysis).sort((a,b) => b.total - a.total).map(teacherData => (
-                    <TableRow key={teacherData.name}>
-                        <TableCell className="font-semibold">{teacherData.name}</TableCell>
-                        {daysOfWeek.map(day => (
-                            <TableCell key={day} className="text-right font-mono">
-                                {teacherData.dailyCounts[day] > 0 ? teacherData.dailyCounts[day] : '-'}
-                            </TableCell>
-                        ))}
-                        <TableCell className="text-right font-bold font-mono">{teacherData.total}</TableCell>
-                    </TableRow>
-                ))}
+                {Object.entries(teacherDailyAnalysis).sort((a,b) => b[1].total - a[1].total).map(([teacherId, teacherData]) => {
+                    const colorClass = teacherColorMap.get(teacherId) || 'text-foreground';
+                    return (
+                        <TableRow key={teacherData.name}>
+                            <TableCell className={cn("font-semibold", colorClass)}>{teacherData.name}</TableCell>
+                            {daysOfWeek.map(day => (
+                                <TableCell key={day} className="text-right font-mono">
+                                    {teacherData.dailyCounts[day] > 0 ? teacherData.dailyCounts[day] : '-'}
+                                </TableCell>
+                            ))}
+                            <TableCell className="text-right font-bold font-mono">{teacherData.total}</TableCell>
+                        </TableRow>
+                    )
+                })}
               </TableBody>
             </Table>
           </div>
@@ -327,6 +331,19 @@ export default function RoutinePage() {
 
   const staffQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'staff'), where('isVerified', '==', true)) : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+
+  const teacherColorMap = useMemo(() => {
+    if (!staffList) return new Map<string, string>();
+    const colors = [
+        'text-chart-1', 'text-chart-2', 'text-chart-3', 'text-chart-4', 'text-chart-5',
+        'text-chart-6', 'text-chart-7', 'text-chart-8', 'text-chart-9', 'text-chart-10'
+    ];
+    const mapping = new Map<string, string>();
+    staffList.forEach((teacher, index) => {
+        mapping.set(teacher.id, colors[index % colors.length]);
+    });
+    return mapping;
+  }, [staffList]);
 
   const form = useForm<z.infer<typeof routineSchema>>({
     resolver: zodResolver(routineSchema),
@@ -746,18 +763,20 @@ export default function RoutinePage() {
                         {periods.slice(0,3).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
+                          const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
+                          const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
                             <TableCell key={`${period}-pre`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                   <div>
                                     <p className='font-semibold text-sm'>{entry.subject}</p>
-                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher1Color)}>{entry.teacherName}</p>
                                   </div>
                                   {entry.subject2 && (
                                       <div className="mt-1 border-t border-dashed pt-1">
                                           <p className='font-semibold text-sm'>{entry.subject2}</p>
-                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName2}</p>
+                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher2Color)}>{entry.teacherName2}</p>
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
@@ -785,18 +804,20 @@ export default function RoutinePage() {
                         {periods.slice(3).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
+                          const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
+                          const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
                             <TableCell key={`${period}-post`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                    <div>
                                     <p className='font-semibold text-sm'>{entry.subject}</p>
-                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher1Color)}>{entry.teacherName}</p>
                                   </div>
                                   {entry.subject2 && (
                                       <div className="mt-1 border-t border-dashed pt-1">
                                           <p className='font-semibold text-sm'>{entry.subject2}</p>
-                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName2}</p>
+                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher2Color)}>{entry.teacherName2}</p>
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
@@ -829,7 +850,7 @@ export default function RoutinePage() {
       </Card>
       
       {(!loadingRoutines && !loadingStaff && routines && staffList) && (
-        <RoutineAnalysis routines={routines} staffList={staffList} />
+        <RoutineAnalysis routines={routines} staffList={staffList} teacherColorMap={teacherColorMap} />
       )}
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
