@@ -48,6 +48,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
+import { cn } from '@/lib/utils';
 
 // Schema and Constants
 const routineSchema = z.object({
@@ -128,6 +129,29 @@ export default function RoutinePage() {
     return times;
   }, [routines]);
 
+  const conflictIds = useMemo(() => {
+    const conflictSet = new Set<string>();
+    if (!routines) return conflictSet;
+
+    const scheduleByTeacherAndPeriod = new Map<string, string[]>(); // Key: 'day-period-teacherId', Value: [routineId1, routineId2]
+
+    routines.forEach(routine => {
+        const key = `${routine.day}-${routine.period}-${routine.teacherId}`;
+        if (!scheduleByTeacherAndPeriod.has(key)) {
+            scheduleByTeacherAndPeriod.set(key, []);
+        }
+        scheduleByTeacherAndPeriod.get(key)!.push(routine.id);
+    });
+
+    for (const routineIds of scheduleByTeacherAndPeriod.values()) {
+        if (routineIds.length > 1) {
+            routineIds.forEach(id => conflictSet.add(id));
+        }
+    }
+
+    return conflictSet;
+  }, [routines]);
+
   const handleOpenDialog = (routine?: Routine | null, day?: string, period?: string, classId?: string) => {
     if (routine) {
         setEditingRoutine(routine);
@@ -148,8 +172,8 @@ export default function RoutinePage() {
             period: period || '',
             subject: '',
             teacherId: '',
-            startTime: '',
-            endTime: '',
+            startTime: periodTimes[period || '']?.startTime || '',
+            endTime: periodTimes[period || '']?.endTime || '',
         });
     }
     setIsDialogOpen(true);
@@ -245,13 +269,14 @@ export default function RoutinePage() {
                         <TableCell className="font-semibold border">{cls.label}</TableCell>
                         {periods.map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
+                          const isConflict = entry && conflictIds.has(entry.id);
                           return (
-                            <TableCell key={period} className="border p-1 align-top h-24 w-32 group relative">
+                            <TableCell key={period} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                   <p className='font-semibold text-sm'>{entry.subject}</p>
-                                  <p className='text-xs text-muted-foreground'>{entry.teacherName}</p>
-                                  <p className='text-xs text-muted-foreground mt-1'>{entry.startTime} - {entry.endTime}</p>
+                                  <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                  <p className={cn('text-xs', isConflict ? 'text-destructive-foreground/80' : 'text-muted-foreground', 'mt-1')}>{entry.startTime} - {entry.endTime}</p>
                                   {session?.role === 'admin' && (
                                       <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
                                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
@@ -378,3 +403,5 @@ export default function RoutinePage() {
     </div>
   );
 }
+
+    
