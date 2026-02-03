@@ -48,16 +48,10 @@ export default function LoginPage() {
   const SUPER_ADMIN_ID = 'admin';
 
   useEffect(() => {
-    // Clear any previous custom session on load
-    try {
-      localStorage.removeItem('userSession');
-      if (auth.currentUser) {
-        signOut(auth);
-      }
-    } catch (error) {
-      console.error("Could not clear previous session", error);
-    }
-  }, [auth]);
+    // Clear any previous custom session on load.
+    // The anonymous Firebase user should remain signed in.
+    localStorage.removeItem('userSession');
+  }, []); // Run only once on component mount.
 
   const createAndStoreSession = async (sessionData: Omit<UserSession, 'auth_uid'>, auth_uid: string) => {
       const fullSession: UserSession = { ...sessionData, auth_uid };
