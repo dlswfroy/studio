@@ -173,6 +173,9 @@ export type Routine = {
   subject: string;
   teacherId: string;
   teacherName: string;
+  subject2?: string;
+  teacherId2?: string;
+  teacherName2?: string;
   startTime: string;
   endTime: string;
   createdAt?: Timestamp | FieldValue;

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -70,6 +71,14 @@ const routineSchema = z.object({
   teacherId: z.string().min(1, 'শিক্ষক নির্বাচন করুন'),
   startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "HH:MM format is required"),
   endTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "HH:MM format is required"),
+  subject2: z.string().optional(),
+  teacherId2: z.string().optional(),
+}).refine(data => !data.subject2 || (data.subject2 && data.teacherId2), {
+    message: "২য় বিষয়ের জন্য শিক্ষক নির্বাচন করুন",
+    path: ["teacherId2"],
+}).refine(data => !data.teacherId2 || (data.teacherId2 && data.subject2), {
+    message: "২য় শিক্ষকের জন্য বিষয় আবশ্যক",
+    path: ["subject2"],
 });
 
 const classOptions = [
@@ -97,6 +106,13 @@ function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffLi
         analysis[routine.classId][routine.subject] = 0;
       }
       analysis[routine.classId][routine.subject]++;
+
+      if (routine.subject2) {
+        if (!analysis[routine.classId][routine.subject2]) {
+          analysis[routine.classId][routine.subject2] = 0;
+        }
+        analysis[routine.classId][routine.subject2]++;
+      }
     });
     return analysis;
   }, [routines]);
@@ -110,15 +126,22 @@ function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffLi
     });
 
     routines.forEach(routine => {
-        if(analysis[routine.teacherId]) {
-            if (!analysis[routine.teacherId].breakdown[routine.classId]) {
-                analysis[routine.teacherId].breakdown[routine.classId] = {};
+        const processTeacher = (teacherId: string, subject: string) => {
+            if(analysis[teacherId]) {
+                if (!analysis[teacherId].breakdown[routine.classId]) {
+                    analysis[teacherId].breakdown[routine.classId] = {};
+                }
+                if (!analysis[teacherId].breakdown[routine.classId][subject]) {
+                    analysis[teacherId].breakdown[routine.classId][subject] = 0;
+                }
+                analysis[teacherId].breakdown[routine.classId][subject]++;
+                analysis[teacherId].totalClasses++;
             }
-            if (!analysis[routine.teacherId].breakdown[routine.classId][routine.subject]) {
-                analysis[routine.teacherId].breakdown[routine.classId][routine.subject] = 0;
-            }
-            analysis[routine.teacherId].breakdown[routine.classId][routine.subject]++;
-            analysis[routine.teacherId].totalClasses++;
+        };
+        
+        processTeacher(routine.teacherId, routine.subject);
+        if (routine.teacherId2 && routine.subject2) {
+            processTeacher(routine.teacherId2, routine.subject2);
         }
     });
 
@@ -225,6 +248,7 @@ export default function RoutinePage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [showSecondSubject, setShowSecondSubject] = useState(false);
 
 
   const routinesQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'routines')) : null), [firestore]);
@@ -243,6 +267,8 @@ export default function RoutinePage() {
       teacherId: '',
       startTime: '',
       endTime: '',
+      subject2: '',
+      teacherId2: '',
     },
   });
 
@@ -297,32 +323,37 @@ export default function RoutinePage() {
     if (!routines) return conflictSet;
 
     // --- Conflict 1: Same teacher in multiple places at the same time ---
-    const scheduleByTeacherAndPeriod = new Map<string, string[]>(); // Key: 'day-period-teacherId', Value: [routineId1, routineId2]
-
+    const periodAssignments = new Map<string, {teacherId: string, routineId: string}[]>();
     routines.forEach(routine => {
-        const key = `${routine.day}-${routine.period}-${routine.teacherId}`;
-        if (!scheduleByTeacherAndPeriod.has(key)) {
-            scheduleByTeacherAndPeriod.set(key, []);
-        }
-        scheduleByTeacherAndPeriod.get(key)!.push(routine.id);
+        const key = `${routine.day}-${routine.period}`;
+        if(!periodAssignments.has(key)) periodAssignments.set(key, []);
+        
+        if (routine.teacherId) periodAssignments.get(key)!.push({ teacherId: routine.teacherId, routineId: routine.id });
+        if (routine.teacherId2) periodAssignments.get(key)!.push({ teacherId: routine.teacherId2, routineId: routine.id });
     });
 
-    for (const routineIds of scheduleByTeacherAndPeriod.values()) {
-        if (routineIds.length > 1) {
-            routineIds.forEach(id => conflictSet.add(id));
+    for (const assignments of periodAssignments.values()) {
+        const teacherCounts = new Map<string, string[]>();
+        assignments.forEach(assignment => {
+            if(!teacherCounts.has(assignment.teacherId)) teacherCounts.set(assignment.teacherId, []);
+            teacherCounts.get(assignment.teacherId)!.push(assignment.routineId);
+        });
+
+        for (const routineIds of teacherCounts.values()) {
+            if(routineIds.length > 1) {
+                routineIds.forEach(id => conflictSet.add(id));
+            }
         }
     }
 
     // --- Conflict 2: Same teacher has consecutive periods in the same class ---
     const scheduleByDayAndClass = new Map<string, Routine[]>(); // key: 'day-classId'
     routines.forEach(routine => {
-        if (routine.teacherId) {
-            const key = `${routine.day}-${routine.classId}`;
-            if (!scheduleByDayAndClass.has(key)) {
-                scheduleByDayAndClass.set(key, []);
-            }
-            scheduleByDayAndClass.get(key)!.push(routine);
+        const key = `${routine.day}-${routine.classId}`;
+        if (!scheduleByDayAndClass.has(key)) {
+            scheduleByDayAndClass.set(key, []);
         }
+        scheduleByDayAndClass.get(key)!.push(routine);
     });
 
     for (const classRoutines of scheduleByDayAndClass.values()) {
@@ -336,9 +367,14 @@ export default function RoutinePage() {
             const nextPeriodIndex = periods.indexOf(next.period);
 
             if (nextPeriodIndex === currentPeriodIndex + 1) {
-                if (current.teacherId && next.teacherId && current.teacherId === next.teacherId) {
-                    conflictSet.add(current.id);
-                    conflictSet.add(next.id);
+                const currentTeachers = [current.teacherId, current.teacherId2].filter(Boolean);
+                const nextTeachers = [next.teacherId, next.teacherId2].filter(Boolean);
+
+                for (const t1 of currentTeachers) {
+                    if (t1 && nextTeachers.includes(t1)) {
+                         conflictSet.add(current.id);
+                         conflictSet.add(next.id);
+                    }
                 }
             }
         }
@@ -358,7 +394,10 @@ export default function RoutinePage() {
             teacherId: routine.teacherId,
             startTime: routine.startTime,
             endTime: routine.endTime,
+            subject2: routine.subject2 || '',
+            teacherId2: routine.teacherId2 || '',
         });
+        setShowSecondSubject(!!routine.subject2);
     } else {
         setEditingRoutine(null);
         form.reset({
@@ -369,7 +408,10 @@ export default function RoutinePage() {
             teacherId: '',
             startTime: periodTimes[period || '']?.startTime || '',
             endTime: periodTimes[period || '']?.endTime || '',
+            subject2: '',
+            teacherId2: '',
         });
+        setShowSecondSubject(false);
     }
     setIsDialogOpen(true);
   };
@@ -392,19 +434,35 @@ export default function RoutinePage() {
         return;
     }
     
+    let teacher2;
+    if (data.subject2 && data.teacherId2) {
+      teacher2 = staffList?.find(s => s.id === data.teacherId2);
+      if (!teacher2) {
+        toast({ variant: 'destructive', title: "২য় শিক্ষক পাওয়া যায়নি" });
+        return;
+      }
+    }
+    
     const routineData = {
-        ...data,
+        classId: data.classId,
+        day: data.day,
+        period: data.period,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        subject: data.subject,
+        teacherId: data.teacherId,
         teacherName: teacher.name,
+        subject2: data.subject2 || '',
+        teacherId2: data.teacherId2 || '',
+        teacherName2: teacher2 ? teacher2.name : '',
     };
 
     try {
         if (editingRoutine) {
-            // Update
             const docRef = doc(firestore, 'routines', editingRoutine.id);
             await updateDoc(docRef, routineData);
             toast({ title: "সফল", description: "রুটিন আপডেট করা হয়েছে।" });
         } else {
-            // Create
             await addDoc(collection(firestore, 'routines'), { ...routineData, createdAt: serverTimestamp() });
             toast({ title: "সফল", description: "নতুন রুটিন এন্ট্রি যোগ করা হয়েছে।" });
         }
@@ -434,14 +492,27 @@ export default function RoutinePage() {
 
         defaultRoutine.forEach(entry => {
             const teacherId = teacherNameToIdMap.get(entry.teacherName);
+            let teacherId2;
+            if(entry.teacherName2) {
+                teacherId2 = teacherNameToIdMap.get(entry.teacherName2);
+            }
+
             if (teacherId) {
                 const docRef = doc(collection(firestore, 'routines'));
-                const newEntry = {
-                    ...entry,
-                    teacherId,
-                    createdAt: serverTimestamp(),
+                const newEntry: Omit<Routine, 'id'|'createdAt'> = {
+                    classId: entry.classId,
+                    day: entry.day,
+                    period: entry.period,
+                    subject: entry.subject,
+                    teacherId: teacherId,
+                    teacherName: entry.teacherName,
+                    startTime: entry.startTime,
+                    endTime: entry.endTime,
+                    subject2: entry.subject2 || '',
+                    teacherId2: teacherId2 || '',
+                    teacherName2: entry.teacherName2 || '',
                 };
-                batch.set(docRef, newEntry);
+                batch.set(docRef, {...newEntry, createdAt: serverTimestamp()});
             } else {
                 console.warn(`Teacher "${entry.teacherName}" not found in staff list. Skipping entry.`);
             }
@@ -548,8 +619,16 @@ export default function RoutinePage() {
                             <TableCell key={`${period}-pre`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
-                                  <p className='font-semibold text-sm'>{entry.subject}</p>
-                                  <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                  <div>
+                                    <p className='font-semibold text-sm'>{entry.subject}</p>
+                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                  </div>
+                                  {entry.subject2 && (
+                                      <div className="mt-1 border-t border-dashed pt-1">
+                                          <p className='font-semibold text-sm'>{entry.subject2}</p>
+                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName2}</p>
+                                      </div>
+                                  )}
                                   {session?.role === 'admin' && (
                                       <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
                                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
@@ -579,8 +658,16 @@ export default function RoutinePage() {
                             <TableCell key={`${period}-post`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
-                                  <p className='font-semibold text-sm'>{entry.subject}</p>
-                                  <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                   <div>
+                                    <p className='font-semibold text-sm'>{entry.subject}</p>
+                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
+                                  </div>
+                                  {entry.subject2 && (
+                                      <div className="mt-1 border-t border-dashed pt-1">
+                                          <p className='font-semibold text-sm'>{entry.subject2}</p>
+                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName2}</p>
+                                      </div>
+                                  )}
                                   {session?.role === 'admin' && (
                                       <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
                                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
@@ -625,77 +712,33 @@ export default function RoutinePage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Controller
-                      control={form.control}
-                      name="classId"
-                      render={({ field }) => (
-                        <div>
-                          <Label>শ্রেণি</Label>
-                          <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger>
-                              <SelectContent>
-                                  {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-                              </SelectContent>
-                          </Select>
-                          {form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}
-                        </div>
-                      )}
-                  />
-                  <Controller
-                      control={form.control}
-                      name="day"
-                      render={({ field }) => (
-                        <div>
-                          <Label>দিন</Label>
-                          <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger>
-                              <SelectContent>
-                                  {daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                              </SelectContent>
-                          </Select>
-                          {form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}
-                        </div>
-                      )}
-                  />
-                   <Controller
-                      control={form.control}
-                      name="period"
-                      render={({ field }) => (
-                        <div>
-                          <Label>পিরিয়ড</Label>
-                          <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger><SelectValue placeholder="পিরিয়ড নির্বাচন" /></SelectTrigger>
-                              <SelectContent>
-                                  {periods.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                              </SelectContent>
-                          </Select>
-                          {form.formState.errors.period && <p className="text-sm text-destructive mt-1">{form.formState.errors.period.message}</p>}
-                        </div>
-                      )}
-                  />
-                   <FormField control={form.control} name="subject" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="বিষয়" />{form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}</div>)} />
+                  <FormField control={form.control} name="classId" render={({ field }) => ( <div><Label>শ্রেণি</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger><SelectContent>{classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>{form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}</div> )} />
+                  <FormField control={form.control} name="day" render={({ field }) => ( <div><Label>দিন</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger><SelectContent>{daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select>{form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}</div> )} />
+                   <FormField control={form.control} name="period" render={({ field }) => ( <div><Label>পিরিয়ড</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="পিরিয়ড নির্বাচন" /></SelectTrigger><SelectContent>{periods.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select>{form.formState.errors.period && <p className="text-sm text-destructive mt-1">{form.formState.errors.period.message}</p>}</div> )} />
+                   <div />
+                   <FormField control={form.control} name="startTime" render={({ field }) => (<div><Label>শুরুর সময়</Label><Input type="time" {...field} />{form.formState.errors.startTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.startTime.message}</p>}</div>)} />
+                   <FormField control={form.control} name="endTime" render={({ field }) => (<div><Label>শেষ সময়</Label><Input type="time" {...field} />{form.formState.errors.endTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.endTime.message}</p>}</div>)} />
                 </div>
-                <Controller
-                    control={form.control}
-                    name="teacherId"
-                    render={({ field }) => (
-                      <div>
-                        <Label>শিক্ষক</Label>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <SelectTrigger><SelectValue placeholder="শিক্ষক নির্বাচন করুন" /></SelectTrigger>
-                            <SelectContent>
-                                {loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> :
-                                 staffList?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                         {form.formState.errors.teacherId && <p className="text-sm text-destructive mt-1">{form.formState.errors.teacherId.message}</p>}
-                      </div>
+                
+                <div className="space-y-4 rounded-md border p-4">
+                    <h4 className="font-medium">১ম বিষয়</h4>
+                    <FormField control={form.control} name="subject" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="বিষয়" />{form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}</div>)} />
+                    <FormField control={form.control} name="teacherId" render={({ field }) => ( <div><Label>শিক্ষক</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="শিক্ষক নির্বাচন করুন" /></SelectTrigger><SelectContent>{loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> : staffList?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>{form.formState.errors.teacherId && <p className="text-sm text-destructive mt-1">{form.formState.errors.teacherId.message}</p>}</div> )} />
+                </div>
+
+                <div className="space-y-2">
+                    {showSecondSubject && (
+                         <div className="space-y-4 rounded-md border p-4">
+                            <h4 className="font-medium">২য় বিষয়</h4>
+                            <FormField control={form.control} name="subject2" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="২য় বিষয়" />{form.formState.errors.subject2 && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject2.message}</p>}</div>)} />
+                            <FormField control={form.control} name="teacherId2" render={({ field }) => ( <div><Label>শিক্ষক</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="২য় শিক্ষক নির্বাচন করুন" /></SelectTrigger><SelectContent>{loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> : staffList?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>{form.formState.errors.teacherId2 && <p className="text-sm text-destructive mt-1">{form.formState.errors.teacherId2.message}</p>}</div> )} />
+                        </div>
                     )}
-                />
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField control={form.control} name="startTime" render={({ field }) => (<div><Label>শুরুর সময়</Label><Input type="time" {...field} />{form.formState.errors.startTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.startTime.message}</p>}</div>)} />
-                    <FormField control={form.control} name="endTime" render={({ field }) => (<div><Label>শেষ সময়</Label><Input type="time" {...field} />{form.formState.errors.endTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.endTime.message}</p>}</div>)} />
+                    <Button type="button" variant="outline" size="sm" onClick={() => setShowSecondSubject(prev => !prev)}>
+                      <PlusCircle className="mr-2 h-4 w-4" /> {showSecondSubject ? '২য় বিষয় বাদ দিন' : '+ দ্বিতীয় বিষয় যোগ করুন'}
+                    </Button>
                 </div>
+
 
                 <DialogFooter className="pt-4">
                   <DialogClose asChild><Button variant="outline">বাতিল</Button></DialogClose>

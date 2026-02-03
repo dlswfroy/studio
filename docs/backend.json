@@ -416,6 +416,18 @@
           "type": "string",
           "description": "Name of the teacher."
         },
+        "subject2": {
+          "type": "string",
+          "description": "Name of the second subject in the same period (for joint classes)."
+        },
+        "teacherId2": {
+          "type": "string",
+          "description": "ID of the second teacher in the same period."
+        },
+        "teacherName2": {
+          "type": "string",
+          "description": "Name of the second teacher."
+        },
         "startTime": {
           "type": "string",
           "description": "Start time of the period (e.g., '10:00')."
@@ -430,6 +442,7 @@
         "day",
         "period",
         "subject",
+        "teacherId",
         "teacherName"
       ]
     }
