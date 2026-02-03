@@ -32,8 +32,19 @@ import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Edit, Trash2, Printer, Loader2 } from 'lucide-react';
 import type { Routine, Staff } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { useUserSession } from '@/context/user-session-context';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +59,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
+import { defaultRoutine } from '@/lib/routine-data';
 
 // Schema and Constants
 const routineSchema = z.object({
@@ -212,8 +224,10 @@ export default function RoutinePage() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
+  const [isSeeding, setIsSeeding] = useState(false);
 
-  const routinesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'routines') : null), [firestore]);
+
+  const routinesQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'routines')) : null), [firestore]);
   const { data: routines, loading: loadingRoutines } = useCollection<Routine>(routinesQuery);
 
   const staffQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'staff'), where('isVerified', '==', true)) : null), [firestore]);
@@ -251,7 +265,17 @@ export default function RoutinePage() {
   }, [routines]);
   
   const periodTimes = useMemo(() => {
-    if (!routines) return {};
+    if (!routines || routines.length === 0) {
+        // Fallback if routine is empty
+        return {
+            '১ম': { startTime: '10:30', endTime: '11:20' },
+            '২য়': { startTime: '11:20', endTime: '12:10' },
+            '৩য়': { startTime: '12:10', endTime: '13:00' },
+            '৪র্থ': { startTime: '13:40', endTime: '14:30' },
+            '৫ম': { startTime: '14:30', endTime: '15:20' },
+            '৬ষ্ঠ': { startTime: '15:20', endTime: '16:10' },
+        }
+    }
     const times: { [key: string]: { startTime: string; endTime: string } } = {};
     routines.forEach(r => {
       if (r.period && !times[r.period]) {
@@ -389,6 +413,50 @@ export default function RoutinePage() {
         toast({ variant: 'destructive', title: "ব্যর্থ", description: "তথ্য সেভ করতে সমস্যা হয়েছে।" });
     }
   };
+
+  const handleGenerateDefaultRoutine = async () => {
+    if (!firestore || !staffList) {
+        toast({ variant: 'destructive', title: "ব্যর্থ", description: "ডাটাবেজ বা স্টাফ তালিকা লোড হয়নি।" });
+        return;
+    }
+    setIsSeeding(true);
+
+    try {
+        const batch = writeBatch(firestore);
+        
+        // 1. Delete all existing routines
+        const existingRoutinesQuery = query(collection(firestore, 'routines'));
+        const existingRoutinesSnapshot = await getDocs(existingRoutinesQuery);
+        existingRoutinesSnapshot.forEach(doc => batch.delete(doc.ref));
+
+        // 2. Add new routines from default data
+        const teacherNameToIdMap = new Map(staffList.map(staff => [staff.name, staff.id]));
+
+        defaultRoutine.forEach(entry => {
+            const teacherId = teacherNameToIdMap.get(entry.teacherName);
+            if (teacherId) {
+                const docRef = doc(collection(firestore, 'routines'));
+                const newEntry = {
+                    ...entry,
+                    teacherId,
+                    createdAt: serverTimestamp(),
+                };
+                batch.set(docRef, newEntry);
+            } else {
+                console.warn(`Teacher "${entry.teacherName}" not found in staff list. Skipping entry.`);
+            }
+        });
+
+        await batch.commit();
+        toast({ title: "সফল", description: "ডিফল্ট রুটিন সফলভাবে ডাটাবেসে সেট করা হয়েছে।" });
+
+    } catch (e: any) {
+        console.error("Error generating default routine:", e);
+        toast({ variant: 'destructive', title: "ব্যর্থ", description: `রুটিন তৈরি করতে সমস্যা হয়েছে: ${e.message}` });
+    } finally {
+        setIsSeeding(false);
+    }
+  };
   
   const printRoutine = () => {
     window.print();
@@ -405,7 +473,30 @@ export default function RoutinePage() {
           <div className="flex items-center gap-2">
             <Button onClick={printRoutine} variant="outline"><Printer className="mr-2"/> প্রিন্ট</Button>
             {session?.role === 'admin' && (
-              <Button onClick={() => handleOpenDialog()}><PlusCircle className="mr-2"/> নতুন এন্ট্রি</Button>
+              <>
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="destructive" disabled={isSeeding}>
+                           {isSeeding ? <Loader2 className="mr-2 animate-spin"/> : null} 
+                           ডিফল্ট রুটিন সেট করুন
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                        <AlertDialogTitle>আপনি কি নিশ্চিত?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            এই কাজটি বর্তমান সকল রুটিন মুছে ফেলে আপনার দেওয়া নিয়ম অনুযায়ী একটি নতুন রুটিন তৈরি করবে। এই কাজটি ফিরিয়ে আনা যাবে না।
+                        </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                        <AlertDialogCancel>বাতিল</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleGenerateDefaultRoutine}>চালিয়ে যান</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+
+                <Button onClick={() => handleOpenDialog()}><PlusCircle className="mr-2"/> নতুন এন্ট্রি</Button>
+              </>
             )}
           </div>
         </CardHeader>
