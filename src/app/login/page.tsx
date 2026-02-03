@@ -12,9 +12,10 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { doc, getDoc, setDoc, collection, query, where, getDocs, serverTimestamp, limit } from "firebase/firestore";
-import type { Staff, SystemConfig, UserSession } from "@/lib/types";
+import type { Staff, SystemConfig } from "@/lib/types";
+import type { UserSession } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { signOut } from "firebase/auth";
+
 
 const allPermissions = [
   'ড্যাসবোর্ড',
@@ -284,7 +285,7 @@ export default function LoginPage() {
                             <Label htmlFor="adminPassword">পাসওয়ার্ড</Label>
                             <Input id="adminPassword" type="password" placeholder="অ্যাডমিন পাসওয়ার্ড" required value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
                         </div>
-                        <Button className="w-full" onClick={handleAdminLogin} disabled={isLoggingIn}>
+                        <Button className="w-full" onClick={handleAdminLogin} disabled={isLoggingIn || !authUser}>
                             {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                             অ্যাডমিন লগইন
                         </Button>
@@ -298,7 +299,7 @@ export default function LoginPage() {
                             <Label htmlFor="staffPassword">পাসওয়ার্ড</Label>
                             <Input id="staffPassword" type="password" placeholder="আপনার পাসওয়ার্ড" required value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} />
                         </div>
-                        <Button className="w-full" onClick={handleStaffLogin} disabled={isLoggingIn}>
+                        <Button className="w-full" onClick={handleStaffLogin} disabled={isLoggingIn || !authUser}>
                             {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                             লগইন করুন
                         </Button>
