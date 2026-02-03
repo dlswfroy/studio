@@ -106,7 +106,7 @@ function AttendanceTaking() {
   const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
 
   const dateObj = useMemo(() => parse(selectedDate, 'MM/dd/yyyy', new Date()), [selectedDate]);
-  const isWeekend = !isNaN(dateObj.getTime()) && dateObj.getDay() === 5; // Friday is weekend
+  const isWeekend = !isNaN(dateObj.getTime()) && (dateObj.getDay() === 5 || dateObj.getDay() === 6); // Friday & Saturday are weekend
   
   const holidayRecord = useMemo(() => {
     if (loadingHolidays || !holidays || isNaN(dateObj.getTime())) return null;
