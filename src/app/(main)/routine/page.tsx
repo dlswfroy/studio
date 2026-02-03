@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Form, FormField } from '@/components/ui/form';
 
 // Schema and Constants
 const routineSchema = z.object({
@@ -259,85 +260,87 @@ export default function RoutinePage() {
               ক্লাস রুটিনের জন্য নতুন একটি পিরিয়ড যোগ করুন।
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <Controller
-                  control={form.control}
-                  name="classId"
-                  render={({ field }) => (
-                    <div>
-                      <Label>শ্রেণি</Label>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                          <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger>
-                          <SelectContent>
-                              {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-                          </SelectContent>
-                      </Select>
-                      {form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}
-                    </div>
-                  )}
-              />
-               <Controller
-                  control={form.control}
-                  name="day"
-                  render={({ field }) => (
-                    <div>
-                      <Label>দিন</Label>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                          <SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger>
-                          <SelectContent>
-                              {daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                          </SelectContent>
-                      </Select>
-                       {form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}
-                    </div>
-                  )}
-              />
-               <Controller
-                  control={form.control}
-                  name="period"
-                  render={({ field }) => (
-                    <div>
-                      <Label>পিরিয়ড</Label>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                          <SelectTrigger><SelectValue placeholder="পিরিয়ড নির্বাচন" /></SelectTrigger>
-                          <SelectContent>
-                              {periods.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                          </SelectContent>
-                      </Select>
-                       {form.formState.errors.period && <p className="text-sm text-destructive mt-1">{form.formState.errors.period.message}</p>}
-                    </div>
-                  )}
-              />
-              <FormField control={form.control} name="subject" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="বিষয়" />{form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}</div>)} />
-              <Controller
-                  control={form.control}
-                  name="teacherId"
-                  render={({ field }) => (
-                    <div>
-                      <Label>শিক্ষক</Label>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                          <SelectTrigger><SelectValue placeholder="শিক্ষক নির্বাচন করুন" /></SelectTrigger>
-                          <SelectContent>
-                              {loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> :
-                               staffList?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                          </SelectContent>
-                      </Select>
-                       {form.formState.errors.teacherId && <p className="text-sm text-destructive mt-1">{form.formState.errors.teacherId.message}</p>}
-                    </div>
-                  )}
-              />
-              <div className="grid grid-cols-2 gap-4">
-                  <FormField control={form.control} name="startTime" render={({ field }) => (<div><Label>শুরুর সময়</Label><Input type="time" {...field} />{form.formState.errors.startTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.startTime.message}</p>}</div>)} />
-                  <FormField control={form.control} name="endTime" render={({ field }) => (<div><Label>শেষ সময়</Label><Input type="time" {...field} />{form.formState.errors.endTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.endTime.message}</p>}</div>)} />
-              </div>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <Controller
+                    control={form.control}
+                    name="classId"
+                    render={({ field }) => (
+                      <div>
+                        <Label>শ্রেণি</Label>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger>
+                            <SelectContent>
+                                {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        {form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}
+                      </div>
+                    )}
+                />
+                 <Controller
+                    control={form.control}
+                    name="day"
+                    render={({ field }) => (
+                      <div>
+                        <Label>দিন</Label>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger>
+                            <SelectContent>
+                                {daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                         {form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}
+                      </div>
+                    )}
+                />
+                 <Controller
+                    control={form.control}
+                    name="period"
+                    render={({ field }) => (
+                      <div>
+                        <Label>পিরিয়ড</Label>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <SelectTrigger><SelectValue placeholder="পিরিয়ড নির্বাচন" /></SelectTrigger>
+                            <SelectContent>
+                                {periods.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                         {form.formState.errors.period && <p className="text-sm text-destructive mt-1">{form.formState.errors.period.message}</p>}
+                      </div>
+                    )}
+                />
+                <FormField control={form.control} name="subject" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="বিষয়" />{form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}</div>)} />
+                <Controller
+                    control={form.control}
+                    name="teacherId"
+                    render={({ field }) => (
+                      <div>
+                        <Label>শিক্ষক</Label>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <SelectTrigger><SelectValue placeholder="শিক্ষক নির্বাচন করুন" /></SelectTrigger>
+                            <SelectContent>
+                                {loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> :
+                                 staffList?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                         {form.formState.errors.teacherId && <p className="text-sm text-destructive mt-1">{form.formState.errors.teacherId.message}</p>}
+                      </div>
+                    )}
+                />
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="startTime" render={({ field }) => (<div><Label>শুরুর সময়</Label><Input type="time" {...field} />{form.formState.errors.startTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.startTime.message}</p>}</div>)} />
+                    <FormField control={form.control} name="endTime" render={({ field }) => (<div><Label>শেষ সময়</Label><Input type="time" {...field} />{form.formState.errors.endTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.endTime.message}</p>}</div>)} />
+                </div>
 
-              <DialogFooter className="pt-4">
-                <DialogClose asChild><Button variant="outline">বাতিল</Button></DialogClose>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                   {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'সেভ করুন'}
-                </Button>
-              </DialogFooter>
-          </form>
+                <DialogFooter className="pt-4">
+                  <DialogClose asChild><Button variant="outline">বাতিল</Button></DialogClose>
+                  <Button type="submit" disabled={form.formState.isSubmitting}>
+                     {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'সেভ করুন'}
+                  </Button>
+                </DialogFooter>
+            </form>
+          </Form>
         </DialogContent>
       </Dialog>
 
