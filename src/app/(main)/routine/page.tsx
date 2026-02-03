@@ -276,7 +276,6 @@ export default function RoutinePage() {
                                 <div className='h-full w-full p-1'>
                                   <p className='font-semibold text-sm'>{entry.subject}</p>
                                   <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground')}>{entry.teacherName}</p>
-                                  <p className={cn('text-xs', isConflict ? 'text-destructive-foreground/80' : 'text-muted-foreground', 'mt-1')}>{entry.startTime} - {entry.endTime}</p>
                                   {session?.role === 'admin' && (
                                       <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
                                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
@@ -403,5 +402,7 @@ export default function RoutinePage() {
     </div>
   );
 }
+
+    
 
     
