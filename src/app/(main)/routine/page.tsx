@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -71,6 +70,139 @@ const classOptions = [
 
 const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
 const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম'];
+
+// Analysis Component
+function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffList: Staff[] }) {
+  const classAnalysis = useMemo(() => {
+    if (!routines) return {};
+    const analysis: { [classId: string]: { [subject: string]: number } } = {};
+    
+    routines.forEach(routine => {
+      if (!analysis[routine.classId]) {
+        analysis[routine.classId] = {};
+      }
+      if (!analysis[routine.classId][routine.subject]) {
+        analysis[routine.classId][routine.subject] = 0;
+      }
+      analysis[routine.classId][routine.subject]++;
+    });
+    return analysis;
+  }, [routines]);
+
+  const teacherAnalysis = useMemo(() => {
+    if (!routines || !staffList) return {};
+    const analysis: { [teacherId: string]: { name: string, totalClasses: number, breakdown: { [classId: string]: { [subject: string]: number } } } } = {};
+    
+    staffList.forEach(teacher => {
+        analysis[teacher.id] = { name: teacher.name, totalClasses: 0, breakdown: {} };
+    });
+
+    routines.forEach(routine => {
+        if(analysis[routine.teacherId]) {
+            if (!analysis[routine.teacherId].breakdown[routine.classId]) {
+                analysis[routine.teacherId].breakdown[routine.classId] = {};
+            }
+            if (!analysis[routine.teacherId].breakdown[routine.classId][routine.subject]) {
+                analysis[routine.teacherId].breakdown[routine.classId][routine.subject] = 0;
+            }
+            analysis[routine.teacherId].breakdown[routine.classId][routine.subject]++;
+            analysis[routine.teacherId].totalClasses++;
+        }
+    });
+
+    // Filter out teachers with no classes
+    Object.keys(analysis).forEach(teacherId => {
+        if(analysis[teacherId].totalClasses === 0) {
+            delete analysis[teacherId];
+        }
+    });
+
+    return analysis;
+  }, [routines, staffList]);
+
+  const getClassName = (classId: string) => classOptions.find(c => c.value === classId)?.label || classId;
+
+  if (!routines || routines.length === 0) return null;
+
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle className="font-headline text-3xl font-bold text-primary">রুটিন বিশ্লেষণ</CardTitle>
+        <CardDescription>সাপ্তাহিক ক্লাস ও বিষয় বণ্টনের সারসংক্ষেপ।</CardDescription>
+      </CardHeader>
+      <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শ্রেণিভিত্তিক বিষয় সংখ্যা</h3>
+          <div className="border rounded-lg overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>শ্রেণি</TableHead>
+                  <TableHead>বিষয়</TableHead>
+                  <TableHead className="text-right">সপ্তাহে মোট ক্লাস</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Object.keys(classAnalysis).sort((a,b) => parseInt(a) - parseInt(b)).map(classId => {
+                  const subjects = classAnalysis[classId];
+                  const subjectEntries = Object.entries(subjects);
+                  return subjectEntries.map(([subject, count], index) => (
+                    <TableRow key={`${classId}-${subject}`}>
+                      {index === 0 && <TableCell rowSpan={subjectEntries.length} className="font-semibold align-top border-r">{getClassName(classId)}</TableCell>}
+                      <TableCell>{subject}</TableCell>
+                      <TableCell className="text-right font-mono">{count}</TableCell>
+                    </TableRow>
+                  ));
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+        <div>
+          <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শিক্ষকভিত্তিক ক্লাস সংখ্যা</h3>
+          <div className="border rounded-lg overflow-y-auto max-h-[500px]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>শিক্ষকের নাম</TableHead>
+                  <TableHead>শ্রেণি</TableHead>
+                  <TableHead>বিষয়</TableHead>
+                  <TableHead className="text-right">ক্লাস সংখ্যা</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Object.values(teacherAnalysis).sort((a, b) => b.totalClasses - a.totalClasses).map(teacherData => {
+                    const { name, breakdown, totalClasses } = teacherData;
+                    const totalRowsForTeacher = Object.values(breakdown).reduce((acc, subjects) => acc + Object.keys(subjects).length, 0);
+                    let isFirstRowForTeacher = true;
+
+                    return Object.entries(breakdown).map(([classId, subjects]) => 
+                        Object.entries(subjects).map(([subject, count]) => {
+                            const row = (
+                                <TableRow key={`${name}-${classId}-${subject}`}>
+                                    {isFirstRowForTeacher && (
+                                        <TableCell rowSpan={totalRowsForTeacher} className="font-semibold align-top border-r">
+                                            {name} <span className="font-mono font-normal text-muted-foreground">({totalClasses})</span>
+                                        </TableCell>
+                                    )}
+                                    <TableCell>{getClassName(classId)}</TableCell>
+                                    <TableCell>{subject}</TableCell>
+                                    <TableCell className="text-right font-mono">{count}</TableCell>
+                                </TableRow>
+                            );
+                            isFirstRowForTeacher = false;
+                            return row;
+                        })
+                    );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 // Main Component
 export default function RoutinePage() {
@@ -344,6 +476,10 @@ export default function RoutinePage() {
         </CardContent>
       </Card>
       
+      {(!loadingRoutines && !loadingStaff && routines && staffList) && (
+        <RoutineAnalysis routines={routines} staffList={staffList} />
+      )}
+
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -437,11 +573,6 @@ export default function RoutinePage() {
           </Form>
         </DialogContent>
       </Dialog>
-
     </div>
   );
 }
-
-    
-
-    
