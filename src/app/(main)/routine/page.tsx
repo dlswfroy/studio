@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -76,7 +77,6 @@ export default function RoutinePage() {
   const firestore = useFirestore();
   const { session } = useUserSession();
 
-  const [selectedClass, setSelectedClass] = useState('6');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
 
@@ -99,40 +99,48 @@ export default function RoutinePage() {
     },
   });
 
-  const routineForTable = useMemo(() => {
+  const masterRoutineTable = useMemo(() => {
     if (!routines) return {};
-    const filtered = routines.filter(r => r.classId === selectedClass);
-    const tableData: { [key: string]: { [key: string]: Routine } } = {};
-
-    periods.forEach(p => {
-        tableData[p] = {};
-        daysOfWeek.forEach(d => {
-            const entry = filtered.find(r => r.period === p && r.day === d);
-            if (entry) {
-                tableData[p][d] = entry;
-            }
+    const tableData: { [key: string]: { [key: string]: { [key: string]: Routine } } } = {};
+    
+    daysOfWeek.forEach(day => {
+        tableData[day] = {};
+        classOptions.forEach(c => {
+            tableData[day][c.value] = {};
+            const dayClassRoutines = routines.filter(r => r.day === day && r.classId === c.value);
+            dayClassRoutines.forEach(entry => {
+                tableData[day][c.value][entry.period] = entry;
+            });
         });
     });
+    
     return tableData;
-  }, [routines, selectedClass]);
+  }, [routines]);
   
-  const handleAddNew = () => {
-    setEditingRoutine(null);
-    form.reset({ classId: selectedClass, day: '', period: '', subject: '', teacherId: '', startTime: '', endTime: '' });
-    setIsDialogOpen(true);
-  };
-
-  const handleEdit = (routine: Routine) => {
-    setEditingRoutine(routine);
-    form.reset({
-      classId: routine.classId,
-      day: routine.day,
-      period: routine.period,
-      subject: routine.subject,
-      teacherId: routine.teacherId,
-      startTime: routine.startTime,
-      endTime: routine.endTime,
-    });
+  const handleOpenDialog = (routine?: Routine | null, day?: string, period?: string, classId?: string) => {
+    if (routine) {
+        setEditingRoutine(routine);
+        form.reset({
+            classId: routine.classId,
+            day: routine.day,
+            period: routine.period,
+            subject: routine.subject,
+            teacherId: routine.teacherId,
+            startTime: routine.startTime,
+            endTime: routine.endTime,
+        });
+    } else {
+        setEditingRoutine(null);
+        form.reset({
+            classId: classId || '',
+            day: day || '',
+            period: period || '',
+            subject: '',
+            teacherId: '',
+            startTime: '',
+            endTime: '',
+        });
+    }
     setIsDialogOpen(true);
   };
   
@@ -185,21 +193,13 @@ export default function RoutinePage() {
       <Card id="printable-routine">
         <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between printable-routine-footer">
           <div>
-            <CardTitle className="font-headline text-3xl font-bold text-primary">ক্লাস রুটিন</CardTitle>
-            <CardDescription>শ্রেণি নির্বাচন করে ক্লাস রুটিন দেখুন।</CardDescription>
+            <CardTitle className="font-headline text-3xl font-bold text-primary">মাস্টার রুটিন</CardTitle>
+            <CardDescription>সকল শ্রেণির রুটিন একসাথে দেখুন ও ম্যানেজ করুন।</CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="শ্রেণি নির্বাচন করুন" />
-              </SelectTrigger>
-              <SelectContent>
-                {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
             <Button onClick={printRoutine} variant="outline"><Printer className="mr-2"/> প্রিন্ট</Button>
             {session?.role === 'admin' && (
-              <Button onClick={handleAddNew}><PlusCircle className="mr-2"/> নতুন এন্ট্রি</Button>
+              <Button onClick={() => handleOpenDialog()}><PlusCircle className="mr-2"/> নতুন এন্ট্রি</Button>
             )}
           </div>
         </CardHeader>
@@ -210,40 +210,52 @@ export default function RoutinePage() {
             </div>
           ) : (
             <div className="overflow-x-auto border rounded-lg">
-              <Table className='text-center'>
+              <Table className='text-center border-collapse'>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[100px] text-center border-r font-bold">পিরিয়ড</TableHead>
-                    {daysOfWeek.map(day => (
-                      <TableHead key={day} className="text-center border-r font-bold">{day}</TableHead>
+                    <TableHead className="w-[100px] text-center border font-bold align-middle">দিন</TableHead>
+                    <TableHead className="w-[100px] text-center border font-bold align-middle">শ্রেণি</TableHead>
+                    {periods.map(day => (
+                      <TableHead key={day} className="text-center border font-bold">{day}</TableHead>
                     ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {periods.map(period => (
-                    <TableRow key={period} className="border-b">
-                      <TableCell className="font-bold border-r">{period}</TableCell>
-                      {daysOfWeek.map(day => {
-                        const entry = routineForTable[period]?.[day];
-                        return (
-                          <TableCell key={day} className="border-r p-2 align-top h-24">
-                            {entry ? (
-                              <div className='relative group h-full'>
-                                <p className='font-semibold'>{entry.subject}</p>
-                                <p className='text-xs text-muted-foreground'>{entry.teacherName}</p>
-                                <p className='text-xs text-muted-foreground mt-1'>{entry.startTime} - {entry.endTime}</p>
-                                {session?.role === 'admin' && (
-                                    <div className='absolute top-0 right-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleEdit(entry)}><Edit className="h-3 w-3"/></Button>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleDelete(entry.id)}><Trash2 className="h-3 w-3"/></Button>
+                  {daysOfWeek.map(day => (
+                    classOptions.map((cls, classIndex) => (
+                      <TableRow key={`${day}-${cls.value}`} className="border-b">
+                        {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border align-middle">{day}</TableCell>}
+                        <TableCell className="font-semibold border">{cls.label}</TableCell>
+                        {periods.map(period => {
+                          const entry = masterRoutineTable[day]?.[cls.value]?.[period];
+                          return (
+                            <TableCell key={period} className="border p-1 align-top h-24 w-32 group relative">
+                              {entry ? (
+                                <div className='h-full w-full p-1'>
+                                  <p className='font-semibold text-sm'>{entry.subject}</p>
+                                  <p className='text-xs text-muted-foreground'>{entry.teacherName}</p>
+                                  <p className='text-xs text-muted-foreground mt-1'>{entry.startTime} - {entry.endTime}</p>
+                                  {session?.role === 'admin' && (
+                                      <div className='absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1'>
+                                          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenDialog(entry)}><Edit className="h-3 w-3"/></Button>
+                                          <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => handleDelete(entry.id)}><Trash2 className="h-3 w-3"/></Button>
+                                      </div>
+                                  )}
+                                </div>
+                              ) : (
+                                  session?.role === 'admin' && (
+                                    <div className="h-full w-full flex items-center justify-center">
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100" onClick={() => handleOpenDialog(null, day, period, cls.value)}>
+                                        <PlusCircle className="h-4 w-4" />
+                                      </Button>
                                     </div>
-                                )}
-                              </div>
-                            ) : null}
-                          </TableCell>
-                        )
-                      })}
-                    </TableRow>
+                                  )
+                              )}
+                            </TableCell>
+                          )
+                        })}
+                      </TableRow>
+                    ))
                   ))}
                 </TableBody>
               </Table>
@@ -257,60 +269,62 @@ export default function RoutinePage() {
           <DialogHeader>
             <DialogTitle>{editingRoutine ? 'রুটিন এন্ট্রি সম্পাদনা' : 'নতুন রুটিন এন্ট্রি'}</DialogTitle>
             <DialogDescription>
-              ক্লাস রুটিনের জন্য নতুন একটি পিরিয়ড যোগ করুন।
+              ক্লাস রুটিনের জন্য একটি পিরিয়ড যোগ বা সম্পাদনা করুন।
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <Controller
-                    control={form.control}
-                    name="classId"
-                    render={({ field }) => (
-                      <div>
-                        <Label>শ্রেণি</Label>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger>
-                            <SelectContent>
-                                {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                        {form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}
-                      </div>
-                    )}
-                />
-                 <Controller
-                    control={form.control}
-                    name="day"
-                    render={({ field }) => (
-                      <div>
-                        <Label>দিন</Label>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger>
-                            <SelectContent>
-                                {daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                         {form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}
-                      </div>
-                    )}
-                />
-                 <Controller
-                    control={form.control}
-                    name="period"
-                    render={({ field }) => (
-                      <div>
-                        <Label>পিরিয়ড</Label>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <SelectTrigger><SelectValue placeholder="পিরিয়ড নির্বাচন" /></SelectTrigger>
-                            <SelectContent>
-                                {periods.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                         {form.formState.errors.period && <p className="text-sm text-destructive mt-1">{form.formState.errors.period.message}</p>}
-                      </div>
-                    )}
-                />
-                <FormField control={form.control} name="subject" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="বিষয়" />{form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}</div>)} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Controller
+                      control={form.control}
+                      name="classId"
+                      render={({ field }) => (
+                        <div>
+                          <Label>শ্রেণি</Label>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                              <SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger>
+                              <SelectContent>
+                                  {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                              </SelectContent>
+                          </Select>
+                          {form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}
+                        </div>
+                      )}
+                  />
+                  <Controller
+                      control={form.control}
+                      name="day"
+                      render={({ field }) => (
+                        <div>
+                          <Label>দিন</Label>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                              <SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger>
+                              <SelectContent>
+                                  {daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                              </SelectContent>
+                          </Select>
+                          {form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}
+                        </div>
+                      )}
+                  />
+                   <Controller
+                      control={form.control}
+                      name="period"
+                      render={({ field }) => (
+                        <div>
+                          <Label>পিরিয়ড</Label>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                              <SelectTrigger><SelectValue placeholder="পিরিয়ড নির্বাচন" /></SelectTrigger>
+                              <SelectContent>
+                                  {periods.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                              </SelectContent>
+                          </Select>
+                          {form.formState.errors.period && <p className="text-sm text-destructive mt-1">{form.formState.errors.period.message}</p>}
+                        </div>
+                      )}
+                  />
+                   <FormField control={form.control} name="subject" render={({ field }) => (<div><Label>বিষয়</Label><Input {...field} placeholder="বিষয়" />{form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}</div>)} />
+                </div>
                 <Controller
                     control={form.control}
                     name="teacherId"
