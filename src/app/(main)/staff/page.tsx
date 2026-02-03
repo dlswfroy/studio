@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -121,7 +122,15 @@ export default function StaffPage() {
 
   useEffect(() => {
     if (editingStaff) {
-      editForm.reset({...editingStaff, password: '', isVerified: editingStaff.isVerified ?? true}); // Don't show current password
+      editForm.reset({
+        ...editingStaff, 
+        f_name_bn: editingStaff.f_name_bn || '',
+        m_name_bn: editingStaff.m_name_bn || '',
+        mobile: editingStaff.mobile || '',
+        address: editingStaff.address || '',
+        password: '', 
+        isVerified: editingStaff.isVerified ?? true
+      });
     }
   }, [editingStaff, editForm]);
 
