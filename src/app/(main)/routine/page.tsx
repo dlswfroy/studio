@@ -126,13 +126,21 @@ export default function RoutinePage() {
         times[r.period] = { startTime: r.startTime, endTime: r.endTime };
       }
     });
-    return times;
+    // Sort by period order
+    const sortedTimes: { [key: string]: { startTime: string; endTime: string } } = {};
+    periods.forEach(p => {
+        if(times[p]) {
+            sortedTimes[p] = times[p];
+        }
+    })
+    return sortedTimes;
   }, [routines]);
 
   const conflictIds = useMemo(() => {
     const conflictSet = new Set<string>();
     if (!routines) return conflictSet;
 
+    // --- Conflict 1: Same teacher in multiple places at the same time ---
     const scheduleByTeacherAndPeriod = new Map<string, string[]>(); // Key: 'day-period-teacherId', Value: [routineId1, routineId2]
 
     routines.forEach(routine => {
@@ -146,6 +154,37 @@ export default function RoutinePage() {
     for (const routineIds of scheduleByTeacherAndPeriod.values()) {
         if (routineIds.length > 1) {
             routineIds.forEach(id => conflictSet.add(id));
+        }
+    }
+
+    // --- Conflict 2: Same teacher has consecutive periods in the same class ---
+    const scheduleByDayAndClass = new Map<string, Routine[]>(); // key: 'day-classId'
+    routines.forEach(routine => {
+        if (routine.teacherId) {
+            const key = `${routine.day}-${routine.classId}`;
+            if (!scheduleByDayAndClass.has(key)) {
+                scheduleByDayAndClass.set(key, []);
+            }
+            scheduleByDayAndClass.get(key)!.push(routine);
+        }
+    });
+
+    for (const classRoutines of scheduleByDayAndClass.values()) {
+        const sortedRoutines = classRoutines.sort((a, b) => periods.indexOf(a.period) - periods.indexOf(b.period));
+
+        for (let i = 0; i < sortedRoutines.length - 1; i++) {
+            const current = sortedRoutines[i];
+            const next = sortedRoutines[i+1];
+
+            const currentPeriodIndex = periods.indexOf(current.period);
+            const nextPeriodIndex = periods.indexOf(next.period);
+
+            if (nextPeriodIndex === currentPeriodIndex + 1) {
+                if (current.teacherId && next.teacherId && current.teacherId === next.teacherId) {
+                    conflictSet.add(current.id);
+                    conflictSet.add(next.id);
+                }
+            }
         }
     }
 
