@@ -1,7 +1,11 @@
 'use client';
 
-import { createContext, useContext, ReactNode } from 'react';
-import type { UserSession } from '@/lib/types';
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
+import { useAuth, useFirestore } from '@/firebase';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import type { UserSession, UserMapping, Staff, SystemConfig } from '@/lib/types';
+import { usePathname, useRouter } from 'next/navigation';
 
 interface UserSessionContextType {
     session: UserSession | null;
@@ -10,34 +14,92 @@ interface UserSessionContextType {
 
 const UserSessionContext = createContext<UserSessionContextType | undefined>(undefined);
 
-// Hardcoded admin session to bypass login for development
-const adminSession: UserSession = {
-    id: 'admin',
-    name: 'প্রধান অ্যাডমিন',
-    permissions: [
-      'ড্যাসবোর্ড',
-      'শিক্ষার্থীর তথ্য',
-      'নতুন শিক্ষার্থী যোগ',
-      'ডিজিটাল হাজিরা',
-      'শিক্ষক ও কর্মচারী',
-      'হিসাব',
-      'ফলাফল',
-      'আইডি কার্ড তৈরি',
-      'মেসেজ',
-      'রিপোর্ট',
-      'সেটিং',
-    ],
-    photo: '',
-    role: 'admin',
-    auth_uid: 'admin_user_uid', // A fake but consistent UID
-};
+const allPermissions = [ 'ড্যাসবোর্ড', 'শিক্ষার্থীর তথ্য', 'নতুন শিক্ষার্থী যোগ', 'ডিজিটাল হাজিরা', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড তৈরি', 'মেসেজ', 'রিপোর্ট', 'সেটিং' ];
 
 export function UserSessionProvider({ children }: { children: ReactNode }) {
-    // The session is always the admin session, and it's never loading.
-    const value = { session: adminSession, isLoading: false };
+    const [session, setSession] = useState<UserSession | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const auth = useAuth();
+    const firestore = useFirestore();
+    const router = useRouter();
+    const pathname = usePathname();
+
+    const clearSessionAndRedirect = useCallback(() => {
+        setSession(null);
+        if (pathname !== '/login') {
+            router.push('/login');
+        }
+        setIsLoading(false);
+    }, [pathname, router]);
+
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
+            if (!user) {
+                // No firebase user, clear session and redirect.
+                clearSessionAndRedirect();
+                return;
+            }
+
+            // User is authenticated with Firebase (likely anonymously)
+            // Now, check for our custom session mapping.
+            const mappingRef = doc(firestore, 'user_mappings', user.uid);
+            
+            const unsubMapping = onSnapshot(mappingRef, async (mappingSnap) => {
+                if (!mappingSnap.exists()) {
+                    // Firebase user exists, but no mapping. Not fully logged in.
+                    clearSessionAndRedirect();
+                    return;
+                }
+
+                const mapping = mappingSnap.data() as UserMapping;
+
+                if (mapping.role === 'admin') {
+                    const systemConfigRef = doc(firestore, 'systemConfig', 'main');
+                    const configSnap = await getDoc(systemConfigRef);
+                    const adminName = configSnap.exists() ? `অ্যাডমিন` : 'প্রধান অ্যাডমিন';
+                    
+                    setSession({
+                        id: 'admin',
+                        name: adminName,
+                        permissions: allPermissions,
+                        photo: '/avatar-placeholder.png',
+                        role: 'admin',
+                        auth_uid: user.uid,
+                    });
+                } else if (mapping.staffId) {
+                    const staffRef = doc(firestore, 'staff', mapping.staffId);
+                    const staffSnap = await getDoc(staffRef);
+                    if (staffSnap.exists()) {
+                        const staffData = staffSnap.data() as Staff;
+                        setSession({
+                            id: staffData.id,
+                            name: staffData.name,
+                            permissions: staffData.permissions || [],
+                            photo: staffData.photo,
+                            role: 'teacher',
+                            auth_uid: user.uid,
+                        });
+                    } else {
+                        // Mapping exists but staff doc is deleted. Clean up state.
+                        clearSessionAndRedirect();
+                    }
+                }
+                setIsLoading(false);
+
+            }, (error) => {
+                console.error("Error listening to user mapping:", error);
+                clearSessionAndRedirect();
+            });
+
+            return () => unsubMapping();
+
+        });
+
+        return () => unsubscribe();
+    }, [auth, firestore, router, pathname, clearSessionAndRedirect]);
 
     return (
-        <UserSessionContext.Provider value={value}>
+        <UserSessionContext.Provider value={{ session, isLoading }}>
             {children}
         </UserSessionContext.Provider>
     );

@@ -1,9 +1,8 @@
-
 'use client';
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import {
   Menu,
@@ -20,7 +19,12 @@ import {
   Settings,
   ChevronDown,
   User,
+  LogOut,
+  Loader2,
 } from 'lucide-react';
+import { useFirestore } from '@/firebase';
+import { doc, deleteDoc, writeBatch } from 'firebase/firestore';
+
 
 import { useSchoolConfig } from '@/context/school-config-context';
 import { cn } from '@/lib/utils';
@@ -35,6 +39,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -42,37 +48,68 @@ import { useUserSession } from '@/context/user-session-context';
 
 
 const navItems = [
-  { href: '/dashboard', icon: LayoutGrid, label: 'ড্যাসবোর্ড' },
-  { href: '/students', icon: GraduationCap, label: 'শিক্ষার্থীর তথ্য' },
-  { href: '/add-student', icon: UserPlus, label: 'নতুন শিক্ষার্থী যোগ' },
-  { href: '/attendance', icon: Clock, label: 'ডিজিটাল হাজিরা' },
-  { href: '/staff', icon: Users, label: 'শিক্ষক ও কর্মচারী' },
-  { href: '/accounts', icon: Calculator, label: 'হিসাব' },
-  { href: '/results', icon: BarChart3, label: 'ফলাফল' },
-  { href: '/id-card', icon: Contact, label: 'আইডি কার্ড তৈরি' },
-  { href: '/sms', icon: Send, label: 'মেসেজ' },
-  { href: '/report', icon: FileText, label: 'রিপোর্ট' },
-  { href: '/settings', icon: Settings, label: 'সেটিং' },
+  { href: '/dashboard', label: 'ড্যাসবোর্ড', icon: LayoutGrid, adminOnly: false },
+  { href: '/students', label: 'শিক্ষার্থীর তথ্য', icon: GraduationCap, adminOnly: false },
+  { href: '/add-student', label: 'নতুন শিক্ষার্থী যোগ', icon: UserPlus, adminOnly: false },
+  { href: '/attendance', label: 'ডিজিটাল হাজিরা', icon: Clock, adminOnly: false },
+  { href: '/staff', label: 'শিক্ষক ও কর্মচারী', icon: Users, adminOnly: true },
+  { href: '/accounts', label: 'হিসাব', icon: Calculator, adminOnly: false },
+  { href: '/results', label: 'ফলাফল', icon: BarChart3, adminOnly: false },
+  { href: '/id-card', label: 'আইডি কার্ড তৈরি', icon: Contact, adminOnly: false },
+  { href: '/sms', label: 'মেসেজ', icon: Send, adminOnly: false },
+  { href: '/report', label: 'রিপোর্ট', icon: FileText, adminOnly: false },
+  { href: '/settings', label: 'সেটিং', icon: Settings, adminOnly: true },
 ];
 
 export function AppHeader() {
-  const { session } = useUserSession();
+  const { session, isLoading } = useUserSession();
+  const firestore = useFirestore();
+  const router = useRouter();
   const pathname = usePathname();
-  const { config } = useSchoolConfig();
+  const { config, loading: isConfigLoading } = useSchoolConfig();
+
+  const handleLogout = async () => {
+    if (session && firestore) {
+      try {
+        const batch = writeBatch(firestore);
+        
+        // Delete the user mapping
+        const mappingRef = doc(firestore, 'user_mappings', session.auth_uid);
+        batch.delete(mappingRef);
+
+        // Delete the session document
+        const sessionRef = doc(firestore, 'sessions', session.auth_uid);
+        batch.delete(sessionRef);
+
+        await batch.commit();
+        
+      } catch (error) {
+        console.error("Error during logout:", error);
+      } finally {
+        // The onAuthStateChanged listener in the provider will automatically
+        // clear the session state. We just need to redirect.
+        router.push('/login');
+      }
+    }
+  };
 
   const visibleNavItems = useMemo(() => {
     if (!session) return [];
-    return navItems.filter(item => session.permissions.includes(item.label));
+    if (session.role === 'admin') {
+      return navItems; // Admin sees all
+    }
+    // Filter based on staff permissions
+    return navItems.filter(item => !item.adminOnly && (session.permissions || []).includes(item.label));
   }, [session]);
 
-  const primaryNavItems = visibleNavItems.slice(0, 5);
-  const secondaryNavItems = visibleNavItems.slice(5);
+  const primaryNavItems = visibleNavItems.slice(0, 7);
+  const secondaryNavItems = visibleNavItems.slice(7);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center">
-        {/* Mobile Menu Trigger */}
-        <div className="md:hidden">
+        {session && (
+          <div className="md:hidden">
             <Sheet>
               <SheetTrigger asChild>
                 <Button variant="outline" size="icon" className="mr-4">
@@ -97,81 +134,82 @@ export function AppHeader() {
                     </SheetClose>
                   ))}
                 </nav>
-                <div className="mt-auto border-t pt-2">
-                    {session?.name && (
-                        <div className="flex items-center gap-3 p-2 mb-2">
-                            <Avatar className="h-9 w-9">
-                                <AvatarImage src={session.photo || ''} alt={session.name} />
-                                <AvatarFallback>
-                                    <User className="h-5 w-5" />
-                                </AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <p className="text-sm font-semibold">{session.name}</p>
-                                <p className="text-xs text-muted-foreground">অ্যাডমিন মোড</p>
-                            </div>
-                        </div>
-                    )}
-                </div>
               </SheetContent>
             </Sheet>
-        </div>
+          </div>
+        )}
 
-        {/* Logo and Name */}
         <Link href="/dashboard" className="flex items-center gap-3 mr-6">
-          <Image
-            key={config.logo}
-            src={config.logo}
-            alt="School Logo"
-            width={40}
-            height={40}
-            className="rounded-lg object-contain"
-            data-ai-hint="school logo"
-          />
+          {isConfigLoading ? <Loader2 className="h-8 w-8 animate-spin" /> :
+            <Image
+              key={config.logo}
+              src={config.logo}
+              alt="School Logo"
+              width={40}
+              height={40}
+              className="rounded-lg object-contain"
+              data-ai-hint="school logo"
+            />
+          }
           <span className="hidden font-headline text-lg font-bold text-primary sm:block">
             {config.name}
           </span>
         </Link>
         
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-1 md:flex flex-1">
-            {primaryNavItems.map((item) => (
-                 <Button asChild variant={pathname === item.href ? "secondary" : "ghost"} size="sm" key={item.href}>
-                    <Link href={item.href} className="text-sm font-medium">
-                        {item.label}
-                    </Link>
-                </Button>
-            ))}
-            {secondaryNavItems.length > 0 && (
-                <DropdownMenu>
+        {session && (
+          <nav className="hidden items-center gap-1 md:flex flex-1">
+              {primaryNavItems.map((item) => (
+                  <Button asChild variant={pathname === item.href ? "secondary" : "ghost"} size="sm" key={item.href}>
+                      <Link href={item.href} className="text-sm font-medium">
+                          {item.label}
+                      </Link>
+                  </Button>
+              ))}
+              {secondaryNavItems.length > 0 && (
+                  <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm">
+                              আরও <ChevronDown className="ml-1 h-4 w-4" />
+                          </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                          {secondaryNavItems.map(item => (
+                              <DropdownMenuItem key={item.href} asChild>
+                                  <Link href={item.href}>{item.label}</Link>
+                              </DropdownMenuItem>
+                          ))}
+                      </DropdownMenuContent>
+                  </DropdownMenu>
+              )}
+          </nav>
+        )}
+
+        <div className="flex items-center ml-auto gap-4">
+            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : session ? (
+                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm">
-                            আরও <ChevronDown className="ml-1 h-4 w-4" />
+                        <Button variant="ghost" className="flex items-center gap-2 p-1 h-auto">
+                            <Avatar className="h-8 w-8">
+                                <AvatarImage src={session.photo || ''} alt={session.name} />
+                                <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
+                            </Avatar>
+                            <span className="hidden sm:inline text-sm font-medium text-foreground">{session.name}</span>
+                            <ChevronDown className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        {secondaryNavItems.map(item => (
-                            <DropdownMenuItem key={item.href} asChild>
-                                <Link href={item.href}>{item.label}</Link>
-                            </DropdownMenuItem>
-                        ))}
+                    <DropdownMenuContent align="end">
+                         <DropdownMenuLabel>{session.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক'}</DropdownMenuLabel>
+                         <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleLogout}>
+                            <LogOut className="mr-2 h-4 w-4" />
+                            <span>লগ আউট</span>
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-            )}
-        </nav>
-
-        {/* User profile */}
-        <div className="hidden md:flex items-center ml-auto gap-4">
-            {session?.name && (
-                <div className="flex items-center gap-2">
-                    <Avatar className="h-8 w-8">
-                        <AvatarImage src={session.photo || ''} alt={session.name} />
-                        <AvatarFallback>
-                            <User className="h-4 w-4" />
-                        </AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm font-medium text-foreground">{session.name}</span>
-                </div>
+            ) : pathname !== '/login' && (
+                 <Button asChild>
+                    <Link href="/login">লগইন</Link>
+                </Button>
             )}
         </div>
       </div>
