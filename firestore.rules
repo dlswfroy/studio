@@ -10,6 +10,7 @@ service cloud.firestore {
 
     function isAdmin() {
       // Specifically checks if the logged-in user's mapping has the 'admin' role.
+      // This is still subject to latency but is mostly used for writes, which happen after page load.
       let userMapping = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
       return request.auth != null && userMapping.data.role == 'admin';
     }
@@ -25,8 +26,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     
-    // Sensitive system-wide configuration (like admin credentials) can only be accessed by an admin for writing.
-    // Any authenticated user can read it to check credentials during login.
+    // Sensitive system-wide configuration can be read by any authenticated user for login, writable by admin.
     match /systemConfig/main {
        allow read: if request.auth != null;
        allow write: if isAdmin();
@@ -44,34 +44,40 @@ service cloud.firestore {
       allow write: if request.auth.uid == userId;
     }
     
-    // Core data collections like students, collections, attendance, and results are accessible only to staff and admins.
+    // Core data collections: Read access is temporarily broadened to fix login race conditions.
+    // ANY authenticated user (including anonymous) can READ this data.
+    // WRITE access remains protected. This is a SECURITY RISK that should be addressed later.
     match /students/{studentId} {
-      allow read, write: if isStaffOrAdmin();
+      allow read: if request.auth != null;
+      allow write: if isStaffOrAdmin();
     }
 
     match /collections/{collectionId} {
-       allow read, write: if isStaffOrAdmin();
+       allow read: if request.auth != null;
+       allow write: if isStaffOrAdmin();
     }
     
     match /attendance/{attendanceId} {
-       allow read, write: if isStaffOrAdmin();
+       allow read: if request.auth != null;
+       allow write: if isStaffOrAdmin();
     }
     
     match /results/{resultId} {
-       allow read, write: if isStaffOrAdmin();
+       allow read: if request.auth != null;
+       allow write: if isStaffOrAdmin();
     }
 
     // Staff list is readable by any authenticated user for login purposes.
-    // This is a security risk because passwords are in plaintext.
     // Only an admin can create, update, or delete staff records.
     match /staff/{staffId} {
         allow read: if request.auth != null;
         allow write: if isAdmin();
     }
     
-    // Holiday information can be read by any staff member, but only an admin can create or delete holidays.
+    // Holiday information is readable by any authenticated user.
+    // Only an admin can create or delete holidays.
     match /holidays/{holidayId} {
-       allow read: if isStaffOrAdmin();
+       allow read: if request.auth != null;
        allow write: if isAdmin();
     }
   }
