@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -58,9 +59,7 @@ export default function LoginPage() {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         setCurrentUser(user);
-        if (user.isAnonymous) {
-          setIsAuthReady(true);
-        }
+        setIsAuthReady(true);
       } else {
         // No user, attempt to sign in anonymously
         signInAnonymously(auth).catch((error) => {
@@ -122,7 +121,7 @@ export default function LoginPage() {
 
         const sessionRef = doc(firestore, 'sessions', currentUser.uid);
         batch.set(sessionRef, {
-            userId: staffData.id,
+            userId: staffDoc.id,
             userName: staffData.name,
             userPhoto: staffData.photo,
             loginTime: new Date(),
