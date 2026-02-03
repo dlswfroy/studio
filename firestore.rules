@@ -89,7 +89,12 @@ service cloud.firestore {
       // Allow listing the full collection only if verified.
       // Allow a query with limit 1 for login purposes.
       allow list: if isVerifiedStaff() || (request.auth != null && request.query.limit == 1);
-      allow get: if isVerifiedStaff();
+      
+      // Allow a get if the user is verified, OR for anyone authenticated.
+      // This is needed for the login query to resolve the found document.
+      // The list rule above prevents enumeration, so this is relatively safe.
+      allow get: if request.auth != null;
+
       allow create: if isAdmin();
       allow update: if isAdmin() || isOwnerUpdatingOwnProfile(staffId);
       allow delete: if isAdmin();
