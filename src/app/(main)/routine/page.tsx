@@ -33,7 +33,7 @@ import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Edit, Trash2, Printer, Loader2 } from 'lucide-react';
 import type { Routine, Staff } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, where } from 'firebase/firestore';
 import { useUserSession } from '@/context/user-session-context';
 import {
   Dialog,
@@ -83,7 +83,7 @@ export default function RoutinePage() {
   const routinesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'routines') : null), [firestore]);
   const { data: routines, loading: loadingRoutines } = useCollection<Routine>(routinesQuery);
 
-  const staffQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'staff') : null), [firestore]);
+  const staffQuery = useMemoFirebase(() => (firestore ? query(collection(firestore, 'staff'), where('isVerified', '==', true)) : null), [firestore]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
   const form = useForm<z.infer<typeof routineSchema>>({
