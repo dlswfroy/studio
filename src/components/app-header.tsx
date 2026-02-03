@@ -151,10 +151,8 @@ export function AppHeader() {
     // Clear local custom session
     localStorage.removeItem('userSession');
     
-    // Sign out from Firebase Auth
-    await signOut(auth);
-    
-    // Redirect to login. The anonymous sign-in will kick in on the login page.
+    // The user remains anonymously signed-in in the background.
+    // Redirect to login.
     router.push('/login');
   };
 
