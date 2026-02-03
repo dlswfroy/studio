@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -129,31 +130,28 @@ export function AppHeader() {
   }, [session, isLoading, firestore, pathname, router]);
 
   const handleLogout = async () => {
-    if (firestore) {
-      // Delete the presence document
-      if (session?.id) {
-        try {
-          await deleteDoc(doc(firestore, 'sessions', session.id));
-        } catch (error) {
-            console.error("Could not delete presence session on logout:", error);
-        }
-      }
-      // Delete the user mapping document
-      if (session?.auth_uid) {
-        try {
-          await deleteDoc(doc(firestore, 'user_mappings', session.auth_uid));
-        } catch (error) {
-            console.error("Could not delete user mapping on logout:", error);
-        }
-      }
-    }
-
-    // Clear local custom session
+    const sessionToClear = session;
+    // Clear local custom session immediately for faster UI response
     localStorage.removeItem('userSession');
     
-    // The user remains anonymously signed-in in the background.
-    // Redirect to login.
+    // Redirect to login page
     router.push('/login');
+
+    // Perform Firestore cleanup in the background
+    if (firestore && sessionToClear) {
+      try {
+        // Delete the presence document
+        if (sessionToClear.id) {
+          await deleteDoc(doc(firestore, 'sessions', sessionToClear.id));
+        }
+        // Delete the user mapping document
+        if (sessionToClear.auth_uid) {
+          await deleteDoc(doc(firestore, 'user_mappings', sessionToClear.auth_uid));
+        }
+      } catch (error) {
+          console.error("Could not clean up session documents on logout:", error);
+      }
+    }
   };
 
   const visibleNavItems = useMemo(() => {

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -48,19 +49,16 @@ export default function LoginPage() {
   
   const SUPER_ADMIN_ID = 'admin';
 
-  useEffect(() => {
-    // Clear any previous custom session on load.
-    // The anonymous Firebase user should remain signed in.
-    localStorage.removeItem('userSession');
-  }, []); // Run only once on component mount.
-
   const createAndStoreSession = async (sessionData: Omit<UserSession, 'auth_uid'>, auth_uid: string) => {
       const fullSession: UserSession = { ...sessionData, auth_uid };
       
       // Store custom session object for app-level permissions
       localStorage.setItem('userSession', JSON.stringify(fullSession));
 
-      if (!firestore) return;
+      if (!firestore) {
+          router.push('/dashboard');
+          return;
+      };
       // Create a presence document in Firestore
       const presenceData = {
           userId: sessionData.id,
@@ -285,7 +283,7 @@ export default function LoginPage() {
                             <Label htmlFor="adminPassword">পাসওয়ার্ড</Label>
                             <Input id="adminPassword" type="password" placeholder="অ্যাডমিন পাসওয়ার্ড" required value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
                         </div>
-                        <Button className="w-full" onClick={handleAdminLogin} disabled={isLoggingIn || !authUser}>
+                        <Button className="w-full" onClick={handleAdminLogin} disabled={isLoggingIn || isAuthLoading || !authUser}>
                             {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                             অ্যাডমিন লগইন
                         </Button>
@@ -299,7 +297,7 @@ export default function LoginPage() {
                             <Label htmlFor="staffPassword">পাসওয়ার্ড</Label>
                             <Input id="staffPassword" type="password" placeholder="আপনার পাসওয়ার্ড" required value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} />
                         </div>
-                        <Button className="w-full" onClick={handleStaffLogin} disabled={isLoggingIn || !authUser}>
+                        <Button className="w-full" onClick={handleStaffLogin} disabled={isLoggingIn || isAuthLoading || !authUser}>
                             {isLoggingIn ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                             লগইন করুন
                         </Button>

@@ -1,9 +1,10 @@
+
 'use client';
 
-import React, { useMemo, type ReactNode, useEffect } from 'react';
+import React, { useMemo, type ReactNode, useEffect, useState } from 'react';
 import { FirebaseProvider } from '@/firebase/provider';
 import { initializeFirebase } from '@/firebase';
-import { getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInAnonymously, User } from 'firebase/auth';
 
 
 interface FirebaseClientProviderProps {
@@ -11,6 +12,8 @@ interface FirebaseClientProviderProps {
 }
 
 export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
+  const [authInitialized, setAuthInitialized] = useState(false);
+  
   const firebaseServices = useMemo(() => {
     // Initialize Firebase on the client side, once per component mount.
     return initializeFirebase();
@@ -26,6 +29,8 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
                 console.error("Anonymous sign-in failed:", error);
             });
         }
+        // Set initialization flag to true once we have a user (anonymous or otherwise)
+        setAuthInitialized(true);
     });
 
     return () => unsubscribe();
@@ -37,6 +42,7 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
       firebaseApp={firebaseServices.firebaseApp}
       auth={firebaseServices.auth}
       firestore={firebaseServices.firestore}
+      isAuthInitialized={authInitialized}
     >
       {children}
     </FirebaseProvider>
