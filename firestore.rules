@@ -25,9 +25,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     
-    // Sensitive system-wide configuration (like admin credentials) can only be accessed by an admin.
+    // Sensitive system-wide configuration (like admin credentials) can only be accessed by an admin for writing.
+    // Any authenticated user can read it to check credentials during login.
     match /systemConfig/main {
-       allow read, write: if isAdmin();
+       allow read: if request.auth != null;
+       allow write: if isAdmin();
     }
     
     // Users can create and delete their own mapping (on login/logout), but only admins can modify others.
@@ -59,10 +61,11 @@ service cloud.firestore {
        allow read, write: if isStaffOrAdmin();
     }
 
-    // All staff can read the list of other staff members.
-    // However, only an admin can create, update, or delete staff records.
+    // Staff list is readable by any authenticated user for login purposes.
+    // This is a security risk because passwords are in plaintext.
+    // Only an admin can create, update, or delete staff records.
     match /staff/{staffId} {
-        allow read: if isStaffOrAdmin();
+        allow read: if request.auth != null;
         allow write: if isAdmin();
     }
     
