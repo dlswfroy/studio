@@ -60,6 +60,7 @@ import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { defaultRoutine } from '@/lib/routine-data';
+import { getTeacherIdForSubject } from '@/lib/teacher-subject-mapping';
 
 
 // Schema and Constants
@@ -271,6 +272,28 @@ export default function RoutinePage() {
       teacherId2: '',
     },
   });
+
+  const watchClassId = form.watch('classId');
+  const watchSubject = form.watch('subject');
+  const watchSubject2 = form.watch('subject2');
+
+  useEffect(() => {
+      if (watchClassId && watchSubject && staffList && staffList.length > 0) {
+          const teacherId = getTeacherIdForSubject(watchSubject, watchClassId, staffList);
+          if (teacherId) {
+              form.setValue('teacherId', teacherId);
+          }
+      }
+  }, [watchClassId, watchSubject, staffList, form]);
+  
+  useEffect(() => {
+      if (watchClassId && watchSubject2 && staffList && staffList.length > 0) {
+          const teacherId = getTeacherIdForSubject(watchSubject2, watchClassId, staffList);
+          if (teacherId) {
+              form.setValue('teacherId2', teacherId);
+          }
+      }
+  }, [watchClassId, watchSubject2, staffList, form]);
 
   const masterRoutineTable = useMemo(() => {
     if (!routines) return {};
@@ -748,7 +771,7 @@ export default function RoutinePage() {
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 max-h-[70vh] overflow-y-auto p-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="max-h-[70vh] overflow-y-auto space-y-4 p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField control={form.control} name="classId" render={({ field }) => ( <div><Label>শ্রেণি</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="শ্রেণি নির্বাচন" /></SelectTrigger><SelectContent>{classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>{form.formState.errors.classId && <p className="text-sm text-destructive mt-1">{form.formState.errors.classId.message}</p>}</div> )} />
                   <FormField control={form.control} name="day" render={({ field }) => ( <div><Label>দিন</Label> <Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="দিন নির্বাচন" /></SelectTrigger><SelectContent>{daysOfWeek.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select>{form.formState.errors.day && <p className="text-sm text-destructive mt-1">{form.formState.errors.day.message}</p>}</div> )} />
