@@ -4,7 +4,7 @@
 import React, { DependencyList, createContext, useContext, ReactNode, useMemo, useState, useEffect } from 'react';
 import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
-import { Auth, User, onAuthStateChanged } from 'firebase/auth';
+import { Auth, User, onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
 
 interface FirebaseProviderProps {
@@ -12,7 +12,6 @@ interface FirebaseProviderProps {
   firebaseApp: FirebaseApp;
   firestore: Firestore;
   auth: Auth;
-  isAuthInitialized: boolean;
 }
 
 // Internal state for user authentication
@@ -64,50 +63,64 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   firebaseApp,
   firestore,
   auth,
-  isAuthInitialized
 }) => {
-  const [userAuthState, setUserAuthState] = useState<UserAuthState>({
+  const [authState, setAuthState] = useState<{
+    user: User | null;
+    isUserLoading: boolean;
+    isAuthInitialized: boolean;
+    userError: Error | null;
+  }>({
     user: null,
-    isUserLoading: true, // Start loading until first auth event
+    isUserLoading: true,
+    isAuthInitialized: false,
     userError: null,
   });
 
-  // Effect to subscribe to Firebase auth state changes
+  // Effect to subscribe to Firebase auth state changes and ensure anonymous login
   useEffect(() => {
-    if (!auth) { // If no Auth service instance, cannot determine user state
-      setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
+    if (!auth) {
+      setAuthState({ user: null, isUserLoading: false, isAuthInitialized: false, userError: new Error("Auth service not provided.") });
       return;
     }
 
-    setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
-
     const unsubscribe = onAuthStateChanged(
       auth,
-      (firebaseUser) => { // Auth state determined
-        setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
+      (firebaseUser) => {
+        if (firebaseUser) {
+          // If a user (anonymous or real) exists, auth is initialized.
+          setAuthState({ user: firebaseUser, isUserLoading: false, isAuthInitialized: true, userError: null });
+        } else {
+          // No user, so attempt anonymous sign-in. The listener will be triggered again.
+          signInAnonymously(auth).catch((error) => {
+            console.error("FirebaseProvider: Anonymous sign-in failed:", error);
+            // Mark as initialized but with an error.
+            setAuthState({ user: null, isUserLoading: false, isAuthInitialized: true, userError: error });
+          });
+        }
       },
-      (error) => { // Auth listener error
+      (error) => {
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
-        setUserAuthState({ user: null, isUserLoading: false, userError: error });
+        setAuthState({ user: null, isUserLoading: false, isAuthInitialized: true, userError: error });
       }
     );
-    return () => unsubscribe(); // Cleanup
-  }, [auth]); // Depends on the auth instance
+
+    return () => unsubscribe(); // Cleanup on unmount
+  }, [auth]);
 
   // Memoize the context value
   const contextValue = useMemo((): FirebaseContextState => {
     const servicesAvailable = !!(firebaseApp && firestore && auth);
     return {
       areServicesAvailable: servicesAvailable,
-      isAuthInitialized,
+      isAuthInitialized: authState.isAuthInitialized,
       firebaseApp: servicesAvailable ? firebaseApp : null,
       firestore: servicesAvailable ? firestore : null,
       auth: servicesAvailable ? auth : null,
-      user: userAuthState.user,
-      isUserLoading: userAuthState.isUserLoading,
-      userError: userAuthState.userError,
+      user: authState.user,
+      isUserLoading: authState.isUserLoading,
+      userError: authState.userError,
     };
-  }, [firebaseApp, firestore, auth, userAuthState, isAuthInitialized]);
+  }, [firebaseApp, firestore, auth, authState]);
 
   return (
     <FirebaseContext.Provider value={contextValue}>
