@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -30,7 +29,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Edit, Trash2, Printer, Loader2, ChevronDown } from 'lucide-react';
+import { PlusCircle, Edit, Trash2, Printer, Loader2 } from 'lucide-react';
 import type { Routine, Staff } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, where, getDocs, writeBatch } from 'firebase/firestore';
@@ -61,9 +60,7 @@ import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { defaultRoutine } from '@/lib/routine-data';
-import { getTeacherIdForSubject, subjectTeacherMap } from '@/lib/teacher-subject-mapping';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
+
 
 // Schema and Constants
 const routineSchema = z.object({
@@ -92,51 +89,8 @@ const classOptions = [
     { value: '10', 'label': 'দশম' },
 ];
 
-const allSubjects = Object.keys(subjectTeacherMap).sort();
 const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
 const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ'];
-
-// Custom subject selector component
-function SubjectSelector({ value, onValueChange, subjects, placeholder, disabled = false }: { value: string; onValueChange: (value: string) => void; subjects: string[]; placeholder: string; disabled?: boolean; }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between"
-          disabled={disabled}
-        >
-          {value ? subjects.find((s) => s === value) || placeholder : placeholder}
-          <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-        <ScrollArea className="h-72">
-           <div className="p-1">
-            {subjects.map((subject) => (
-                <Button
-                    key={subject}
-                    variant="ghost"
-                    className="w-full justify-start text-left h-auto py-2"
-                    onClick={() => {
-                        onValueChange(subject);
-                        setOpen(false);
-                    }}
-                >
-                    {subject}
-                </Button>
-            ))}
-           </div>
-        </ScrollArea>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 
 // Analysis Component
 function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffList: Staff[] }) {
@@ -317,33 +271,6 @@ export default function RoutinePage() {
       teacherId2: '',
     },
   });
-
-  const { watch, setValue } = form;
-  const watchClassId = watch('classId');
-  const watchSubject = watch('subject');
-  const watchSubject2 = watch('subject2');
-
-  useEffect(() => {
-    if (watchSubject && watchClassId && staffList) {
-        const teacherId = getTeacherIdForSubject(watchSubject, watchClassId, staffList);
-        if (teacherId) {
-            setValue('teacherId', teacherId);
-        } else {
-            setValue('teacherId', '');
-        }
-    }
-  }, [watchSubject, watchClassId, staffList, setValue]);
-
-  useEffect(() => {
-    if (watchSubject2 && watchClassId && staffList) {
-        const teacherId = getTeacherIdForSubject(watchSubject2, watchClassId, staffList);
-        if (teacherId) {
-            setValue('teacherId2', teacherId);
-        } else {
-            setValue('teacherId2', '');
-        }
-    }
-  }, [watchSubject2, watchClassId, staffList, setValue]);
 
   const masterRoutineTable = useMemo(() => {
     if (!routines) return {};
@@ -836,7 +763,7 @@ export default function RoutinePage() {
                     <FormField control={form.control} name="subject" render={({ field }) => (
                       <div>
                         <Label>বিষয়</Label>
-                        <SubjectSelector value={field.value} onValueChange={field.onChange} subjects={allSubjects} placeholder="বিষয় নির্বাচন করুন" />
+                        <Input placeholder="বিষয়" {...field} />
                         {form.formState.errors.subject && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject.message}</p>}
                       </div>
                     )} />
@@ -850,7 +777,7 @@ export default function RoutinePage() {
                              <FormField control={form.control} name="subject2" render={({ field }) => (
                                 <div>
                                   <Label>বিষয়</Label>
-                                  <SubjectSelector value={field.value || ''} onValueChange={field.onChange} subjects={allSubjects} placeholder="২য় বিষয় নির্বাচন করুন" />
+                                  <Input placeholder="২য় বিষয় (ঐচ্ছিক)" {...field} />
                                   {form.formState.errors.subject2 && <p className="text-sm text-destructive mt-1">{form.formState.errors.subject2.message}</p>}
                                 </div>
                               )} />
@@ -876,9 +803,3 @@ export default function RoutinePage() {
     </div>
   );
 }
-
-    
-
-    
-
-    
