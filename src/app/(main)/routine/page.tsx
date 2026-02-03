@@ -117,6 +117,17 @@ export default function RoutinePage() {
     return tableData;
   }, [routines]);
   
+  const periodTimes = useMemo(() => {
+    if (!routines) return {};
+    const times: { [key: string]: { startTime: string; endTime: string } } = {};
+    routines.forEach(r => {
+      if (r.period && !times[r.period]) {
+        times[r.period] = { startTime: r.startTime, endTime: r.endTime };
+      }
+    });
+    return times;
+  }, [routines]);
+
   const handleOpenDialog = (routine?: Routine | null, day?: string, period?: string, classId?: string) => {
     if (routine) {
         setEditingRoutine(routine);
@@ -215,9 +226,15 @@ export default function RoutinePage() {
                   <TableRow>
                     <TableHead className="w-[100px] text-center border font-bold align-middle">দিন</TableHead>
                     <TableHead className="w-[100px] text-center border font-bold align-middle">শ্রেণি</TableHead>
-                    {periods.map(day => (
-                      <TableHead key={day} className="text-center border font-bold">{day}</TableHead>
-                    ))}
+                    {periods.map(period => {
+                      const time = periodTimes[period];
+                      return (
+                        <TableHead key={period} className="text-center border font-bold p-1 align-top">
+                          <div>{period}</div>
+                          {time && <div className="text-xs font-normal text-muted-foreground">{`${time.startTime} - ${time.endTime}`}</div>}
+                        </TableHead>
+                      );
+                    })}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
