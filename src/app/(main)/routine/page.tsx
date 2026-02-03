@@ -60,7 +60,7 @@ import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { defaultRoutine } from '@/lib/routine-data';
-import { getTeacherIdForSubject } from '@/lib/teacher-subject-mapping';
+import { getTeacherIdForSubject, allSubjects } from '@/lib/teacher-subject-mapping';
 
 
 // Schema and Constants
@@ -156,6 +156,47 @@ function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffLi
     return analysis;
   }, [routines, staffList]);
 
+  const teacherDailyAnalysis = useMemo(() => {
+    if (!routines || !staffList) return {};
+    
+    const analysis: { [teacherId: string]: { name: string, dailyCounts: { [day: string]: number }, total: number } } = {};
+
+    staffList.forEach(teacher => {
+        analysis[teacher.id] = { 
+            name: teacher.name, 
+            dailyCounts: {
+                'রবিবার': 0,
+                'সোমবার': 0,
+                'মঙ্গলবার': 0,
+                'বুধবার': 0,
+                'বৃহস্পতিবার': 0,
+            },
+            total: 0
+        };
+    });
+
+    routines.forEach(routine => {
+        const processTeacher = (teacherId: string) => {
+            if(analysis[teacherId] && routine.day && analysis[teacherId].dailyCounts[routine.day] !== undefined) {
+                analysis[teacherId].dailyCounts[routine.day]++;
+                analysis[teacherId].total++;
+            }
+        };
+        
+        if (routine.teacherId) processTeacher(routine.teacherId);
+        if (routine.teacherId2) processTeacher(routine.teacherId2);
+    });
+
+    // Filter out teachers with no classes
+    Object.keys(analysis).forEach(teacherId => {
+        if(analysis[teacherId].total === 0) {
+            delete analysis[teacherId];
+        }
+    });
+
+    return analysis;
+  }, [routines, staffList]);
+
   const getClassName = (classId: string) => classOptions.find(c => c.value === classId)?.label || classId;
 
   if (!routines || routines.length === 0) return null;
@@ -166,71 +207,100 @@ function RoutineAnalysis({ routines, staffList }: { routines: Routine[], staffLi
         <CardTitle className="font-headline text-3xl font-bold text-primary">রুটিন বিশ্লেষণ</CardTitle>
         <CardDescription>সাপ্তাহিক ক্লাস ও বিষয় বণ্টনের সারসংক্ষেপ।</CardDescription>
       </CardHeader>
-      <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শ্রেণিভিত্তিক বিষয় সংখ্যা</h3>
+      <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শ্রেণিভিত্তিক বিষয় সংখ্যা</h3>
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>শ্রেণি</TableHead>
+                      <TableHead>বিষয়</TableHead>
+                      <TableHead className="text-right">সপ্তাহে মোট ক্লাস</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {Object.keys(classAnalysis).sort((a,b) => parseInt(a) - parseInt(b)).map(classId => {
+                      const subjects = classAnalysis[classId];
+                      const subjectEntries = Object.entries(subjects);
+                      return subjectEntries.map(([subject, count], index) => (
+                        <TableRow key={`${classId}-${subject}`}>
+                          {index === 0 && <TableCell rowSpan={subjectEntries.length} className="font-semibold align-top border-r">{getClassName(classId)}</TableCell>}
+                          <TableCell>{subject}</TableCell>
+                          <TableCell className="text-right font-mono">{count}</TableCell>
+                        </TableRow>
+                      ));
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শিক্ষকভিত্তিক ক্লাস সংখ্যা</h3>
+              <div className="border rounded-lg overflow-y-auto max-h-[500px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>শিক্ষকের নাম</TableHead>
+                      <TableHead>শ্রেণি</TableHead>
+                      <TableHead>বিষয়</TableHead>
+                      <TableHead className="text-right">ক্লাস সংখ্যা</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {Object.values(teacherAnalysis).sort((a, b) => b.totalClasses - a.totalClasses).map(teacherData => {
+                        const { name, breakdown, totalClasses } = teacherData;
+                        const totalRowsForTeacher = Object.values(breakdown).reduce((acc, subjects) => acc + Object.keys(subjects).length, 0);
+                        let isFirstRowForTeacher = true;
+
+                        return Object.entries(breakdown).map(([classId, subjects]) => 
+                            Object.entries(subjects).map(([subject, count]) => {
+                                const row = (
+                                    <TableRow key={`${name}-${classId}-${subject}`}>
+                                        {isFirstRowForTeacher && (
+                                            <TableCell rowSpan={totalRowsForTeacher} className="font-semibold align-top border-r">
+                                                {name} <span className="font-mono font-normal text-muted-foreground">({totalClasses})</span>
+                                            </TableCell>
+                                        )}
+                                        <TableCell>{getClassName(classId)}</TableCell>
+                                        <TableCell>{subject}</TableCell>
+                                        <TableCell className="text-right font-mono">{count}</TableCell>
+                                    </TableRow>
+                                );
+                                isFirstRowForTeacher = false;
+                                return row;
+                            })
+                        );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+        </div>
+        <div className="mt-8">
+          <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শিক্ষক ও বার ভিত্তিক ক্লাস সংখ্যা</h3>
           <div className="border rounded-lg overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>শ্রেণি</TableHead>
-                  <TableHead>বিষয়</TableHead>
-                  <TableHead className="text-right">সপ্তাহে মোট ক্লাস</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Object.keys(classAnalysis).sort((a,b) => parseInt(a) - parseInt(b)).map(classId => {
-                  const subjects = classAnalysis[classId];
-                  const subjectEntries = Object.entries(subjects);
-                  return subjectEntries.map(([subject, count], index) => (
-                    <TableRow key={`${classId}-${subject}`}>
-                      {index === 0 && <TableCell rowSpan={subjectEntries.length} className="font-semibold align-top border-r">{getClassName(classId)}</TableCell>}
-                      <TableCell>{subject}</TableCell>
-                      <TableCell className="text-right font-mono">{count}</TableCell>
-                    </TableRow>
-                  ));
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-        <div>
-          <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শিক্ষকভিত্তিক ক্লাস সংখ্যা</h3>
-          <div className="border rounded-lg overflow-y-auto max-h-[500px]">
-            <Table>
-              <TableHeader>
-                <TableRow>
                   <TableHead>শিক্ষকের নাম</TableHead>
-                  <TableHead>শ্রেণি</TableHead>
-                  <TableHead>বিষয়</TableHead>
-                  <TableHead className="text-right">ক্লাস সংখ্যা</TableHead>
+                  {daysOfWeek.map(day => <TableHead key={day} className="text-right">{day}</TableHead>)}
+                  <TableHead className="text-right font-bold">মোট</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {Object.values(teacherAnalysis).sort((a, b) => b.totalClasses - a.totalClasses).map(teacherData => {
-                    const { name, breakdown, totalClasses } = teacherData;
-                    const totalRowsForTeacher = Object.values(breakdown).reduce((acc, subjects) => acc + Object.keys(subjects).length, 0);
-                    let isFirstRowForTeacher = true;
-
-                    return Object.entries(breakdown).map(([classId, subjects]) => 
-                        Object.entries(subjects).map(([subject, count]) => {
-                            const row = (
-                                <TableRow key={`${name}-${classId}-${subject}`}>
-                                    {isFirstRowForTeacher && (
-                                        <TableCell rowSpan={totalRowsForTeacher} className="font-semibold align-top border-r">
-                                            {name} <span className="font-mono font-normal text-muted-foreground">({totalClasses})</span>
-                                        </TableCell>
-                                    )}
-                                    <TableCell>{getClassName(classId)}</TableCell>
-                                    <TableCell>{subject}</TableCell>
-                                    <TableCell className="text-right font-mono">{count}</TableCell>
-                                </TableRow>
-                            );
-                            isFirstRowForTeacher = false;
-                            return row;
-                        })
-                    );
-                })}
+                {Object.values(teacherDailyAnalysis).sort((a,b) => b.total - a.total).map(teacherData => (
+                    <TableRow key={teacherData.name}>
+                        <TableCell className="font-semibold">{teacherData.name}</TableCell>
+                        {daysOfWeek.map(day => (
+                            <TableCell key={day} className="text-right font-mono">
+                                {teacherData.dailyCounts[day] > 0 ? teacherData.dailyCounts[day] : '-'}
+                            </TableCell>
+                        ))}
+                        <TableCell className="text-right font-bold font-mono">{teacherData.total}</TableCell>
+                    </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>
