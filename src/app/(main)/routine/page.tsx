@@ -60,7 +60,7 @@ import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { defaultRoutine } from '@/lib/routine-data';
-import { getTeacherIdForSubject, allSubjects } from '@/lib/teacher-subject-mapping';
+import { getTeacherIdForSubject } from '@/lib/teacher-subject-mapping';
 
 
 // Schema and Constants
@@ -260,7 +260,7 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
                                 const row = (
                                     <TableRow key={`${name}-${classId}-${subject}`}>
                                         {isFirstRowForTeacher && (
-                                            <TableCell rowSpan={totalRowsForTeacher} className={cn("font-semibold align-top border-r", colorClass)}>
+                                            <TableCell rowSpan={totalRowsForTeacher} className={cn("font-bold align-top border-r", colorClass)}>
                                                 {name} <span className="font-mono font-normal text-muted-foreground">({totalClasses})</span>
                                             </TableCell>
                                         )}
@@ -295,7 +295,7 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
                     const colorClass = teacherColorMap.get(teacherId) || 'text-foreground';
                     return (
                         <TableRow key={teacherData.name}>
-                            <TableCell className={cn("font-semibold", colorClass)}>{teacherData.name}</TableCell>
+                            <TableCell className={cn("font-bold", colorClass)}>{teacherData.name}</TableCell>
                             {daysOfWeek.map(day => (
                                 <TableCell key={day} className="text-right font-mono">
                                     {teacherData.dailyCounts[day] > 0 ? teacherData.dailyCounts[day] : '-'}
@@ -407,7 +407,7 @@ export default function RoutinePage() {
             '১ম': { startTime: '10:30', endTime: '11:20' },
             '২য়': { startTime: '11:20', endTime: '12:10' },
             '৩য়': { startTime: '12:10', endTime: '13:00' },
-            '৪র্থ': { startTime: '13:40', endTime: '14:30' },
+            '৪র্থ': { startTime: '13:00', endTime: '13:50' },
             '৫ম': { startTime: '14:30', endTime: '15:20' },
             '৬ষ্ঠ': { startTime: '15:20', endTime: '16:10' },
         }
@@ -686,7 +686,7 @@ export default function RoutinePage() {
       <Card id="printable-routine">
         <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between printable-routine-footer">
           <div>
-            <CardTitle className="font-headline text-3xl font-bold text-primary">মাস্টার রুটিন</CardTitle>
+            <CardTitle className="font-headline text-3xl font-bold text-primary">ক্লাস রুটিন</CardTitle>
             <CardDescription>সকল শ্রেণির রুটিন একসাথে দেখুন ও ম্যানেজ করুন।</CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -729,24 +729,25 @@ export default function RoutinePage() {
               <Table className='text-center border-collapse'>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[100px] text-center border font-bold align-middle">দিন</TableHead>
-                    <TableHead className="w-[100px] text-center border font-bold align-middle">শ্রেণি</TableHead>
-                    {periods.slice(0, 3).map(period => {
+                    <TableHead className="w-[100px] text-center border border-foreground/20 font-bold align-middle">দিন</TableHead>
+                    <TableHead className="w-[100px] text-center border border-foreground/20 font-bold align-middle">শ্রেণি</TableHead>
+                    {periods.slice(0, 4).map(period => {
                       const time = periodTimes[period];
                       return (
-                        <TableHead key={period} className="text-center border font-bold p-1 align-top">
+                        <TableHead key={period} className="text-center border border-foreground/20 font-bold p-1 align-top">
                           <div>{period}</div>
                           {time && <div className="text-xs font-normal text-muted-foreground">{`${time.startTime} - ${time.endTime}`}</div>}
                         </TableHead>
                       );
                     })}
-                    <TableHead className="text-center border font-bold align-middle bg-muted/50 text-muted-foreground p-1">
-                        বিরতি
+                    <TableHead className="text-center border border-foreground/20 font-bold align-middle bg-muted/50 text-muted-foreground p-1">
+                        <div>বিরতি</div>
+                        <div className="text-xs font-normal">(১৩:৫০ - ১৪:৩০)</div>
                     </TableHead>
-                    {periods.slice(3).map(period => {
+                    {periods.slice(4).map(period => {
                       const time = periodTimes[period];
                       return (
-                        <TableHead key={period} className="text-center border font-bold p-1 align-top">
+                        <TableHead key={period} className="text-center border border-foreground/20 font-bold p-1 align-top">
                           <div>{period}</div>
                           {time && <div className="text-xs font-normal text-muted-foreground">{`${time.startTime} - ${time.endTime}`}</div>}
                         </TableHead>
@@ -758,25 +759,25 @@ export default function RoutinePage() {
                   {daysOfWeek.map((day, dayIndex) => (
                     classOptions.map((cls, classIndex) => (
                       <TableRow key={`${day}-${cls.value}`} className={cn("border-b", dayBgColors[dayIndex])}>
-                        {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border align-middle">{day}</TableCell>}
-                        <TableCell className="font-semibold border">{cls.label}</TableCell>
-                        {periods.slice(0,3).map(period => {
+                        {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border border-foreground/20 align-middle">{day}</TableCell>}
+                        <TableCell className="font-semibold border border-foreground/20">{cls.label}</TableCell>
+                        {periods.slice(0,4).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
                           const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
-                            <TableCell key={`${period}-pre`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                            <TableCell key={`${period}-pre`} className={cn("border border-foreground/20 p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                   <div>
                                     <p className='font-semibold text-sm'>{entry.subject}</p>
-                                    <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher1Color)}>{entry.teacherName}</p>
+                                    <p className={cn('text-xs font-bold', isConflict ? 'text-destructive-foreground' : teacher1Color)}>{entry.teacherName}</p>
                                   </div>
                                   {entry.subject2 && (
                                       <div className="mt-1 border-t border-dashed pt-1">
                                           <p className='font-semibold text-sm'>{entry.subject2}</p>
-                                          <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher2Color)}>{entry.teacherName2}</p>
+                                          <p className={cn('text-xs font-bold', isConflict ? 'text-destructive-foreground' : teacher2Color)}>{entry.teacherName2}</p>
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
@@ -798,26 +799,26 @@ export default function RoutinePage() {
                             </TableCell>
                           )
                         })}
-                        <TableCell className="border p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs">
-                          <div className="[writing-mode:vertical-rl] rotate-180 whitespace-nowrap">বিরতি</div>
+                        <TableCell className="border border-foreground/20 p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs">
+                          <div className="[writing-mode:vertical-rl] rotate-180 whitespace-nowrap">বিরতি (৪০ মি.)</div>
                         </TableCell>
-                        {periods.slice(3).map(period => {
+                        {periods.slice(4).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
                           const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
-                            <TableCell key={`${period}-post`} className={cn("border p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                            <TableCell key={`${period}-post`} className={cn("border border-foreground/20 p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                    <div>
                                     <p className='font-semibold text-sm'>{entry.subject}</p>
-                                    <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher1Color)}>{entry.teacherName}</p>
+                                    <p className={cn('text-xs font-bold', isConflict ? 'text-destructive-foreground' : teacher1Color)}>{entry.teacherName}</p>
                                   </div>
                                   {entry.subject2 && (
                                       <div className="mt-1 border-t border-dashed pt-1">
                                           <p className='font-semibold text-sm'>{entry.subject2}</p>
-                                          <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher2Color)}>{entry.teacherName2}</p>
+                                          <p className={cn('text-xs font-bold', isConflict ? 'text-destructive-foreground' : teacher2Color)}>{entry.teacherName2}</p>
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
