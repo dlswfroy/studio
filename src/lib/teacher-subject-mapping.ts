@@ -3,6 +3,7 @@ import type { Staff } from '@/lib/types';
 
 export const subjectTeacherMap: { [subject: string]: { [classId: string]: string } } = {
   'বাংলাদেশ ও বিশ্ব পরিচয়': {
+    '6': 'আনিছুর রহমান',
     '7': 'আনিছুর রহমান',
     '8': 'আনিছুর রহমান',
     '9': 'আনিছুর রহমান',
@@ -23,14 +24,14 @@ export const subjectTeacherMap: { [subject: string]: { [classId: string]: string
     '10': 'নীলা রায়',
   },
   'শারিরিক শিক্ষা': {
-    '8': 'নীলা রায়',
-    '7': 'মোছা: ওবায়দা আক্তার',
     '6': 'মোঃ মাহাবুর রহমান',
+    '7': 'মোছা: ওবায়দা আক্তার',
+    '8': 'নীলা রায়',
   },
   'কৃষি শিক্ষা': {
     '6': 'জান্নাতুন',
-    '8': 'জান্নাতুন',
     '7': 'মোঃ মাহাবুর রহমান',
+    '8': 'জান্নাতুন',
     '9': 'মোঃ মাহাবুর রহমান',
     '10': 'মোঃ মাহাবুর রহমান',
   },
@@ -73,6 +74,7 @@ export const subjectTeacherMap: { [subject: string]: { [classId: string]: string
   },
   'উচ্চতর গণিত': {
     '9': 'ধনঞ্জয় কুমার রায়',
+    '10': 'ধনঞ্জয় কুমার রায়',
   },
   'ইংরেজী প্রথম': {
     '6': 'মো: আরিফুর রহমান',
@@ -121,5 +123,3 @@ export function getTeacherIdForSubject(subject: string, classId: string, staffLi
     const teacher = staffList.find(staff => staff.name === teacherName);
     return teacher?.id;
 }
-
-    
