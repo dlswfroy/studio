@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, addDoc, where, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, addDoc, where, getDocs, writeBatch, setDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
