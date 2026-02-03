@@ -59,6 +59,14 @@ export default function LoginPage() {
           router.push('/dashboard');
           return;
       };
+
+      // Create a mapping to associate the anonymous user with their actual role/staff entry.
+      // This is critical for security rules.
+      const mapping = sessionData.role === 'admin' 
+          ? { role: 'admin' as const } 
+          : { staffId: sessionData.id };
+      await setDoc(doc(firestore, 'user_mappings', auth_uid), mapping);
+
       // Create a presence document in Firestore
       const presenceData = {
           userId: sessionData.id,
@@ -105,9 +113,6 @@ export default function LoginPage() {
 
           toast({ title: "প্রধান অ্যাডমিন অ্যাকাউন্ট সেটআপ ও লগইন সফল হয়েছে!" });
           
-          // Map the anonymous user to the admin role
-          await setDoc(doc(firestore, 'user_mappings', authUser.uid), { role: 'admin' });
-
           await createAndStoreSession({
               id: SUPER_ADMIN_ID,
               name: 'প্রধান অ্যাডমিন',
@@ -125,9 +130,6 @@ export default function LoginPage() {
           if (adminPassword === systemConfig.adminPass) {
                toast({ title: "প্রধান অ্যাডমিন হিসেবে লগইন সফল হয়েছে!" });
                
-               // Map the anonymous user to the admin role
-               await setDoc(doc(firestore, 'user_mappings', authUser.uid), { role: 'admin' });
-
                await createAndStoreSession({
                   id: systemConfig.adminId,
                   name: 'প্রধান অ্যাডমিন',
@@ -201,9 +203,6 @@ export default function LoginPage() {
       }
       
       toast({ title: `স্বাগতম, ${staffMember.name}` });
-
-      // Map the anonymous user to the staff ID
-      await setDoc(doc(firestore, 'user_mappings', authUser.uid), { staffId: staffMember.id });
       
       await createAndStoreSession({
           id: staffMember.id,
@@ -269,7 +268,7 @@ export default function LoginPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <Tabs defaultValue="admin" className="w-full">
+                <Tabs defaultValue="teacher" className="w-full">
                     <TabsList className="grid w-full grid-cols-2">
                         <TabsTrigger value="admin"><UserCog className="mr-2"/>অ্যাডমিন</TabsTrigger>
                         <TabsTrigger value="teacher"><Users className="mr-2"/>শিক্ষক/স্টাফ</TabsTrigger>
