@@ -109,7 +109,7 @@ export default function LoginPage() {
             return;
         }
         
-        if (!staffData.isVerified) {
+        if (staffData.isVerified === false) {
              toast({ variant: 'destructive', title: 'অ্যাকাউন্ট ভেরিফাইড নয়', description: 'আপনার অ্যাকাউন্টটি এখনও ভেরিফাই করা হয়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।' });
              setIsLoading(false);
              return;
