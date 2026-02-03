@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -61,6 +61,7 @@ import { Label } from '@/components/ui/label';
 import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { defaultRoutine } from '@/lib/routine-data';
+import { getTeacherIdForSubject } from '@/lib/teacher-subject-mapping';
 
 // Schema and Constants
 const routineSchema = z.object({
@@ -271,6 +272,33 @@ export default function RoutinePage() {
       teacherId2: '',
     },
   });
+
+  const { watch, setValue } = form;
+  const watchClassId = watch('classId');
+  const watchSubject = watch('subject');
+  const watchSubject2 = watch('subject2');
+
+  useEffect(() => {
+    if (watchSubject && watchClassId && staffList) {
+        const teacherId = getTeacherIdForSubject(watchSubject, watchClassId, staffList);
+        if (teacherId) {
+            setValue('teacherId', teacherId);
+        } else {
+            setValue('teacherId', '');
+        }
+    }
+  }, [watchSubject, watchClassId, staffList, setValue]);
+
+  useEffect(() => {
+    if (watchSubject2 && watchClassId && staffList) {
+        const teacherId = getTeacherIdForSubject(watchSubject2, watchClassId, staffList);
+        if (teacherId) {
+            setValue('teacherId2', teacherId);
+        } else {
+            setValue('teacherId2', '');
+        }
+    }
+  }, [watchSubject2, watchClassId, staffList, setValue]);
 
   const masterRoutineTable = useMemo(() => {
     if (!routines) return {};
@@ -783,5 +811,7 @@ export default function RoutinePage() {
     </div>
   );
 }
+
+    
 
     
