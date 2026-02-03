@@ -771,12 +771,12 @@ export default function RoutinePage() {
                                 <div className='h-full w-full p-1'>
                                   <div>
                                     <p className='font-semibold text-sm'>{entry.subject}</p>
-                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher1Color)}>{entry.teacherName}</p>
+                                    <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher1Color)}>{entry.teacherName}</p>
                                   </div>
                                   {entry.subject2 && (
                                       <div className="mt-1 border-t border-dashed pt-1">
                                           <p className='font-semibold text-sm'>{entry.subject2}</p>
-                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher2Color)}>{entry.teacherName2}</p>
+                                          <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher2Color)}>{entry.teacherName2}</p>
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
@@ -812,12 +812,12 @@ export default function RoutinePage() {
                                 <div className='h-full w-full p-1'>
                                    <div>
                                     <p className='font-semibold text-sm'>{entry.subject}</p>
-                                    <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher1Color)}>{entry.teacherName}</p>
+                                    <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher1Color)}>{entry.teacherName}</p>
                                   </div>
                                   {entry.subject2 && (
                                       <div className="mt-1 border-t border-dashed pt-1">
                                           <p className='font-semibold text-sm'>{entry.subject2}</p>
-                                          <p className={cn('text-xs', isConflict ? 'text-destructive-foreground font-medium' : 'text-muted-foreground', teacher2Color)}>{entry.teacherName2}</p>
+                                          <p className={cn('text-xs font-semibold', isConflict ? 'text-destructive-foreground' : teacher2Color)}>{entry.teacherName2}</p>
                                       </div>
                                   )}
                                   {session?.role === 'admin' && (
