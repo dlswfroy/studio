@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -68,6 +69,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { sendSmsToGuardians, type SendSmsInput } from '@/ai/flows/send-sms-flow';
 import { useUserSession } from '@/context/user-session-context';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 const attendanceSchema = z.object({
@@ -227,7 +230,7 @@ function AttendanceTaking() {
      setValue('students', updatedStudents);
   };
 
-  const onSubmit = async (data: AttendanceFormData) => {
+  const onSubmit = (data: AttendanceFormData) => {
     if (!firestore || !selectedClass || !selectedDate || !attendanceDocId) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও তারিখ নির্বাচন করুন।'});
         return;
@@ -243,25 +246,32 @@ function AttendanceTaking() {
         studentStatusMap[student.id] = student.status;
     });
 
-    try {
-        await setDoc(doc(firestore, "attendance", attendanceDocId), {
-            id: attendanceDocId,
-            date: format(dateObj, 'yyyy-MM-dd'),
-            classId: selectedClass,
-            studentStatus: studentStatusMap,
-            createdAt: serverTimestamp(),
-            takenById: session.id,
-            takenByName: session.name,
-        }, { merge: true });
+    const docRef = doc(firestore, "attendance", attendanceDocId);
+    const dataToSet = {
+        id: attendanceDocId,
+        date: format(dateObj, 'yyyy-MM-dd'),
+        classId: selectedClass,
+        studentStatus: studentStatusMap,
+        createdAt: serverTimestamp(),
+        takenById: session.id,
+        takenByName: session.name,
+    };
 
-        toast({
-          title: 'হাজিরা সেভ হয়েছে',
-          description: `শ্রেণি ${selectedClass}-এর ${format(dateObj, 'P', { locale: bn })} তারিখের হাজিরা সফলভাবে সেভ করা হয়েছে।`,
-        });
-
-    } catch (error: any) {
-         toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: error.message });
-    }
+    setDoc(docRef, dataToSet, { merge: true })
+      .then(() => {
+          toast({
+            title: 'হাজিরা সেভ হয়েছে',
+            description: `শ্রেণি ${selectedClass}-এর ${format(dateObj, 'P', { locale: bn })} তারিখের হাজিরা সফলভাবে সেভ করা হয়েছে।`,
+          });
+      })
+      .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: docRef.path,
+            operation: 'write',
+            requestResourceData: dataToSet,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+      });
   };
   
   const renderContent = () => {
@@ -450,7 +460,7 @@ function DailyAbsenteeList() {
   const attendanceQuery = useMemoFirebase(() => (
     firestore && session ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null
   ), [firestore, session, today]);
-  const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
+  const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(todaysAttendance);
 
   useEffect(() => {
     if (!selectedClass) {
@@ -795,7 +805,7 @@ function AddHoliday() {
     const holidaysQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'holidays'), orderBy('date', 'desc')) : null), [firestore, session]);
     const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
 
-    const handleAddHoliday = async () => {
+    const handleAddHoliday = () => {
         if (!holidayDate || !holidayReason) {
             toast({ variant: "destructive", title: "ত্রুটি", description: "অনুগ্রহ করে তারিখ এবং ছুটির কারণ উভয়ই উল্লেখ করুন।" });
             return;
@@ -803,41 +813,57 @@ function AddHoliday() {
         if (!firestore) return;
         
         setIsSubmitting(true);
-        try {
-            const dateObj = new Date(holidayDate);
-            if (isNaN(dateObj.getTime())) {
-                toast({ variant: 'destructive', title: "ত্রুটি", description: "অনুগ্রহ করে একটি সঠিক তারিখ ইনপুট করুন (mm/dd/yyyy)।" });
-                return;
-            }
-            const formattedDate = format(dateObj, 'yyyy-MM-dd');
-            
-            await addDoc(collection(firestore, 'holidays'), {
-                date: formattedDate,
-                reason: holidayReason,
-                createdAt: serverTimestamp(),
-            });
-
-            toast({
-                title: "ছুটি যোগ হয়েছে",
-                description: `${format(dateObj, 'P', {locale: bn})} তারিখটি "${holidayReason}" এর জন্য ছুটির তালিকাভুক্ত করা হয়েছে।`,
-            });
-            setHolidayDate('');
-            setHolidayReason('');
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "ত্রুটি", description: "ছুটি যোগ করা যায়নি।" });
-        } finally {
+        const dateObj = new Date(holidayDate);
+        if (isNaN(dateObj.getTime())) {
+            toast({ variant: 'destructive', title: "ত্রুটি", description: "অনুগ্রহ করে একটি সঠিক তারিখ ইনপুট করুন (mm/dd/yyyy)।" });
             setIsSubmitting(false);
+            return;
         }
+        const formattedDate = format(dateObj, 'yyyy-MM-dd');
+        
+        const holidaysCollection = collection(firestore, 'holidays');
+        const dataToAdd = {
+            date: formattedDate,
+            reason: holidayReason,
+            createdAt: serverTimestamp(),
+        };
+
+        addDoc(holidaysCollection, dataToAdd)
+            .then(() => {
+                toast({
+                    title: "ছুটি যোগ হয়েছে",
+                    description: `${format(dateObj, 'P', {locale: bn})} তারিখটি "${holidayReason}" এর জন্য ছুটির তালিকাভুক্ত করা হয়েছে।`,
+                });
+                setHolidayDate('');
+                setHolidayReason('');
+            })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: holidaysCollection.path,
+                  operation: 'create',
+                  requestResourceData: dataToAdd,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            })
+            .finally(() => {
+                setIsSubmitting(false);
+            });
     };
 
-    const handleDeleteHoliday = async (id: string) => {
+    const handleDeleteHoliday = (id: string) => {
         if (!firestore) return;
-        try {
-            await deleteDoc(doc(firestore, 'holidays', id));
-            toast({ title: "ছুটি মুছে ফেলা হয়েছে", variant: "destructive" });
-        } catch (error) {
-            toast({ variant: 'destructive', title: "ত্রুটি", description: "ছুটি মুছে ফেলা যায়নি।" });
-        }
+        const docRef = doc(firestore, 'holidays', id);
+        deleteDoc(docRef)
+            .then(() => {
+                toast({ title: "ছুটি মুছে ফেলা হয়েছে", variant: "destructive" });
+            })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: docRef.path,
+                  operation: 'delete',
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
     };
 
     return (

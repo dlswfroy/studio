@@ -59,6 +59,8 @@ import {
   DialogClose,
 } from "@/components/ui/dialog"
 import { useUserSession } from '@/context/user-session-context';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 // Zod schema for validation
@@ -210,104 +212,120 @@ export default function AddStudentPage() {
       return;
     }
     
-    try {
-      const studentDataForDb = {
+    const studentDataForDb = {
         ...data,
         brn: data.brn || '',
         s_mobile: data.s_mobile || '',
         f_nid: data.f_nid || '',
         m_nid: data.m_nid || '',
         photo: data.photo || studentPhotoPlaceholder,
-      };
+    };
 
-      const year = new Date().getFullYear().toString().slice(-2);
-      const paddedClass = String(studentDataForDb.class).padStart(2, '0');
-      const paddedRoll = String(studentDataForDb.roll).padStart(3, '0');
-      const customId = `${year}${paddedClass}${paddedRoll}`;
-      
-      const studentDocRef = doc(firestore, 'students', customId);
-      const docSnap = await getDoc(studentDocRef);
+    const year = new Date().getFullYear().toString().slice(-2);
+    const paddedClass = String(studentDataForDb.class).padStart(2, '0');
+    const paddedRoll = String(studentDataForDb.roll).padStart(3, '0');
+    const customId = `${year}${paddedClass}${paddedRoll}`;
+    
+    const studentDocRef = doc(firestore, 'students', customId);
+    
+    try {
+        const docSnap = await getDoc(studentDocRef);
 
-      if (docSnap.exists()) {
-        toast({
-          variant: 'destructive',
-          title: 'রোল নম্বরটি ইতিমধ্যে ব্যবহৃত',
-          description: `এই শ্রেণির (${studentDataForDb.class}) জন্য এই রোল (${studentDataForDb.roll}) নম্বরটি ইতিমধ্যে অন্য ছাত্রকে দেওয়া হয়েছে।`,
-        });
-        return;
-      }
+        if (docSnap.exists()) {
+          toast({
+            variant: 'destructive',
+            title: 'রোল নম্বরটি ইতিমধ্যে ব্যবহৃত',
+            description: `এই শ্রেণির (${studentDataForDb.class}) জন্য এই রোল (${studentDataForDb.roll}) নম্বরটি ইতিমধ্যে অন্য ছাত্রকে দেওয়া হয়েছে।`,
+          });
+          return;
+        }
 
-      await setDoc(studentDocRef, {
-        ...studentDataForDb,
-        id: customId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+        const dataToSet = {
+            ...studentDataForDb,
+            id: customId,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        };
 
-      toast({
-        title: 'সফল হয়েছে',
-        description: `শিক্ষার্থী ${data.name_bn} (আইডি: ${customId}) এর তথ্য সফলভাবে ডাটাবেজে সেভ হয়েছে।`,
-      });
-      form.reset();
-      setPhotoPreview(null);
+        setDoc(studentDocRef, dataToSet)
+            .then(() => {
+                toast({
+                  title: 'সফল হয়েছে',
+                  description: `শিক্ষার্থী ${data.name_bn} (আইডি: ${customId}) এর তথ্য সফলভাবে ডাটাবেজে সেভ হয়েছে।`,
+                });
+                form.reset();
+                setPhotoPreview(null);
+            })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: studentDocRef.path,
+                  operation: 'create',
+                  requestResourceData: dataToSet,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
+
     } catch (error: any) {
        toast({
         variant: 'destructive',
-        title: 'তথ্য সেভ করা যায়নি',
+        title: 'তথ্য যাচাই করা যায়নি',
         description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
       });
     }
   };
 
-  const handleUpdateStudent = async (data: z.infer<typeof studentSchema>) => {
+  const handleUpdateStudent = (data: z.infer<typeof studentSchema>) => {
     if (!firestore || !editingStudent) return;
 
-    try {
-        const studentDocRef = doc(firestore, 'students', editingStudent.id);
+    const studentDocRef = doc(firestore, 'students', editingStudent.id);
 
-        const dataToUpdate = {
-            ...data,
-            photo: data.photo || studentPhotoPlaceholder,
-            brn: data.brn || '',
-            s_mobile: data.s_mobile || '',
-            f_nid: data.f_nid || '',
-            m_nid: data.m_nid || '',
-            updatedAt: serverTimestamp(),
-        };
+    const dataToUpdate = {
+        ...data,
+        photo: data.photo || studentPhotoPlaceholder,
+        brn: data.brn || '',
+        s_mobile: data.s_mobile || '',
+        f_nid: data.f_nid || '',
+        m_nid: data.m_nid || '',
+        updatedAt: serverTimestamp(),
+    };
 
-        await updateDoc(studentDocRef, dataToUpdate as any);
-
-        toast({
-            title: 'সফল হয়েছে',
-            description: `শিক্ষার্থী ${data.name_bn} এর তথ্য আপডেট হয়েছে।`,
+    updateDoc(studentDocRef, dataToUpdate as any)
+        .then(() => {
+            toast({
+                title: 'সফল হয়েছে',
+                description: `শিক্ষার্থী ${data.name_bn} এর তথ্য আপডেট হয়েছে।`,
+            });
+            setIsEditDialogOpen(false);
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: studentDocRef.path,
+                operation: 'update',
+                requestResourceData: dataToUpdate,
+            });
+            errorEmitter.emit('permission-error', permissionError);
         });
-        setIsEditDialogOpen(false);
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'আপডেট করা যায়নি',
-            description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
-        });
-    }
   };
 
 
-  const handleDeleteStudent = async (studentId: string) => {
+  const handleDeleteStudent = (studentId: string) => {
      if (!firestore) return;
-     try {
-        await deleteDoc(doc(firestore, 'students', studentId));
-        toast({
-            title: 'সফলভাবে মুছে ফেলা হয়েছে',
-            description: 'শিক্ষার্থীর তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে।',
-            variant: 'destructive'
+     const studentDocRef = doc(firestore, 'students', studentId);
+     deleteDoc(studentDocRef)
+        .then(() => {
+            toast({
+                title: 'সফলভাবে মুছে ফেলা হয়েছে',
+                description: 'শিক্ষার্থীর তথ্য ডাটাবেজ থেকে মুছে ফেলা হয়েছে।',
+                variant: 'destructive'
+            });
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: studentDocRef.path,
+              operation: 'delete',
+            });
+            errorEmitter.emit('permission-error', permissionError);
         });
-     } catch(error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'মুছে ফেলা যায়নি',
-            description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
-        });
-     }
   }
 
   const handleEditClick = (student: Student) => {
@@ -497,46 +515,51 @@ export default function AddStudentPage() {
     }
   };
 
-  const handleConfirmUpload = async () => {
+  const handleConfirmUpload = () => {
     if (!firestore || parsedStudents.length === 0) return;
 
     setIsUploading(true);
     const batch = writeBatch(firestore);
 
+    const studentBatchData: any[] = [];
     parsedStudents.forEach((studentData) => {
-        // Generate custom ID for each student
         const year = new Date().getFullYear().toString().slice(-2);
         const paddedClass = String(studentData.class).padStart(2, '0');
         const paddedRoll = String(studentData.roll).padStart(3, '0');
         const customId = `${year}${paddedClass}${paddedRoll}`;
         const studentDocRef = doc(firestore, 'students', customId);
 
-        batch.set(studentDocRef, {
+        const dataToSet = {
             ...studentData,
             id: customId,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-        });
+        };
+        batch.set(studentDocRef, dataToSet);
+        studentBatchData.push(dataToSet);
     });
 
-    try {
-        await batch.commit();
+    batch.commit()
+    .then(() => {
         setUploadVersion(v => v + 1);
         toast({
             title: 'সফলভাবে আপলোড হয়েছে',
             description: `${parsedStudents.length} জন শিক্ষার্থীর তথ্য সফলভাবে যোগ করা হয়েছে।`,
         });
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'আপলোড ব্যর্থ হয়েছে',
-            description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি হয়েছে।',
+    })
+    .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: '/students', // Representative path for a batch write
+          operation: 'write',
+          requestResourceData: { note: `Batch creating ${parsedStudents.length} students.`, sample: studentBatchData[0] },
         });
-    } finally {
+        errorEmitter.emit('permission-error', permissionError);
+    })
+    .finally(() => {
         setIsUploading(false);
         setIsExcelUploadDialogOpen(false);
         setParsedStudents([]);
-    }
+    });
   };
 
   const handleDownloadPdf = async () => {

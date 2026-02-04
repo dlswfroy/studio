@@ -65,6 +65,8 @@ import { useSchoolConfig } from '@/context/school-config-context';
 import { format } from 'date-fns';
 import { Form } from '@/components/ui/form';
 import { useUserSession } from '@/context/user-session-context';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const subjectTotalMarks: { [key: string]: number } = {
   'বাংলা প্রথম': 100,
@@ -335,7 +337,7 @@ function MarksEntryJunior() {
     }
   };
 
-  const onSubmit = async (data: MarksEntryFormData) => {
+  const onSubmit = (data: MarksEntryFormData) => {
     if (!firestore) return;
     const batch = writeBatch(firestore);
 
@@ -366,13 +368,18 @@ function MarksEntryJunior() {
         batch.set(docRef, docData, { merge: true });
     });
 
-    try {
-        await batch.commit();
-        toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে ডাটাবেজে সেভ করা হয়েছে।` });
-    } catch (e) {
-        console.error(e);
-        toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ডাটাবেজে তথ্য সেভ করার সময় একটি সমস্যা হয়েছে।' });
-    }
+    batch.commit()
+      .then(() => {
+          toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedSubject} বিষয়ের নম্বর সফলভাবে ডাটাবেজে সেভ করা হয়েছে।` });
+      })
+      .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: '/results',
+            operation: 'write',
+            requestResourceData: { note: `Batch writing results for class ${selectedClass}, exam ${selectedExam}, subject ${selectedSubject}` },
+          });
+          errorEmitter.emit('permission-error', permissionError);
+      });
   };
 
   return (
@@ -514,7 +521,7 @@ function MarksEntrySenior() {
     }
   };
 
-  const onSubmit = async (data: MarksEntryFormData) => {
+  const onSubmit = (data: MarksEntryFormData) => {
     if (!firestore) return;
     const batch = writeBatch(firestore);
 
@@ -544,13 +551,18 @@ function MarksEntrySenior() {
         batch.set(docRef, docData, { merge: true });
     });
 
-    try {
-        await batch.commit();
-        toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে ডাটাবেজে সেভ করা হয়েছে।` });
-    } catch (e) {
-        console.error(e);
-        toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ডাটাবেজে তথ্য সেভ করার সময় একটি সমস্যা হয়েছে।' });
-    }
+    batch.commit()
+      .then(() => {
+          toast({ title: 'ফলাফল সেভ হয়েছে', description: `${selectedClass} শ্রেণির ${selectedGroup} শাখার ${selectedSubject} বিষয়ের নম্বর সফলভাবে ডাটাবেজে সেভ করা হয়েছে।` });
+      })
+      .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: '/results',
+            operation: 'write',
+            requestResourceData: { note: `Batch writing results for class ${selectedClass}, group ${selectedGroup}, exam ${selectedExam}, subject ${selectedSubject}` },
+          });
+          errorEmitter.emit('permission-error', permissionError);
+      });
   };
   
   return (
@@ -762,20 +774,25 @@ function ResultsView() {
         }
     };
     
-    const handleDeleteResult = async (resultId: string) => {
+    const handleDeleteResult = (resultId: string) => {
         if (!firestore) return;
-        try {
-            await deleteDoc(doc(firestore, "results", resultId));
-            toast({
-                title: "ফলাফল মুছে ফেলা হয়েছে",
-                description: "নির্বাচিত ফলাফলটি ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে।",
-                variant: "destructive"
+        const docRef = doc(firestore, "results", resultId);
+        deleteDoc(docRef)
+            .then(() => {
+                toast({
+                    title: "ফলাফল মুছে ফেলা হয়েছে",
+                    description: "নির্বাচিত ফলাফলটি ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে।",
+                    variant: "destructive"
+                });
+                handleGenerateResults();
+            })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: docRef.path,
+                  operation: 'delete',
+                });
+                errorEmitter.emit('permission-error', permissionError);
             });
-            handleGenerateResults();
-        } catch (e) {
-            console.error(e);
-            toast({ variant: "destructive", title: "মুছে ফেলা যায়নি", description: "ফলাফলটি মোছার সময় একটি সমস্যা হয়েছে।" });
-        }
     };
 
     const handleEditClick = (result: Result) => {
@@ -790,7 +807,7 @@ function ResultsView() {
       setIsEditDialogOpen(true);
     };
 
-    const handleUpdateResult = async (data: EditResultFormData) => {
+    const handleUpdateResult = (data: EditResultFormData) => {
       if (!firestore || !editingResult) return;
   
       const updatedSubjects: { [key: string]: Mark } = {};
@@ -805,16 +822,21 @@ function ResultsView() {
       
       const docRef = doc(firestore, 'results', editingResult.id);
       
-      try {
-          await updateDoc(docRef, { subjects: updatedSubjects });
-          toast({ title: "ফলাফল আপডেট হয়েছে", description: `${editingResult.studentName}-এর ফলাফল সফলভাবে আপডেট করা হয়েছে।` });
-          setIsEditDialogOpen(false);
-          setEditingResult(null);
-          handleGenerateResults(); // Refresh table
-      } catch (e: any) {
-          console.error(e);
-          toast({ variant: "destructive", title: "আপডেট করা যায়নি", description: e.message });
-      }
+      updateDoc(docRef, { subjects: updatedSubjects })
+          .then(() => {
+              toast({ title: "ফলাফল আপডেট হয়েছে", description: `${editingResult.studentName}-এর ফলাফল সফলভাবে আপডেট করা হয়েছে।` });
+              setIsEditDialogOpen(false);
+              setEditingResult(null);
+              handleGenerateResults(); // Refresh table
+          })
+          .catch((serverError) => {
+              const permissionError = new FirestorePermissionError({
+                path: docRef.path,
+                operation: 'update',
+                requestResourceData: { subjects: updatedSubjects },
+              });
+              errorEmitter.emit('permission-error', permissionError);
+          });
     };
 
     
