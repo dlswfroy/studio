@@ -98,43 +98,44 @@
 
   @media print {
     body {
-        background-color: white !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-    
-    body > #__next,
-    body > div:not([data-radix-portal]):not(#__next),
-    [data-radix-dialog-overlay] {
-        display: none;
+      background-color: white !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
 
+    /* Hide everything in the body by default */
+    body * {
+      visibility: hidden;
+    }
+
+    /* Make the printable area and ALL its children visible again */
+    #printable-receipt, #printable-receipt *,
+    #printable-marksheet, #printable-marksheet *,
+    #printable-profile, #printable-profile *,
+    #printable-routine, #printable-routine * {
+      visibility: visible;
+    }
+
+    /* Position the printable area to take up the whole page */
     #printable-receipt,
     #printable-marksheet,
     #printable-profile,
     #printable-routine {
-        position: static !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        height: auto !important;
-        box-shadow: none !important;
-        border: none !important;
-        border-radius: 0 !important;
-        transform: none !important;
-        padding: 1rem !important;
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: auto;
+      padding: 1rem; /* Add some padding for margins */
+      border: none !important;
+      box-shadow: none !important;
     }
     
-    #printable-receipt .overflow-y-auto,
-    #printable-marksheet .overflow-y-auto,
-    #printable-profile .overflow-y-auto {
-        max-height: none !important;
-        overflow-y: visible !important;
-    }
-
-    #printable-receipt .printable-receipt-footer,
-    #printable-marksheet .printable-marksheet-footer,
+    /* Hide the non-printable footer/button sections which are inside the printable areas */
+    .printable-receipt-footer,
+    .printable-marksheet-footer,
     .printable-profile-footer,
-    #printable-routine .printable-routine-footer {
+    .printable-routine-footer {
         display: none !important;
     }
   }
