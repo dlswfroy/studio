@@ -218,6 +218,28 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
     return analysis;
   }, [routines, staffList]);
 
+    const sixthPeriodAnalysis = useMemo(() => {
+    if (!routines || !staffList) return [];
+    
+    const analysis: { [teacherName: string]: number } = {};
+
+    const sixthPeriodRoutines = routines.filter(r => r.period === '৬ষ্ঠ');
+
+    sixthPeriodRoutines.forEach(routine => {
+        if (routine.teacherName) {
+            analysis[routine.teacherName] = (analysis[routine.teacherName] || 0) + 1;
+        }
+        if (routine.teacherName2) {
+            analysis[routine.teacherName2] = (analysis[routine.teacherName2] || 0) + 1;
+        }
+    });
+
+    return Object.entries(analysis)
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count);
+
+  }, [routines, staffList]);
+
   const getClassName = (classId: string) => classOptions.find(c => c.value === classId)?.label || classId;
 
   if (!routines || routines.length === 0) return null;
@@ -300,48 +322,76 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
               </div>
             </div>
         </div>
-        <div className="mt-8">
-          <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শিক্ষক ও বার ভিত্তিক ক্লাস সংখ্যা</h3>
-          <div className="border rounded-lg overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead rowSpan={2} className="align-middle border-r">শিক্ষকের নাম</TableHead>
-                  {daysOfWeek.map(day => <TableHead key={day} colSpan={2} className="text-center border-b border-x">{day}</TableHead>)}
-                  <TableHead rowSpan={2} className="align-middle border-l text-right font-bold">মোট</TableHead>
-                </TableRow>
-                <TableRow>
-                  {daysOfWeek.map(day => (
-                    <React.Fragment key={day}>
-                      <TableHead className="text-center border-x">আগে</TableHead>
-                      <TableHead className="text-center border-r">পরে</TableHead>
-                    </React.Fragment>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Object.entries(teacherDailyAnalysis).sort((a,b) => b[1].total - a[1].total).map(([teacherId, teacherData]) => {
-                    const colorClass = teacherColorMap.get(teacherId) || 'text-foreground';
-                    return (
-                        <TableRow key={teacherData.name}>
-                            <TableCell className={cn("font-bold border-r", colorClass)}>{teacherData.name}</TableCell>
-                            {daysOfWeek.map(day => (
-                                <React.Fragment key={day}>
-                                    <TableCell className="text-center font-mono border-x">
-                                        {teacherData.dailyCounts[day].before > 0 ? toBengaliNumerals(String(teacherData.dailyCounts[day].before)) : '-'}
-                                    </TableCell>
-                                     <TableCell className="text-center font-mono border-r">
-                                        {teacherData.dailyCounts[day].after > 0 ? toBengaliNumerals(String(teacherData.dailyCounts[day].after)) : '-'}
-                                    </TableCell>
-                                </React.Fragment>
-                            ))}
-                            <TableCell className="text-right font-bold font-mono border-l">{toBengaliNumerals(String(teacherData.total))}</TableCell>
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div>
+                <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">শিক্ষক ও বার ভিত্তিক ক্লাস সংখ্যা</h3>
+                <div className="border rounded-lg overflow-hidden">
+                    <Table>
+                    <TableHeader>
+                        <TableRow>
+                        <TableHead rowSpan={2} className="align-middle border-r">শিক্ষকের নাম</TableHead>
+                        {daysOfWeek.map(day => <TableHead key={day} colSpan={2} className="text-center border-b border-x">{day}</TableHead>)}
+                        <TableHead rowSpan={2} className="align-middle border-l text-right font-bold">মোট</TableHead>
                         </TableRow>
-                    )
-                })}
-              </TableBody>
-            </Table>
-          </div>
+                        <TableRow>
+                        {daysOfWeek.map(day => (
+                            <React.Fragment key={day}>
+                            <TableHead className="text-center border-x">আগে</TableHead>
+                            <TableHead className="text-center border-r">পরে</TableHead>
+                            </React.Fragment>
+                        ))}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {Object.entries(teacherDailyAnalysis).sort((a,b) => b[1].total - a[1].total).map(([teacherId, teacherData]) => {
+                            const colorClass = teacherColorMap.get(teacherId) || 'text-foreground';
+                            return (
+                                <TableRow key={teacherData.name}>
+                                    <TableCell className={cn("font-bold border-r", colorClass)}>{teacherData.name}</TableCell>
+                                    {daysOfWeek.map(day => (
+                                        <React.Fragment key={day}>
+                                            <TableCell className="text-center font-mono border-x">
+                                                {teacherData.dailyCounts[day].before > 0 ? toBengaliNumerals(String(teacherData.dailyCounts[day].before)) : '-'}
+                                            </TableCell>
+                                            <TableCell className="text-center font-mono border-r">
+                                                {teacherData.dailyCounts[day].after > 0 ? toBengaliNumerals(String(teacherData.dailyCounts[day].after)) : '-'}
+                                            </TableCell>
+                                        </React.Fragment>
+                                    ))}
+                                    <TableCell className="text-right font-bold font-mono border-l">{toBengaliNumerals(String(teacherData.total))}</TableCell>
+                                </TableRow>
+                            )
+                        })}
+                    </TableBody>
+                    </Table>
+                </div>
+            </div>
+            <div>
+              <h3 className="font-semibold text-lg text-primary mb-2 border-b pb-2">ষষ্ঠ পিরিয়ডে শিক্ষকভিত্তিক ক্লাস সংখ্যা</h3>
+              <div className="border rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>শিক্ষকের নাম</TableHead>
+                        <TableHead className="text-right">সপ্তাহে মোট ক্লাস</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sixthPeriodAnalysis.map(teacher => (
+                        <TableRow key={teacher.name}>
+                          <TableCell className={cn("font-bold", teacherColorMap.get(staffList.find(s => s.name === teacher.name)?.id || '') || 'text-foreground')}>{teacher.name}</TableCell>
+                          <TableCell className="text-right font-mono">{toBengaliNumerals(String(teacher.count))}</TableCell>
+                        </TableRow>
+                      ))}
+                      {sixthPeriodAnalysis.length === 0 && (
+                          <TableRow>
+                              <TableCell colSpan={2} className="text-center text-muted-foreground">ষষ্ঠ পিরিয়ডে কোনো ক্লাস নেই।</TableCell>
+                          </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+              </div>
+            </div>
         </div>
       </CardContent>
     </Card>
