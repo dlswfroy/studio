@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -69,7 +70,7 @@ const toBengaliNumerals = (numStr: string) => {
   const bengaliNumerals: { [key: string]: string } = {
     '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯'
   };
-  return numStr.replace(/[0-9]/g, (match) => bengaliNumerals[match]);
+  return String(numStr).replace(/[0-9]/g, (match) => bengaliNumerals[match]);
 };
 
 
@@ -169,26 +170,34 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
   const teacherDailyAnalysis = useMemo(() => {
     if (!routines || !staffList) return {};
     
-    const analysis: { [teacherId: string]: { name: string, dailyCounts: { [day: string]: number }, total: number } } = {};
+    const analysis: { [teacherId: string]: { name: string, dailyCounts: { [day: string]: { before: number, after: number } }, total: number } } = {};
 
     staffList.forEach(teacher => {
         analysis[teacher.id] = { 
             name: teacher.name, 
             dailyCounts: {
-                'রবিবার': 0,
-                'সোমবার': 0,
-                'মঙ্গলবার': 0,
-                'বুধবার': 0,
-                'বৃহস্পতিবার': 0,
+                'রবিবার': { before: 0, after: 0 },
+                'সোমবার': { before: 0, after: 0 },
+                'মঙ্গলবার': { before: 0, after: 0 },
+                'বুধবার': { before: 0, after: 0 },
+                'বৃহস্পতিবার': { before: 0, after: 0 },
             },
             total: 0
         };
     });
+    
+    const beforeBreakPeriods = ['১ম', '২য়', '৩য়', '৪র্থ'];
 
     routines.forEach(routine => {
+        const isBeforeBreak = beforeBreakPeriods.includes(routine.period);
+        
         const processTeacher = (teacherId: string) => {
-            if(analysis[teacherId] && routine.day && analysis[teacherId].dailyCounts[routine.day] !== undefined) {
-                analysis[teacherId].dailyCounts[routine.day]++;
+            if(analysis[teacherId] && routine.day && analysis[teacherId].dailyCounts[routine.day]) {
+                if(isBeforeBreak) {
+                    analysis[teacherId].dailyCounts[routine.day].before++;
+                } else {
+                    analysis[teacherId].dailyCounts[routine.day].after++;
+                }
                 analysis[teacherId].total++;
             }
         };
@@ -238,7 +247,7 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
                         <TableRow key={`${classId}-${subject}`}>
                           {index === 0 && <TableCell rowSpan={subjectEntries.length} className="font-semibold align-top border-r">{getClassName(classId)}</TableCell>}
                           <TableCell>{subject}</TableCell>
-                          <TableCell className="text-right font-mono">{count}</TableCell>
+                          <TableCell className="text-right font-mono">{toBengaliNumerals(String(count))}</TableCell>
                         </TableRow>
                       ));
                     })}
@@ -271,12 +280,12 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
                                     <TableRow key={`${name}-${classId}-${subject}`}>
                                         {isFirstRowForTeacher && (
                                             <TableCell rowSpan={totalRowsForTeacher} className={cn("font-bold align-top border-r", colorClass)}>
-                                                {name} <span className="font-mono font-normal text-muted-foreground">({totalClasses})</span>
+                                                {name} <span className="font-mono font-normal text-muted-foreground">({toBengaliNumerals(String(totalClasses))})</span>
                                             </TableCell>
                                         )}
                                         <TableCell>{getClassName(classId)}</TableCell>
                                         <TableCell>{subject}</TableCell>
-                                        <TableCell className="text-right font-mono">{count}</TableCell>
+                                        <TableCell className="text-right font-mono">{toBengaliNumerals(String(count))}</TableCell>
                                     </TableRow>
                                 );
                                 isFirstRowForTeacher = false;
@@ -295,9 +304,17 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>শিক্ষকের নাম</TableHead>
-                  {daysOfWeek.map(day => <TableHead key={day} className="text-right">{day}</TableHead>)}
-                  <TableHead className="text-right font-bold">মোট</TableHead>
+                  <TableHead rowSpan={2} className="align-middle border-r">শিক্ষকের নাম</TableHead>
+                  {daysOfWeek.map(day => <TableHead key={day} colSpan={2} className="text-center border-b border-x">{day}</TableHead>)}
+                  <TableHead rowSpan={2} className="align-middle border-l text-right font-bold">মোট</TableHead>
+                </TableRow>
+                <TableRow>
+                  {daysOfWeek.map(day => (
+                    <React.Fragment key={day}>
+                      <TableHead className="text-center border-x">আগে</TableHead>
+                      <TableHead className="text-center border-r">পরে</TableHead>
+                    </React.Fragment>
+                  ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -305,13 +322,18 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
                     const colorClass = teacherColorMap.get(teacherId) || 'text-foreground';
                     return (
                         <TableRow key={teacherData.name}>
-                            <TableCell className={cn("font-bold", colorClass)}>{teacherData.name}</TableCell>
+                            <TableCell className={cn("font-bold border-r", colorClass)}>{teacherData.name}</TableCell>
                             {daysOfWeek.map(day => (
-                                <TableCell key={day} className="text-right font-mono">
-                                    {teacherData.dailyCounts[day] > 0 ? teacherData.dailyCounts[day] : '-'}
-                                </TableCell>
+                                <React.Fragment key={day}>
+                                    <TableCell className="text-center font-mono border-x">
+                                        {teacherData.dailyCounts[day].before > 0 ? toBengaliNumerals(String(teacherData.dailyCounts[day].before)) : '-'}
+                                    </TableCell>
+                                     <TableCell className="text-center font-mono border-r">
+                                        {teacherData.dailyCounts[day].after > 0 ? toBengaliNumerals(String(teacherData.dailyCounts[day].after)) : '-'}
+                                    </TableCell>
+                                </React.Fragment>
                             ))}
-                            <TableCell className="text-right font-bold font-mono">{teacherData.total}</TableCell>
+                            <TableCell className="text-right font-bold font-mono border-l">{toBengaliNumerals(String(teacherData.total))}</TableCell>
                         </TableRow>
                     )
                 })}
@@ -726,25 +748,25 @@ export default function RoutinePage() {
               <Table className='text-center border-collapse'>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[100px] text-center border border-destructive font-bold align-middle">দিন</TableHead>
-                    <TableHead className="w-[100px] text-center border border-destructive font-bold align-middle">শ্রেণি</TableHead>
+                    <TableHead className="w-[100px] text-center border-r border-destructive font-bold align-middle">দিন</TableHead>
+                    <TableHead className="w-[100px] text-center border-r border-destructive font-bold align-middle">শ্রেণি</TableHead>
                     {periods.slice(0, 4).map(period => {
                       const time = periodTimes[period as keyof typeof periodTimes];
                       return (
-                        <TableHead key={period} className="text-center border border-destructive font-bold p-1 align-top">
+                        <TableHead key={period} className="text-center border-b border-destructive font-bold p-1 align-top">
                           <div>{period}</div>
                           {time && <div className="text-xs font-normal text-muted-foreground">{`${toBengaliNumerals(time.startTime)} - ${toBengaliNumerals(time.endTime)}`}</div>}
                         </TableHead>
                       );
                     })}
-                    <TableHead className="text-center border border-destructive font-bold align-middle bg-muted/50 text-muted-foreground p-1">
+                    <TableHead className="text-center border-x border-destructive font-bold align-middle bg-muted/50 text-muted-foreground p-1">
                         <div>বিরতি</div>
                         <div className="text-xs font-normal">({toBengaliNumerals('01:20')} - {toBengaliNumerals('02:00')})</div>
                     </TableHead>
                     {periods.slice(4).map(period => {
                       const time = periodTimes[period as keyof typeof periodTimes];
                       return (
-                        <TableHead key={period} className="text-center border border-destructive font-bold p-1 align-top">
+                        <TableHead key={period} className="text-center border-b border-destructive font-bold p-1 align-top">
                           <div>{period}</div>
                           {time && <div className="text-xs font-normal text-muted-foreground">{`${toBengaliNumerals(time.startTime)} - ${toBengaliNumerals(time.endTime)}`}</div>}
                         </TableHead>
@@ -756,15 +778,15 @@ export default function RoutinePage() {
                   {daysOfWeek.map((day, dayIndex) => (
                     classOptions.map((cls, classIndex) => (
                       <TableRow key={`${day}-${cls.value}`} className={cn("border-b", dayBgColors[dayIndex])}>
-                        {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border border-destructive align-middle">{day}</TableCell>}
-                        <TableCell className="font-semibold border border-destructive">{cls.label}</TableCell>
+                        {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border-r border-destructive align-middle">{day}</TableCell>}
+                        <TableCell className="font-semibold border-r border-destructive">{cls.label}</TableCell>
                         {periods.slice(0,4).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
                           const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
-                            <TableCell key={`${period}-pre`} className={cn("border border-destructive p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                            <TableCell key={`${period}-pre`} className={cn("border-b border-r border-destructive p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                   <div>
@@ -796,7 +818,7 @@ export default function RoutinePage() {
                             </TableCell>
                           )
                         })}
-                        <TableCell className="border border-destructive p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs">
+                        <TableCell className="border-x border-destructive p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs">
                           <div className="[writing-mode:vertical-rl] rotate-180 whitespace-nowrap">বিরতি (৪০ মি.)</div>
                         </TableCell>
                         {periods.slice(4).map(period => {
@@ -805,7 +827,7 @@ export default function RoutinePage() {
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
                           const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
-                            <TableCell key={`${period}-post`} className={cn("border border-destructive p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                            <TableCell key={`${period}-post`} className={cn("border-b border-r border-destructive p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                    <div>
