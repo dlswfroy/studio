@@ -104,7 +104,7 @@ const classOptions = [
 ];
 
 const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
-const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম'];
+const periods = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ'];
 
 // Analysis Component
 function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: Routine[], staffList: Staff[], teacherColorMap: Map<string, string> }) {
@@ -188,7 +188,7 @@ function RoutineAnalysis({ routines, staffList, teacherColorMap }: { routines: R
         };
     });
     
-    const beforeBreakPeriods = ['১ম', '২য়', '৩য়', '৪র্থ'];
+    const beforeBreakPeriods = ['১ম', '২য়', '৩য়'];
 
     routines.forEach(routine => {
         const isBeforeBreak = beforeBreakPeriods.includes(routine.period);
@@ -436,13 +436,12 @@ export default function RoutinePage() {
   
   const periodTimes = useMemo(() => {
     return {
-        '১ম': { startTime: '10:30', endTime: '11:15' },
-        '২য়': { startTime: '11:15', endTime: '12:00' },
-        '৩য়': { startTime: '12:00', endTime: '12:40' },
-        '৪র্থ': { startTime: '12:40', endTime: '01:20' },
-        '৫ম': { startTime: '02:00', endTime: '02:45' },
-        '৬ষ্ঠ': { startTime: '02:45', endTime: '03:30' },
-        '৭ম': { startTime: '03:30', endTime: '04:10' },
+        '১ম': { startTime: '10:30', endTime: '11:20' },
+        '২য়': { startTime: '11:20', endTime: '12:10' },
+        '৩য়': { startTime: '12:10', endTime: '13:00' },
+        '৪র্থ': { startTime: '13:50', endTime: '14:40' },
+        '৫ম': { startTime: '14:40', endTime: '15:30' },
+        '৬ষ্ঠ': { startTime: '15:30', endTime: '16:20' },
     }
   }, []);
 
@@ -791,7 +790,7 @@ export default function RoutinePage() {
                   <TableRow>
                     <TableHead className="w-[100px] text-center border-r border-destructive font-bold align-middle">দিন</TableHead>
                     <TableHead className="w-[100px] text-center border-r border-destructive font-bold align-middle">শ্রেণি</TableHead>
-                    {periods.slice(0, 4).map(period => {
+                    {periods.slice(0, 3).map(period => {
                       const time = periodTimes[period as keyof typeof periodTimes];
                       return (
                         <TableHead key={period} className="text-center border-b border-destructive font-bold p-1 align-top">
@@ -802,9 +801,9 @@ export default function RoutinePage() {
                     })}
                     <TableHead className="text-center border-x border-destructive font-bold align-middle bg-muted/50 text-muted-foreground p-1">
                         <div>বিরতি</div>
-                        <div className="text-xs font-normal">({toBengaliNumerals('01:20')} - {toBengaliNumerals('02:00')})</div>
+                        <div className="text-xs font-normal">({toBengaliNumerals('13:00')} - {toBengaliNumerals('13:50')})</div>
                     </TableHead>
-                    {periods.slice(4).map(period => {
+                    {periods.slice(3).map(period => {
                       const time = periodTimes[period as keyof typeof periodTimes];
                       return (
                         <TableHead key={period} className="text-center border-b border-destructive font-bold p-1 align-top">
@@ -818,10 +817,10 @@ export default function RoutinePage() {
                 <TableBody>
                   {daysOfWeek.map((day, dayIndex) => (
                     classOptions.map((cls, classIndex) => (
-                      <TableRow key={`${day}-${cls.value}`} className={cn("border-b", dayBgColors[dayIndex])}>
+                      <TableRow key={`${day}-${cls.value}`} className={cn("border-b", dayBgColors[dayIndex], "border-destructive")}>
                         {classIndex === 0 && <TableCell rowSpan={classOptions.length} className="font-bold border-r border-destructive align-middle">{day}</TableCell>}
                         <TableCell className="font-semibold border-r border-destructive">{cls.label}</TableCell>
-                        {periods.slice(0,4).map(period => {
+                        {periods.slice(0,3).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
@@ -860,9 +859,9 @@ export default function RoutinePage() {
                           )
                         })}
                         <TableCell className="border-x border-destructive p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs">
-                          <div className="[writing-mode:vertical-rl] rotate-180 whitespace-nowrap">বিরতি (৪০ মি.)</div>
+                          <div className="[writing-mode:vertical-rl] rotate-180 whitespace-nowrap">বিরতি (৫০ মি.)</div>
                         </TableCell>
-                        {periods.slice(4).map(period => {
+                        {periods.slice(3).map(period => {
                           const entry = masterRoutineTable[day]?.[cls.value]?.[period];
                           const isConflict = entry && conflictIds.has(entry.id);
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
@@ -978,4 +977,3 @@ export default function RoutinePage() {
     </div>
   );
 }
-
