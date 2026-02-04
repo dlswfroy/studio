@@ -32,9 +32,9 @@ service cloud.firestore {
        allow write: if isAdmin();
     }
     
-    // Users can create and delete their own mapping (on login/logout), but only admins can modify others.
+    // Users can create, update, and delete their own mapping. Admins can update any mapping.
     match /user_mappings/{userId} {
-      allow read, create, delete: if request.auth.uid == userId;
+      allow read, write: if request.auth.uid == userId;
       allow update: if isAdmin();
     }
 
