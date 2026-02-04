@@ -63,6 +63,16 @@ import { defaultRoutine } from '@/lib/routine-data';
 import { getTeacherIdForSubject, allSubjects } from '@/lib/teacher-subject-mapping';
 
 
+// Helper function to convert English numerals to Bengali numerals
+const toBengaliNumerals = (numStr: string) => {
+  if (!numStr) return '';
+  const bengaliNumerals: { [key: string]: string } = {
+    '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯'
+  };
+  return numStr.replace(/[0-9]/g, (match) => bengaliNumerals[match]);
+};
+
+
 // Schema and Constants
 const routineSchema = z.object({
   classId: z.string().min(1, 'শ্রেণি নির্বাচন করুন'),
@@ -405,10 +415,10 @@ export default function RoutinePage() {
         '১ম': { startTime: '10:30', endTime: '11:15' },
         '২য়': { startTime: '11:15', endTime: '12:00' },
         '৩য়': { startTime: '12:00', endTime: '12:40' },
-        '৪র্থ': { startTime: '12:40', endTime: '13:20' },
-        '৫ম': { startTime: '14:00', endTime: '14:45' },
-        '৬ষ্ঠ': { startTime: '14:45', endTime: '15:30' },
-        '৭ম': { startTime: '15:30', endTime: '16:10' },
+        '৪র্থ': { startTime: '12:40', endTime: '01:20' },
+        '৫ম': { startTime: '02:00', endTime: '02:45' },
+        '৬ষ্ঠ': { startTime: '02:45', endTime: '03:30' },
+        '৭ম': { startTime: '03:30', endTime: '04:10' },
     }
   }, []);
 
@@ -508,6 +518,9 @@ export default function RoutinePage() {
   }, [routines]);
 
   const handleOpenDialog = (routine?: Routine | null, day?: string, period?: string, classId?: string) => {
+    const defaultStartTime = period ? periodTimes[period as keyof typeof periodTimes]?.startTime || '' : '';
+    const defaultEndTime = period ? periodTimes[period as keyof typeof periodTimes]?.endTime || '' : '';
+
     if (routine) {
         setEditingRoutine(routine);
         form.reset({
@@ -516,8 +529,8 @@ export default function RoutinePage() {
             period: routine.period,
             subject: routine.subject,
             teacherId: routine.teacherId,
-            startTime: routine.startTime,
-            endTime: routine.endTime,
+            startTime: routine.startTime || defaultStartTime,
+            endTime: routine.endTime || defaultEndTime,
             subject2: routine.subject2 || '',
             teacherId2: routine.teacherId2 || '',
         });
@@ -530,8 +543,8 @@ export default function RoutinePage() {
             period: period || '',
             subject: '',
             teacherId: '',
-            startTime: periodTimes[period || '']?.startTime || '',
-            endTime: periodTimes[period || '']?.endTime || '',
+            startTime: defaultStartTime,
+            endTime: defaultEndTime,
             subject2: '',
             teacherId2: '',
         });
@@ -716,24 +729,24 @@ export default function RoutinePage() {
                     <TableHead className="w-[100px] text-center border border-destructive font-bold align-middle">দিন</TableHead>
                     <TableHead className="w-[100px] text-center border border-destructive font-bold align-middle">শ্রেণি</TableHead>
                     {periods.slice(0, 4).map(period => {
-                      const time = periodTimes[period];
+                      const time = periodTimes[period as keyof typeof periodTimes];
                       return (
                         <TableHead key={period} className="text-center border border-destructive font-bold p-1 align-top">
                           <div>{period}</div>
-                          {time && <div className="text-xs font-normal text-muted-foreground">{`${time.startTime} - ${time.endTime}`}</div>}
+                          {time && <div className="text-xs font-normal text-muted-foreground">{`${toBengaliNumerals(time.startTime)} - ${toBengaliNumerals(time.endTime)}`}</div>}
                         </TableHead>
                       );
                     })}
                     <TableHead className="text-center border border-destructive font-bold align-middle bg-muted/50 text-muted-foreground p-1">
                         <div>বিরতি</div>
-                        <div className="text-xs font-normal">(০১:২০ - ০২:০০)</div>
+                        <div className="text-xs font-normal">({toBengaliNumerals('01:20')} - {toBengaliNumerals('02:00')})</div>
                     </TableHead>
                     {periods.slice(4).map(period => {
-                      const time = periodTimes[period];
+                      const time = periodTimes[period as keyof typeof periodTimes];
                       return (
                         <TableHead key={period} className="text-center border border-destructive font-bold p-1 align-top">
                           <div>{period}</div>
-                          {time && <div className="text-xs font-normal text-muted-foreground">{`${time.startTime} - ${time.endTime}`}</div>}
+                          {time && <div className="text-xs font-normal text-muted-foreground">{`${toBengaliNumerals(time.startTime)} - ${toBengaliNumerals(time.endTime)}`}</div>}
                         </TableHead>
                       );
                     })}
