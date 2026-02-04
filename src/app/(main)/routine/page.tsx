@@ -62,6 +62,8 @@ import { Form, FormField } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { defaultRoutine } from '@/lib/routine-data';
 import { getTeacherIdForSubject, allSubjects } from '@/lib/teacher-subject-mapping';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 // Helper function to convert English numerals to Bengali numerals
@@ -575,17 +577,24 @@ export default function RoutinePage() {
     setIsDialogOpen(true);
   };
   
-  const handleDelete = async (routineId: string) => {
+  const handleDelete = (routineId: string) => {
     if (!firestore) return;
-    try {
-        await deleteDoc(doc(firestore, 'routines', routineId));
+    const docRef = doc(firestore, 'routines', routineId);
+    deleteDoc(docRef)
+      .then(() => {
         toast({ title: "সফল", description: "রুটিন এন্ট্রি মুছে ফেলা হয়েছে।" });
-    } catch (e) {
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: docRef.path,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
         toast({ variant: 'destructive', title: "ব্যর্থ", description: "মুছে ফেলতে সমস্যা হয়েছে।" });
-    }
+      });
   };
 
-  const onSubmit = async (data: z.infer<typeof routineSchema>) => {
+  const onSubmit = (data: z.infer<typeof routineSchema>) => {
     if (!firestore) return;
     const teacher = staffList?.find(s => s.id === data.teacherId);
     if (!teacher) {
@@ -616,18 +625,39 @@ export default function RoutinePage() {
         teacherName2: teacher2 ? teacher2.name : '',
     };
 
-    try {
-        if (editingRoutine) {
-            const docRef = doc(firestore, 'routines', editingRoutine.id);
-            await updateDoc(docRef, routineData);
+    if (editingRoutine) {
+        const docRef = doc(firestore, 'routines', editingRoutine.id);
+        updateDoc(docRef, routineData)
+          .then(() => {
             toast({ title: "সফল", description: "রুটিন আপডেট করা হয়েছে।" });
-        } else {
-            await addDoc(collection(firestore, 'routines'), { ...routineData, createdAt: serverTimestamp() });
+            setIsDialogOpen(false);
+          })
+          .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: docRef.path,
+              operation: 'update',
+              requestResourceData: routineData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            toast({ variant: 'destructive', title: "ব্যর্থ", description: "তথ্য সেভ করতে সমস্যা হয়েছে।" });
+          });
+    } else {
+        const routinesCollection = collection(firestore, 'routines');
+        const routineDataWithTimestamp = { ...routineData, createdAt: serverTimestamp() };
+        addDoc(routinesCollection, routineDataWithTimestamp)
+          .then(() => {
             toast({ title: "সফল", description: "নতুন রুটিন এন্ট্রি যোগ করা হয়েছে।" });
-        }
-        setIsDialogOpen(false);
-    } catch (e) {
-        toast({ variant: 'destructive', title: "ব্যর্থ", description: "তথ্য সেভ করতে সমস্যা হয়েছে।" });
+            setIsDialogOpen(false);
+          })
+          .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: routinesCollection.path,
+              operation: 'create',
+              requestResourceData: routineDataWithTimestamp,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            toast({ variant: 'destructive', title: "ব্যর্থ", description: "তথ্য সেভ করতে সমস্যা হয়েছে।" });
+          });
     }
   };
 
@@ -641,12 +671,10 @@ export default function RoutinePage() {
     try {
         const batch = writeBatch(firestore);
         
-        // 1. Delete all existing routines
         const existingRoutinesQuery = query(collection(firestore, 'routines'));
         const existingRoutinesSnapshot = await getDocs(existingRoutinesQuery);
         existingRoutinesSnapshot.forEach(doc => batch.delete(doc.ref));
 
-        // 2. Add new routines from default data
         const teacherNameToIdMap = new Map(staffList.map(staff => [staff.name, staff.id]));
 
         defaultRoutine.forEach(entry => {
@@ -677,13 +705,26 @@ export default function RoutinePage() {
             }
         });
 
-        await batch.commit();
-        toast({ title: "সফল", description: "ডিফল্ট রুটিন সফলভাবে ডাটাবেসে সেট করা হয়েছে।" });
+        batch.commit()
+            .then(() => {
+                toast({ title: "সফল", description: "ডিফল্ট রুটিন সফলভাবে ডাটাবেসে সেট করা হয়েছে।" });
+            })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: '/routines', // A representative path
+                    operation: 'write', // Batch write
+                    requestResourceData: { note: "Batch write for default routine" },
+                });
+                errorEmitter.emit('permission-error', permissionError);
+                toast({ variant: 'destructive', title: "ব্যর্থ", description: "রুটিন তৈরি করতে সমস্যা হয়েছে।" });
+            })
+            .finally(() => {
+                setIsSeeding(false);
+            });
 
     } catch (e: any) {
-        console.error("Error generating default routine:", e);
-        toast({ variant: 'destructive', title: "ব্যর্থ", description: `রুটিন তৈরি করতে সমস্যা হয়েছে: ${e.message}` });
-    } finally {
+        console.error("Error reading existing routines for deletion:", e);
+        toast({ variant: 'destructive', title: "ব্যর্থ", description: `রুটিন তৈরির প্রস্তুতিতে সমস্যা হয়েছে: ${e.message}` });
         setIsSeeding(false);
     }
   };
@@ -937,3 +978,4 @@ export default function RoutinePage() {
     </div>
   );
 }
+
