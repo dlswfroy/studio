@@ -539,6 +539,47 @@ export default function AddStudentPage() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    // Dynamically import jspdf and jspdf-autotable to ensure they only run on the client
+    const { default: jsPDF } = await import('jspdf');
+    const { default: autoTable } = await import('jspdf-autotable');
+
+    const doc = new jsPDF();
+    
+    doc.text("Student List", 14, 16);
+
+    // Note: Bengali characters will not render correctly without embedding a compatible font.
+    // This requires a base64 encoded font file which cannot be added here.
+    // As a workaround, we are using the English data for the PDF.
+    const tableColumn = ["ID", "Roll", "Class", "Name (EN)", "Father's Name (EN)", "Mobile"];
+    const tableRows: (string | null | undefined)[][] = [];
+
+    filteredStudents.forEach(student => {
+      const studentData = [
+        student.id,
+        student.roll,
+        student.class,
+        student.name_en,
+        student.f_name_en,
+        student.mobile,
+      ];
+      tableRows.push(studentData);
+    });
+
+    autoTable(doc, {
+      head: [tableColumn],
+      body: tableRows,
+      startY: 20,
+    });
+    
+    doc.save(`student-list-${selectedClassFilter === 'all' ? 'all-classes' : 'class-'+selectedClassFilter}.pdf`);
+    
+    toast({
+      title: 'PDF ডাউনলোড হচ্ছে',
+      description: `শিক্ষার্থীদের তালিকা (ইংরেজি) ডাউনলোড করা হচ্ছে।`,
+    });
+  };
+
   const handleDownloadSample = () => {
       const headers = ['রোল', 'শ্রেণি', 'নাম (বাংলা)', 'নাম (ইংরেজি)', 'পিতার নাম (বাংলা)', 'পিতার নাম (ইংরেজি)', 'মাতার নাম (বাংলা)', 'মাতার নাম (ইংরেজি)', 'জন্ম তারিখ', 'জন্ম নিবন্ধন নম্বর', 'মোবাইল', 'শিক্ষার্থীর মোবাইল নম্বর', 'পিতার NID', 'মাতার NID', 'লিঙ্গ', 'ধর্ম', 'গ্রুপ', 'বর্তমান গ্রাম', 'বর্তমান ইউনিয়ন', 'বর্তমান ডাকঘর', 'বর্তমান উপজেলা', 'বর্তমান জেলা', 'স্থায়ী গ্রাম', 'স্থায়ী ইউনিয়ন', 'স্থায়ী ডাকঘর', 'স্থায়ী উপজেলা', 'স্থায়ী জেলা'];
       const ws = XLSX.utils.json_to_sheet([{}], { header: headers });
@@ -929,7 +970,9 @@ export default function AddStudentPage() {
                             <SelectItem value="10">দশম</SelectItem>
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" onClick={() => {}} disabled><Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড</Button>
+                    <Button variant="outline" onClick={handleDownloadPdf} disabled={!filteredStudents || filteredStudents.length === 0}>
+                        <Download className="mr-2 h-4 w-4"/> PDF ডাউনলোড
+                    </Button>
                      <Button variant="outline" asChild>
                         <label htmlFor="excel-upload" className="cursor-pointer">
                             <FileUp className="mr-2 h-4 w-4"/> Excel আপলোড
