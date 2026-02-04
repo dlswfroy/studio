@@ -1,9 +1,10 @@
+
 'use client';
 
 import { createContext, useContext, useState, ReactNode, useEffect, useMemo } from 'react';
 import { schoolConfig as initialSchoolConfig } from '@/lib/data';
 import type { SchoolConfig } from '@/lib/types';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -31,26 +32,29 @@ export function SchoolConfigProvider({ children }: { children: ReactNode }) {
     }, [firestoreConfig]);
 
 
-    const updateAndPersistConfig = async (newConfigData: Partial<SchoolConfig>): Promise<boolean> => {
+    const updateAndPersistConfig = (newConfigData: Partial<SchoolConfig>): Promise<boolean> => {
         if (!configDocRef) {
             toast({ variant: 'destructive', title: 'ত্রুটি', description: 'ডাটাবেজ সংযোগ স্থাপন করা যায়নি।' });
-            return false;
+            return Promise.resolve(false);
         };
         
-        try {
-            // Using a blocking setDoc here to wait for completion
-            await setDoc(configDocRef, newConfigData, { merge: true });
-            toast({
-                title: "সফল হয়েছে",
-                description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
+        return setDoc(configDocRef, newConfigData, { merge: true })
+            .then(() => {
+                toast({
+                    title: "সফল হয়েছে",
+                    description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
+                });
+                return true;
+            })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: configDocRef.path,
+                    operation: 'update',
+                    requestResourceData: newConfigData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+                return false;
             });
-            // The local state will be updated automatically by the useDoc hook listener
-            return true;
-        } catch (error) {
-            console.error('Could not save school config to Firestore', error);
-            toast({ variant: 'destructive', title: 'সেভ করা যায়নি', description: 'ফায়ারস্টোরে তথ্য সেভ করতে সমস্যা হয়েছে।' });
-            return false;
-        }
     };
     
     const contextValue = {

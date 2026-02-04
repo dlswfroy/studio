@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { signInAnonymously, onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, query, where, getDocs, doc, setDoc, writeBatch, getDoc } from 'firebase/firestore';
 
@@ -117,21 +117,35 @@ export default function LoginPage() {
         // Create mapping and session
         const batch = writeBatch(firestore);
         const mappingRef = doc(firestore, 'user_mappings', currentUser.uid);
-        batch.set(mappingRef, { staffId: staffDoc.id });
+        const mappingData = { staffId: staffDoc.id };
+        batch.set(mappingRef, mappingData);
 
         const sessionRef = doc(firestore, 'sessions', currentUser.uid);
-        batch.set(sessionRef, {
+        const sessionData = {
             userId: staffDoc.id,
             userName: staffData.name,
             userPhoto: staffData.photo,
             loginTime: new Date(),
             lastSeen: new Date(),
-        });
+        };
+        batch.set(sessionRef, sessionData);
         
-        await batch.commit();
-
-        toast({ title: 'লগইন সফল', description: `স্বাগতম, ${staffData.name}!` });
-        router.push('/dashboard');
+        batch.commit()
+            .then(() => {
+                toast({ title: 'লগইন সফল', description: `স্বাগতম, ${staffData.name}!` });
+                router.push('/dashboard');
+            })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: `user_mappings/${currentUser.uid}`,
+                    operation: 'write',
+                    requestResourceData: { mapping: mappingData, session: sessionData, note: "Batch write for staff login" },
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            })
+            .finally(() => {
+                setIsLoading(false);
+            });
 
     } catch (error: any) {
         console.error("Staff login error:", error);
@@ -162,28 +176,43 @@ export default function LoginPage() {
         if (systemConfig.adminId === data.adminId && systemConfig.adminPass === data.adminPass) {
              const batch = writeBatch(firestore);
              const mappingRef = doc(firestore, 'user_mappings', currentUser.uid);
-             batch.set(mappingRef, { role: 'admin' });
+             const mappingData = { role: 'admin' };
+             batch.set(mappingRef, mappingData);
 
              const sessionRef = doc(firestore, 'sessions', currentUser.uid);
-             batch.set(sessionRef, {
+             const sessionData = {
                 userId: 'admin',
                 userName: 'প্রধান অ্যাডমিন',
                 userPhoto: '',
                 loginTime: new Date(),
                 lastSeen: new Date(),
-            });
+            };
+            batch.set(sessionRef, sessionData);
             
-            await batch.commit();
-            
-            toast({ title: 'অ্যাডমিন লগইন সফল', description: 'অ্যাডমিন ড্যাশবোর্ডে স্বাগতম!' });
-            router.push('/dashboard');
+            batch.commit()
+                .then(() => {
+                    toast({ title: 'অ্যাডমিন লগইন সফল', description: 'অ্যাডমিন ড্যাশবোর্ডে স্বাগতম!' });
+                    router.push('/dashboard');
+                })
+                .catch((serverError) => {
+                    const permissionError = new FirestorePermissionError({
+                        path: `user_mappings/${currentUser.uid}`,
+                        operation: 'write',
+                        requestResourceData: { mapping: mappingData, session: sessionData, note: "Batch write for admin login" },
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                })
+                .finally(() => {
+                    setIsLoading(false);
+                });
+
         } else {
             toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'অ্যাডমিন আইডি বা পাসওয়ার্ড সঠিক নয়।' });
+            setIsLoading(false);
         }
     } catch(error: any) {
         console.error("Admin login error:", error);
         toast({ variant: 'destructive', title: 'ত্রুটি', description: error.message || 'একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।' });
-    } finally {
         setIsLoading(false);
     }
   };

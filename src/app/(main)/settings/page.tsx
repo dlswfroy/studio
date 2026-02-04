@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, writeBatch, setDoc, where, getDocs, limit, onSnapshot, type Timestamp } from 'firebase/firestore';
 import { format, formatDistanceToNow } from 'date-fns';
 import { bn } from 'date-fns/locale';
@@ -91,14 +91,7 @@ function InstitutionSettings() {
 
   const handleSave = async () => {
     setIsSaving(true);
-    const success = await setConfig(formData);
-    if (success) {
-        toast({
-          title: "সফল হয়েছে",
-          description: "প্রতিষ্ঠানের তথ্য সফলভাবে সেভ হয়েছে।",
-        });
-    }
-    // Error toast is handled within setConfig
+    await setConfig(formData);
     setIsSaving(false);
   }
   
@@ -170,21 +163,23 @@ function AdminControl() {
     }
   }, [systemConfig]);
 
-  const handleUpdateConfig = async (updateData: Partial<Omit<SystemConfig, 'id'>>) => {
+  const handleUpdateConfig = (updateData: Partial<Omit<SystemConfig, 'id'>>) => {
     if (!configRef) return;
-    try {
-      await setDoc(configRef, updateData, { merge: true });
-      toast({
-        title: "সফল হয়েছে",
-        description: "সিস্টেম কনফিগারেশন সফলভাবে আপডেট হয়েছে।",
-      });
-    } catch (e: any) {
-      toast({
-        variant: "destructive",
-        title: "আপডেট ব্যর্থ হয়েছে",
-        description: e.message || "একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।",
-      });
-    }
+    setDoc(configRef, updateData, { merge: true })
+        .then(() => {
+            toast({
+                title: "সফল হয়েছে",
+                description: "সিস্টেম কনফিগারেশন সফলভাবে আপডেট হয়েছে।",
+            });
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: configRef.path,
+                operation: 'update',
+                requestResourceData: updateData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
   };
 
   const handleLockChange = (checked: boolean) => {
@@ -266,33 +261,36 @@ function PermissionsTable() {
     }));
   };
 
-  const handleUpdate = async (staffId: string) => {
+  const handleUpdate = (staffId: string) => {
     if (!firestore) return;
     const staffMember = localStaffData.find(s => s.id === staffId);
     if (!staffMember) return;
 
     setIsSaving(true);
     const { name, permissions } = staffMember;
+    const docRef = doc(firestore, 'staff', staffId);
     
-    try {
-        const docRef = doc(firestore, 'staff', staffId);
-        await updateDoc(docRef, { permissions });
-        toast({
-            title: "আপডেট সফল হয়েছে",
-            description: `${name}-এর পারমিশন সফলভাবে আপডেট হয়েছে।`,
+    updateDoc(docRef, { permissions })
+        .then(() => {
+            toast({
+                title: "আপডেট সফল হয়েছে",
+                description: `${name}-এর পারমিশন সফলভাবে আপডেট হয়েছে।`,
+            });
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: docRef.path,
+                operation: 'update',
+                requestResourceData: { permissions },
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        })
+        .finally(() => {
+            setIsSaving(false);
         });
-    } catch(e: any) {
-        toast({
-            variant: "destructive",
-            title: "আপডেট ব্যর্থ হয়েছে",
-            description: e.message,
-        });
-    } finally {
-      setIsSaving(false);
-    }
   };
   
-  const handleSaveAll = async () => {
+  const handleSaveAll = () => {
     if (!firestore || localStaffData.length === 0) return;
     setIsSaving(true);
 
@@ -303,21 +301,24 @@ function PermissionsTable() {
       batch.update(docRef, { permissions: staff.permissions });
     });
 
-    try {
-      await batch.commit();
-      toast({
-        title: 'সফল হয়েছে',
-        description: 'সকল স্টাফের পারমিশন সফলভাবে সেভ করা হয়েছে।',
-      });
-    } catch(e: any) {
-      toast({
-        variant: "destructive",
-        title: "সেভ ব্যর্থ হয়েছে",
-        description: e.message,
-      });
-    } finally {
-      setIsSaving(false);
-    }
+    batch.commit()
+        .then(() => {
+            toast({
+                title: 'সফল হয়েছে',
+                description: 'সকল স্টাফের পারমিশন সফলভাবে সেভ করা হয়েছে।',
+            });
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: 'staff',
+                operation: 'write',
+                requestResourceData: { note: "Batch updating staff permissions" },
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        })
+        .finally(() => {
+            setIsSaving(false);
+        });
   }
 
   return (

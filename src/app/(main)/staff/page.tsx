@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { collection, serverTimestamp, deleteDoc, doc, query, orderBy, updateDoc, addDoc, where, getDocs, writeBatch, setDoc } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
@@ -177,7 +177,6 @@ export default function StaffPage() {
       }
       
       const docRef = doc(collection(firestore, 'staff'));
-
       const staffDataForDb = {
         ...data,
         id: docRef.id,
@@ -187,17 +186,25 @@ export default function StaffPage() {
         permissions: [] // Start with no permissions
       };
       
-      await setDoc(docRef, staffDataForDb);
+      setDoc(docRef, staffDataForDb)
+        .then(() => {
+            toast({
+                title: 'সফল হয়েছে',
+                description: `স্টাফ ${data.name} এর জন্য একটি নতুন লগইন অ্যাকাউন্ট তৈরি হয়েছে।`,
+            });
+            form.reset();
+            setPhotoPreview(null);
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: docRef.path,
+                operation: 'create',
+                requestResourceData: staffDataForDb,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
 
-      toast({
-        title: 'সফল হয়েছে',
-        description: `স্টাফ ${data.name} এর জন্য একটি নতুন লগইন অ্যাকাউন্ট তৈরি হয়েছে।`,
-      });
-      
-      form.reset();
-      setPhotoPreview(null);
-
-    } catch (error: any) {
+    } catch (error: any) { // This will catch errors from getDocs
        toast({
         variant: 'destructive',
         title: 'স্টাফ তৈরি করা যায়নি',
@@ -238,13 +245,24 @@ export default function StaffPage() {
         dataToUpdate.password = password;
       }
       
-      await updateDoc(staffDocRef, dataToUpdate);
-      toast({
-        title: 'সফল হয়েছে',
-        description: `স্টাফ ${data.name} এর তথ্য আপডেট হয়েছে।`,
-      });
-      setIsEditDialogOpen(false);
-      setEditingStaff(null);
+      updateDoc(staffDocRef, dataToUpdate)
+        .then(() => {
+            toast({
+                title: 'সফল হয়েছে',
+                description: `স্টাফ ${data.name} এর তথ্য আপডেট হয়েছে।`,
+            });
+            setIsEditDialogOpen(false);
+            setEditingStaff(null);
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: staffDocRef.path,
+                operation: 'update',
+                requestResourceData: dataToUpdate,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
+
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -270,13 +288,23 @@ export default function StaffPage() {
             batch.delete(doc.ref);
         });
 
-        await batch.commit();
+        batch.commit()
+            .then(() => {
+                toast({
+                    title: 'সফলভাবে মুছে ফেলা হয়েছে',
+                    description: `ডাটাবেজ থেকে ${staff.name}-এর তথ্য মুছে ফেলা হয়েছে।`,
+                    variant: 'destructive'
+                });
+            })
+            .catch((serverError) => {
+                 const permissionError = new FirestorePermissionError({
+                    path: 'staff',
+                    operation: 'delete',
+                    requestResourceData: { note: `Batch deleting staff and user_mappings for staff ID: ${staff.id}` },
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
 
-        toast({
-            title: 'সফলভাবে মুছে ফেলা হয়েছে',
-            description: `ডাটাবেজ থেকে ${staff.name}-এর তথ্য মুছে ফেলা হয়েছে।`,
-            variant: 'destructive'
-        });
      } catch(error: any) {
         toast({
             variant: 'destructive',
