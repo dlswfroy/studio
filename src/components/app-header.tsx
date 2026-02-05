@@ -74,13 +74,9 @@ export function AppHeader() {
 
   const handleLogout = async () => {
     if (session && firestore && auth) {
-      const uid = session.auth_uid; // Capture UID before sign-out
+      const uid = session.auth_uid; // Capture UID
       try {
-        // Signing out will trigger onAuthStateChanged in the UserSessionProvider,
-        // which will set the session to null and redirect to /login.
-        await signOut(auth);
-
-        // This cleanup can happen in the background after sign-out.
+        // FIRST: Delete Firestore documents that require authentication
         const batch = writeBatch(firestore);
         
         const mappingRef = doc(firestore, 'user_mappings', uid);
@@ -90,10 +86,21 @@ export function AppHeader() {
         batch.delete(sessionRef);
 
         await batch.commit();
+
+        // SECOND: Sign out from Firebase Auth
+        // This will trigger onAuthStateChanged in the UserSessionProvider,
+        // which will set the session to null and redirect to /login.
+        await signOut(auth);
         
       } catch (error) {
         console.error("Error during logout:", error);
-        // If something fails, ensure redirection anyway.
+        // If any part of the cleanup fails, still try to sign out to prevent being stuck.
+        try {
+          await signOut(auth);
+        } catch (signOutError) {
+          console.error("Failed to force sign out:", signOutError);
+        }
+        // Force redirect if not already on login page
         if (pathname !== '/login') {
             router.push('/login');
         }
