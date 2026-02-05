@@ -460,7 +460,7 @@ function DailyAbsenteeList() {
   const attendanceQuery = useMemoFirebase(() => (
     firestore && session ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null
   ), [firestore, session, today]);
-  const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(todaysAttendance);
+  const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
   useEffect(() => {
     if (!selectedClass) {
