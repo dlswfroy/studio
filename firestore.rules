@@ -34,8 +34,8 @@ service cloud.firestore {
     
     // A user can read/write their own mapping to log in and out. Admins can update any mapping.
     match /user_mappings/{userId} {
-      allow read, write: if request.auth.uid == userId;
-      allow update: if isAdmin();
+      allow read, update, delete: if request.auth.uid == userId;
+      allow create: if request.auth.uid == userId || isAdmin();
     }
 
     // A user can read/write their own session. An admin can read all sessions.
@@ -46,19 +46,31 @@ service cloud.firestore {
     
     // Core data collections are only readable/writable by staff or admins.
     match /students/{studentId} {
-      allow read, write: if isStaffOrAdmin();
+      allow get, write: if isStaffOrAdmin();
+    }
+    match /students {
+      allow list: if isStaffOrAdmin();
     }
 
     match /collections/{collectionId} {
-       allow read, write: if isStaffOrAdmin();
+       allow get, write: if isStaffOrAdmin();
+    }
+     match /collections {
+      allow list: if isStaffOrAdmin();
     }
     
     match /attendance/{attendanceId} {
-       allow read, write: if isStaffOrAdmin();
+       allow get, write: if isStaffOrAdmin();
+    }
+    match /attendance {
+      allow list: if isStaffOrAdmin();
     }
     
     match /results/{resultId} {
-       allow read, write: if isStaffOrAdmin();
+       allow get, write: if isStaffOrAdmin();
+    }
+    match /results {
+      allow list: if isStaffOrAdmin();
     }
 
     // Staff list is readable by any authenticated user for login purposes.
