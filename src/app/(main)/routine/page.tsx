@@ -491,7 +491,7 @@ export default function RoutinePage() {
         '৩য়': { startTime: '12:10', endTime: '13:00' },
         '৪র্থ': { startTime: '13:50', endTime: '14:40' },
         '৫ম': { startTime: '14:40', endTime: '15:30' },
-        '৬ষ্ঠ': { startTime: '15:30', endTime: '16:20' },
+        '৬ষ্ঠ': { startTime: '15:30', endTime: '16:10' },
     }
   }, []);
 
