@@ -959,7 +959,7 @@ export default function RoutinePage() {
         </CardContent>
       </Card>
       
-      {(!loadingRoutines && !loadingStaff && routines && staffList) && (
+      {session?.role === 'admin' && (!loadingRoutines && !loadingStaff && routines && staffList) && (
         <RoutineAnalysis routines={routines} staffList={staffList} teacherColorMap={teacherColorMap} />
       )}
 
