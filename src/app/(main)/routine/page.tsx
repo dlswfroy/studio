@@ -838,8 +838,8 @@ export default function RoutinePage() {
               <Table className='text-center border-collapse'>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[100px] text-center border-r border-destructive font-bold align-middle">দিন</TableHead>
-                    <TableHead className="w-[100px] text-center border-r border-destructive font-bold align-middle">শ্রেণি</TableHead>
+                    <TableHead className="text-center border-r border-destructive font-bold align-middle">দিন</TableHead>
+                    <TableHead className="text-center border-r border-destructive font-bold align-middle">শ্রেণি</TableHead>
                     {periods.slice(0, 3).map(period => {
                       const time = periodTimes[period as keyof typeof periodTimes];
                       return (
@@ -849,7 +849,7 @@ export default function RoutinePage() {
                         </TableHead>
                       );
                     })}
-                    <TableHead className="text-center border-x border-destructive font-bold align-middle bg-muted/50 text-muted-foreground p-1">
+                    <TableHead className="text-center border-x border-destructive font-bold align-middle bg-muted/50 text-muted-foreground p-1 w-12">
                         <div>বিরতি</div>
                         <div className="text-xs font-normal">({toBengaliNumerals('13:00')} - {toBengaliNumerals('13:50')})</div>
                     </TableHead>
@@ -876,7 +876,7 @@ export default function RoutinePage() {
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
                           const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
-                            <TableCell key={`${period}-pre`} className={cn("border-b border-r border-destructive p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                            <TableCell key={`${period}-pre`} className={cn("border-b border-r border-destructive p-1 align-top h-24 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                   <div>
@@ -908,7 +908,7 @@ export default function RoutinePage() {
                             </TableCell>
                           )
                         })}
-                        <TableCell className="border-x border-destructive p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs">
+                        <TableCell className="border-x border-destructive p-1 align-middle bg-muted/50 font-semibold text-muted-foreground text-xs w-12">
                           <div className="[writing-mode:vertical-rl] rotate-180 whitespace-nowrap">বিরতি (৫০ মি.)</div>
                         </TableCell>
                         {periods.slice(3).map(period => {
@@ -917,7 +917,7 @@ export default function RoutinePage() {
                           const teacher1Color = entry?.teacherId ? teacherColorMap.get(entry.teacherId) : undefined;
                           const teacher2Color = entry?.teacherId2 ? teacherColorMap.get(entry.teacherId2) : undefined;
                           return (
-                            <TableCell key={`${period}-post`} className={cn("border-b border-r border-destructive p-1 align-top h-24 w-32 group relative", isConflict && "bg-destructive/20 border-destructive")}>
+                            <TableCell key={`${period}-post`} className={cn("border-b border-r border-destructive p-1 align-top h-24 group relative", isConflict && "bg-destructive/20 border-destructive")}>
                               {entry ? (
                                 <div className='h-full w-full p-1'>
                                    <div>
