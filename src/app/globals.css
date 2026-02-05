@@ -32,7 +32,7 @@
     --chart-7: 262 82% 53%; /* purple */
     --chart-8: 24 90% 53%;  /* orange */
     --chart-9: 145 63% 40%; /* emerald */
-    --chart-10: 198 93% 48%;/* sky */
+    --chart-10: 198 93% 60%;/* sky */
     --radius: 0.75rem;
 
     --sidebar-background: 0 0% 100%;
@@ -97,6 +97,11 @@
   }
 
   @media print {
+    @page {
+      size: landscape; /* Set page orientation to landscape */
+      margin: 0.5in;
+    }
+
     body {
       background-color: white !important;
       -webkit-print-color-adjust: exact;
@@ -126,7 +131,7 @@
       top: 0;
       width: 100%;
       height: auto;
-      padding: 1rem; /* Add some padding for margins */
+      padding: 0;
       border: none !important;
       box-shadow: none !important;
     }
@@ -138,5 +143,13 @@
     .printable-routine-footer {
         display: none !important;
     }
+
+    /* Specific styles for the routine table to help it fit on one landscape page */
+     #printable-routine .text-3xl { font-size: 16pt !important; }
+     #printable-routine p { font-size: 9pt !important; }
+     #printable-routine table { font-size: 7pt !important; }
+     #printable-routine th, #printable-routine td { padding: 2px !important; }
+     #printable-routine .text-xs { font-size: 6pt !important; }
+     #printable-routine .h-24 { height: auto !important; }
   }
 }
