@@ -5,7 +5,7 @@ import { useAuth, useFirestore } from '@/firebase';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import type { UserSession, UserMapping, Staff } from '@/lib/types';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 
 interface UserSessionContextType {
     session: UserSession | null;
@@ -21,8 +21,6 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     const [isLoading, setIsLoading] = useState(true);
     const auth = useAuth();
     const firestore = useFirestore();
-    const router = useRouter();
-    const pathname = usePathname();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
@@ -30,10 +28,6 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
                 // No firebase user, not even anonymous.
                 setIsLoading(false);
                 setSession(null);
-                 // If not on login page, redirect.
-                if (pathname !== '/login') {
-                    router.push('/login');
-                }
                 return;
             }
 
@@ -82,18 +76,11 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
                     // No mapping found. User is not fully logged in.
                     setSession(null);
                     setIsLoading(false);
-                     // If on a protected page, redirect to login.
-                    if (pathname !== '/login') {
-                        router.push('/login');
-                    }
                 }
             }, (error) => {
                 console.error("Error listening to user mapping:", error);
                 setSession(null);
                 setIsLoading(false);
-                if (pathname !== '/login') {
-                    router.push('/login');
-                }
             });
 
             return () => unsubMapping();
@@ -101,7 +88,7 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
         });
 
         return () => unsubscribe();
-    }, [auth, firestore, pathname, router]);
+    }, [auth, firestore]);
 
     return (
         <UserSessionContext.Provider value={{ session, isLoading }}>

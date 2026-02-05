@@ -3,6 +3,8 @@
 import { AppHeader } from '@/components/app-header';
 import { useUserSession } from '@/context/user-session-context';
 import { Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 export default function MainLayout({
   children,
@@ -10,20 +12,20 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   const { session, isLoading } = useUserSession();
+  const router = useRouter();
 
-  if (isLoading) {
+  useEffect(() => {
+    // This effect handles redirection based on the session state.
+    if (!isLoading && !session) {
+      router.push('/login');
+    }
+  }, [isLoading, session, router]);
+
+
+  // While the session is loading or if there is no session (and redirection is in progress),
+  // show a loader. This prevents any child components from rendering and attempting to fetch data.
+  if (isLoading || !session) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  // The UserSessionProvider handles redirection. While it's redirecting,
-  // we'll show a loader to prevent rendering of children which could
-  // trigger unauthorized data fetches.
-  if (!session) {
-     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
       </div>
