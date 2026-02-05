@@ -23,8 +23,9 @@ import {
   LogOut,
   Loader2,
 } from 'lucide-react';
-import { useFirestore } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { signOut } from 'firebase/auth';
 
 
 import { useSchoolConfig } from '@/context/school-config-context';
@@ -66,31 +67,36 @@ const navItems = [
 export function AppHeader() {
   const { session, isLoading } = useUserSession();
   const firestore = useFirestore();
+  const auth = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const { config, loading: isConfigLoading } = useSchoolConfig();
 
   const handleLogout = async () => {
-    if (session && firestore) {
+    if (session && firestore && auth) {
+      const uid = session.auth_uid; // Capture UID before sign-out
       try {
+        // Signing out will trigger onAuthStateChanged in the UserSessionProvider,
+        // which will set the session to null and redirect to /login.
+        await signOut(auth);
+
+        // This cleanup can happen in the background after sign-out.
         const batch = writeBatch(firestore);
         
-        // Delete the user mapping
-        const mappingRef = doc(firestore, 'user_mappings', session.auth_uid);
+        const mappingRef = doc(firestore, 'user_mappings', uid);
         batch.delete(mappingRef);
 
-        // Delete the session document
-        const sessionRef = doc(firestore, 'sessions', session.auth_uid);
+        const sessionRef = doc(firestore, 'sessions', uid);
         batch.delete(sessionRef);
 
         await batch.commit();
         
       } catch (error) {
         console.error("Error during logout:", error);
-      } finally {
-        // The onAuthStateChanged listener in the provider will automatically
-        // clear the session state. We just need to redirect.
-        router.push('/login');
+        // If something fails, ensure redirection anyway.
+        if (pathname !== '/login') {
+            router.push('/login');
+        }
       }
     }
   };
