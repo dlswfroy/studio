@@ -129,8 +129,14 @@ export default function StudentsPage() {
   const [profileStudent, setProfileStudent] = useState<Student | null>(null);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
 
-  const studentsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'students'), orderBy('roll')) : null), [firestore, session]);
-  const { data: allStudents, loading: isLoading } = useCollection<Student>(studentsQuery);
+  const studentsQuery = useMemoFirebase(() => {
+    if (!firestore || !session) return null;
+    if (selectedClass === 'all') {
+      return query(collection(firestore, 'students'), orderBy('class'), orderBy('roll'));
+    }
+    return query(collection(firestore, 'students'), where('class', '==', selectedClass), orderBy('roll'));
+  }, [firestore, session, selectedClass]);
+  const { data: studentsData, loading: isLoading } = useCollection<Student>(studentsQuery);
   
   const collectionsQuery = useMemoFirebase(() => {
     if (!firestore || !session || selectedClass === 'all') return null;
@@ -152,18 +158,18 @@ export default function StudentsPage() {
 
 
   const filteredStudents = useMemo(() => {
-    if (!allStudents) return [];
+    if (!studentsData) return [];
+    if (!searchQuery) return studentsData;
     
-    return allStudents.filter(student => {
-      const classMatch = selectedClass === 'all' || student.class === selectedClass;
+    return studentsData.filter(student => {
       const searchMatch = !searchQuery || 
                            student.roll.toLowerCase().includes(searchQuery.toLowerCase()) || 
                            student.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            student.name_bn.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            student.mobile.toLowerCase().includes(searchQuery.toLowerCase());
-      return classMatch && searchMatch;
+      return searchMatch;
     });
-  }, [allStudents, selectedClass, searchQuery]);
+  }, [studentsData, searchQuery]);
 
   
   const [attendanceReport, setAttendanceReport] = useState<any[]>([]);
@@ -273,13 +279,13 @@ export default function StudentsPage() {
       });
       return;
     }
-    if (!allStudents) {
+    if (!studentsData) {
       toast({ variant: 'destructive', title: 'ডেটা লোড হয়নি', description: 'শিক্ষার্থীদের তথ্য এখনো লোড হচ্ছে। অনুগ্রহ করে কিছুক্ষণ অপেক্ষা করুন।'});
       return;
     }
 
     setIsSearchingProfile(true);
-    const foundStudent = allStudents.find(
+    const foundStudent = studentsData.find(
       (student) => student.class === profileSearchClass && student.roll === profileSearchRoll
     );
 
@@ -687,4 +693,3 @@ export default function StudentsPage() {
     </div>
   );
 }
-

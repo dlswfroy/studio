@@ -20,38 +20,36 @@ export default function DashboardPage() {
 
     const staffQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'staff') : null), [firestore, session]);
     const { data: staff, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+    
+    const today = useMemo(() => new Date(), []);
+    const startOfTodayISO = useMemo(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString(), [today]);
+    const startOfMonthISO = useMemo(() => new Date(today.getFullYear(), today.getMonth(), 1).toISOString(), [today]);
 
-    const collectionsQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'collections') : null), [firestore, session]);
-    const { data: collections, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
+    const monthlyCollectionsQuery = useMemoFirebase(() => (
+        firestore && session ? query(collection(firestore, 'collections'), where('date', '>=', startOfMonthISO)) : null
+    ), [firestore, session, startOfMonthISO]);
+    
+    const { data: monthlyCollections, loading: loadingCollections } = useCollection<Collection>(monthlyCollectionsQuery);
 
-    const today = format(new Date(), 'yyyy-MM-dd');
-    const attendanceQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'attendance'), where('date', '==', today)) : null), [firestore, session, today]);
+    const todayISOForAttendance = useMemo(() => format(today, 'yyyy-MM-dd'), [today]);
+    const attendanceQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'attendance'), where('date', '==', todayISOForAttendance)) : null), [firestore, session, todayISOForAttendance]);
     const { data: todaysAttendance, loading: loadingAttendance } = useCollection<Attendance>(attendanceQuery);
 
 
     const { todaysCollection, monthlyCollection } = useMemo(() => {
-        if (!collections) return { todaysCollection: 0, monthlyCollection: 0 };
+        if (!monthlyCollections) return { todaysCollection: 0, monthlyCollection: 0 };
         
-        const today = new Date();
-        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
-        const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1).toISOString();
-
-        let todaysCollection = 0;
-        let monthlyCollection = 0;
-
-        collections.forEach(col => {
-            const collectionDate = new Date(col.date);
-            if (collectionDate.toISOString() >= startOfToday) {
-                todaysCollection += col.total;
+        let todaysSum = 0;
+        const monthlySum = monthlyCollections.reduce((acc, col) => {
+            if (new Date(col.date).toISOString() >= startOfTodayISO) {
+                todaysSum += col.total;
             }
-            if (collectionDate.toISOString() >= startOfMonth) {
-                monthlyCollection += col.total;
-            }
-        });
+            return acc + col.total;
+        }, 0);
 
-        return { todaysCollection, monthlyCollection };
+        return { todaysCollection: todaysSum, monthlyCollection: monthlySum };
 
-    }, [collections]);
+    }, [monthlyCollections, startOfTodayISO]);
 
     const { chartData, totalPresent, totalAbsent, attendancePercentage } = useMemo(() => {
         const classNames: {[key: string]: string} = { '6': '৬ষ্ঠ', '7': '৭ম', '8': '৮ম', '9': '৯ম', '10': '১০ম' };
