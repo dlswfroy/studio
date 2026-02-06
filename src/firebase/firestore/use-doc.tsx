@@ -1,3 +1,4 @@
+
 'use client';
     
 import { useState, useEffect, useRef } from 'react';
@@ -48,12 +49,12 @@ export function useDoc<T = any>(
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
-  const { session } = useUserSession();
-  const sessionRef = useRef(session);
+  const { isLoggingOut } = useUserSession();
+  const isLoggingOutRef = useRef(isLoggingOut);
 
   useEffect(() => {
-    sessionRef.current = session;
-  }, [session]);
+    isLoggingOutRef.current = isLoggingOut;
+  }, [isLoggingOut]);
 
   useEffect(() => {
     if (!memoizedDocRef) {
@@ -78,8 +79,8 @@ export function useDoc<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // Use the sessionRef to get the *current* session state, avoiding stale closures.
-        if (error.code === 'permission-denied' && !sessionRef.current) {
+        // Use the ref to get the *current* logging out state, avoiding stale closures.
+        if (error.code === 'permission-denied' && isLoggingOutRef.current) {
           console.warn("Suppressed Firestore permission error during logout race condition.");
           setData(null);
           setError(null);

@@ -11,15 +11,15 @@ import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LogoutPage() {
-  const { session, isLoading: isSessionLoading } = useUserSession();
+  const { session, isLoading: isSessionLoading, initiateLogout } = useUserSession();
   const firestore = useFirestore();
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isProcessingLogout, setIsProcessingLogout] = useState(false);
 
   useEffect(() => {
-    if (isLoggingOut || isSessionLoading) {
+    if (isProcessingLogout || isSessionLoading) {
       return;
     }
 
@@ -30,13 +30,13 @@ export default function LogoutPage() {
     }
 
     const performLogout = async () => {
-      setIsLoggingOut(true);
-      
+      setIsProcessingLogout(true);
+      initiateLogout(); // Signal that logout is starting
+
       const uidToClear = session.auth_uid;
 
       try {
         // 1. Clean up our app's session documents in Firestore first.
-        // This requires the user to still be authenticated.
         const batch = writeBatch(firestore);
         const mappingRef = doc(firestore, 'user_mappings', uidToClear);
         const sessionRef = doc(firestore, 'sessions', uidToClear);
@@ -47,8 +47,6 @@ export default function LogoutPage() {
         await batch.commit();
 
         // 2. After Firestore cleanup, sign out from Firebase Auth.
-        // This will trigger onAuthStateChanged listeners, which will clear the
-        // session in the UserSessionProvider context.
         await signOut(auth);
 
         // 3. Finally, redirect to the login page.
@@ -64,7 +62,7 @@ export default function LogoutPage() {
         });
         // Even if cleanup fails, try to sign the user out and redirect.
         if (auth.currentUser) {
-          await signOut(auth);
+          await signOut(auth).catch(() => {}); // Attempt to sign out anyway
         }
         router.push('/');
       }
@@ -72,7 +70,7 @@ export default function LogoutPage() {
 
     performLogout();
 
-  }, [session, isSessionLoading, auth, firestore, router, toast, isLoggingOut]);
+  }, [session, isSessionLoading, auth, firestore, router, toast, isProcessingLogout, initiateLogout]);
 
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center gap-4">
