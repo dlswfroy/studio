@@ -35,33 +35,33 @@ service cloud.firestore {
     // --- Data Collection Rules ---
 
     match /students/{studentId} {
-        allow read: if isAuthenticated();
-        allow write: if isAdmin();
+        allow get, list: if isAuthenticated();
+        allow create, update, delete: if isAdmin();
     }
     
     match /collections/{collectionId} {
-        allow read: if isAuthenticated();
-        allow write: if isAuthenticated(); // Teachers and Admins can add fee collections
+        allow get, list: if isAuthenticated();
+        allow create, update, delete: if isAuthenticated();
     }
     
     match /attendance/{attendanceId} {
-        allow read: if isAuthenticated();
-        allow write: if isAuthenticated(); // Teachers and Admins need to take attendance
+        allow get, list: if isAuthenticated();
+        allow create, update, delete: if isAuthenticated();
     }
     
     match /results/{resultId} {
-        allow read: if isAuthenticated();
-        allow write: if isAuthenticated(); // Teachers and Admins need to input marks
+        allow get, list: if isAuthenticated();
+        allow create, update, delete: if isAuthenticated();
     }
     
     match /routines/{routineId} {
-        allow read: if isAuthenticated();
-        allow write: if isAdmin();
+        allow get, list: if isAuthenticated();
+        allow create, update, delete: if isAdmin();
     }
     
     match /holidays/{holidayId} {
-        allow read: if isAuthenticated();
-        allow write: if isAdmin();
+        allow get, list: if isAuthenticated();
+        allow create, update, delete: if isAdmin();
     }
   }
 }
