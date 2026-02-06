@@ -2,91 +2,10 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper functions to check user roles and permissions
-    function isStaffOrAdmin() {
-      return exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
-    }
-    
-    function isAdmin() {
-      let userMapping = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
-      return exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) && userMapping.data.role == 'admin';
-    }
-
-    function getStaffPermissions() {
-      let userMapping = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
-      // Ensure the mapping and staffId exist before proceeding
-      if (!exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) || !('staffId' in userMapping.data)) {
-        return [];
-      }
-      let staffId = userMapping.data.staffId;
-      let staffDoc = get(/databases/$(database)/documents/staff/$(staffId));
-      if (!staffDoc.exists()) {
-        return [];
-      }
-      return staffDoc.data.permissions;
-    }
-    
-    function hasPermission(permission) {
-      if (!isStaffOrAdmin()) {
-        return false;
-      }
-      // Admin has all permissions
-      if (isAdmin()) {
-        return true;
-      }
-      // Check for staff permissions
-      return permission in getStaffPermissions();
-    }
-
-    // Rules for each collection
-    match /user_mappings/{uid} {
-      // Allow a user to create their own mapping, or an admin to create it.
-      // Allow a user to delete their own mapping (on logout).
-      allow read, create, delete: if request.auth.uid == uid;
-      // Nobody can update a mapping; it should be deleted and recreated.
-      allow update: if false; 
-    }
-
-    match /configs/{docId} {
-      allow read: if isStaffOrAdmin();
-      // Only users with 'সেটিং' permission can write.
-      allow write: if hasPermission('সেটিং');
-    }
-
-    match /staff/{staffId} {
-      // Allow any authenticated user (including anonymous users trying to log in)
-      // to read the staff list to verify credentials.
-      allow read: if request.auth != null;
-      // Only admin can write to prevent self-permission-escalation.
-      allow write: if isAdmin();
-    }
-
-    match /students/{studentId} {
-      allow read: if hasPermission('শিক্ষার্থীর তথ্য') || hasPermission('নতুন শিক্ষার্থী যোগ');
-      allow write: if hasPermission('নতুন শিক্ষার্থী যোগ');
-    }
-
-    match /collections/{collectionId} {
-      allow read, write: if hasPermission('হিসাব');
-    }
-
-    match /attendance/{attendanceId} {
-      allow read, write: if hasPermission('ডিজিটাল হাজিরা');
-    }
-
-    match /results/{resultId} {
-      allow read, write: if hasPermission('ফলাফল');
-    }
-    
-    match /routines/{routineId} {
-      allow read: if isStaffOrAdmin();
-      allow write: if hasPermission('ক্লাস রুটিন');
-    }
-
-    match /holidays/{holidayId} {
-      allow read: if isStaffOrAdmin();
-      allow write: if hasPermission('ডিজিটাল হাজিরা');
+    match /{document=**} {
+      // Since the login system is removed, all reads and writes are allowed.
+      // This is not secure for a production application but is suitable for a no-login demo.
+      allow read, write: if true;
     }
   }
 }

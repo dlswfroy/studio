@@ -183,22 +183,6 @@
         "desig"
       ]
     },
-    "UserMapping": {
-        "title": "UserMapping",
-        "type": "object",
-        "description": "Maps an anonymous Firebase Auth UID to a staff document or admin role.",
-        "properties": {
-            "staffId": {
-                "type": "string",
-                "description": "The document ID of the staff member in the /staff collection."
-            },
-            "role": {
-                "type": "string",
-                "enum": ["admin"],
-                "description": "A special role, currently only 'admin'."
-            }
-        }
-    },
     "Collection": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Collection",
@@ -485,18 +469,8 @@
           },
           "description": "Stores class routine information."
         }
-      },
-      {
-        "path": "/user_mappings/{uid}",
-        "definition": {
-          "entityName": "UserMapping",
-          "schema": {
-            "$ref": "#/backend/entities/UserMapping"
-          },
-          "description": "Stores the mapping between a Firebase Auth UID and a staff member or admin role."
-        }
       }
     ],
-    "reasoning": "The Firestore structure is designed with top-level collections for each major entity to ensure clear separation of concerns and simplify security rules. Collections like `students`, `staff`, `collections` (for fees), `attendance`, `results`, `holidays`, `sessions`, `configs`, and `user_mappings` are all at the root level. This flat structure avoids complex nested queries and allows for straightforward, independent security rules for each data type, enhancing security and maintainability. For instance, student data access can be managed in `/students` without affecting rules for `/staff` or `/user_mappings`."
+    "reasoning": "The Firestore structure is designed with top-level collections for each major entity to ensure clear separation of concerns and simplify security rules. Collections like `students`, `staff`, `collections` (for fees), `attendance`, `results`, `holidays`, `sessions`, and `configs` are all at the root level. This flat structure avoids complex nested queries and allows for straightforward, independent security rules for each data type, enhancing security and maintainability. For instance, student data access can be managed in `/students` without affecting rules for `/staff`."
   }
 }
