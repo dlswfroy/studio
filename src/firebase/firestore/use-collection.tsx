@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Query,
   onSnapshot,
@@ -59,9 +59,14 @@ export function useCollection<T = any>(
   type StateDataType = ResultItemType[] | null;
 
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   const { session } = useUserSession();
+  const sessionRef = useRef(session);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   useEffect(() => {
     if (!memoizedTargetRefOrQuery) {
@@ -86,11 +91,8 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // If we get a permission-denied error but our app's session context is now null,
-        // it's very likely a race condition during logout. The listener is receiving an error
-        // because its permissions were just revoked. We can safely ignore this and let the
-        // component unmount or re-render with a null query.
-        if (error.code === 'permission-denied' && !session) {
+        // Use the sessionRef to get the *current* session state, avoiding stale closures.
+        if (error.code === 'permission-denied' && !sessionRef.current) {
           console.warn("Suppressed Firestore permission error during logout race condition.");
           setData(null);
           setError(null); // It's not a "real" error we need to display
@@ -117,7 +119,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery, session]);
+  }, [memoizedTargetRefOrQuery]);
   
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
