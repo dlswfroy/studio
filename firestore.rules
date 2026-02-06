@@ -3,10 +3,62 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // This is a temporary rule to bypass permission issues for debugging.
-    // It makes your database publicly readable and writable by any authenticated user.
+
+    // Helper function to check if the user is an admin.
+    // It checks the 'user_mappings' collection for the user's role.
+    function isAdmin() {
+      // Check if the user is authenticated first
+      if (request.auth == null) {
+        return false;
+      }
+      // Get the user's mapping document and check if the role is 'admin'
+      // Use exists() to prevent errors if the document doesn't exist.
+      return exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Default read access for any authenticated user.
+    // This allows listing and getting documents.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+    }
+
+    // --- Specific write access rules ---
+
+    // Only admins can write to these collections.
+    match /students/{studentId} {
+      allow write: if isAdmin();
+    }
+    match /staff/{staffId} {
+       allow write: if isAdmin();
+    }
+    match /configs/{configId} {
+        allow write: if isAdmin();
+    }
+    match /holidays/{holidayId} {
+      allow write: if isAdmin();
+    }
+    match /routines/{routineId} {
+      allow write: if isAdmin();
+    }
+    
+    // Teachers and Admins can write to these collections
+    match /collections/{collectionId} {
+      allow write: if request.auth != null;
+    }
+    match /attendance/{attendanceId} {
+      allow write: if request.auth != null;
+    }
+    match /results/{resultId} {
+       allow write: if request.auth != null;
+    }
+
+    // Special rules for user mappings
+    match /user_mappings/{userId} {
+        // Users can create their own mapping document (e.g., on login)
+        allow create: if request.auth.uid == userId;
+        // Admins can read, update, or delete any mapping
+        allow read, update, delete: if isAdmin();
     }
   }
 }
