@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -32,6 +33,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useSchoolConfig } from '@/context/school-config-context';
 import { Loader2 } from 'lucide-react';
 import type { Staff, SystemConfig } from '@/lib/types';
+import { setLoggingOut } from '@/context/user-session-context';
 
 const staffLoginSchema = z.object({
   userId: z.string().min(1, 'ইউজার আইডি আবশ্যক'),
@@ -131,6 +133,7 @@ export default function LoginPage() {
         
         batch.commit()
             .then(() => {
+                setLoggingOut(false);
                 toast({ title: 'লগইন সফল', description: `স্বাগতম, ${staffData.name}!` });
                 router.push('/dashboard');
             })
@@ -190,6 +193,7 @@ export default function LoginPage() {
             
             batch.commit()
                 .then(() => {
+                    setLoggingOut(false);
                     toast({ title: 'অ্যাডমিন লগইন সফল', description: 'অ্যাডমিন ড্যাশবোর্ডে স্বাগতম!' });
                     router.push('/dashboard');
                 })

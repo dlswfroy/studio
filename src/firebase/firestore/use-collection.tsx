@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useUserSession } from '@/context/user-session-context';
+import { useUserSession, isLoggingOutGlobal } from '@/context/user-session-context';
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -64,12 +64,6 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   const { isLoggingOut } = useUserSession();
 
-  // Use a ref to hold the latest value of isLoggingOut to check inside the async error callback
-  const isLoggingOutRef = useRef(isLoggingOut);
-  useEffect(() => {
-    isLoggingOutRef.current = isLoggingOut;
-  }, [isLoggingOut]);
-
   useEffect(() => {
     // If we are in the process of logging out, don't attempt to fetch data.
     if (isLoggingOut) {
@@ -102,9 +96,8 @@ export function useCollection<T = any>(
       },
       (error: FirestoreError) => {
         // A permission-denied error can still occur in a race condition.
-        // We check the ref for the latest value of isLoggingOut to suppress the error
-        // if it's happening during logout.
-        if (error.code === 'permission-denied' && isLoggingOutRef.current) {
+        // Check the global flag to suppress the error if it's happening during logout.
+        if (error.code === 'permission-denied' && isLoggingOutGlobal) {
           console.warn("Suppressed Firestore permission error during logout race condition.");
           setData(null);
           setError(null);
@@ -131,7 +124,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery, isLoggingOut]); // Keep isLoggingOut here to re-trigger effect on change
+  }, [memoizedTargetRefOrQuery, isLoggingOut]);
   
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
