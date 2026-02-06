@@ -20,6 +20,8 @@ import {
   Settings,
   ChevronDown,
   Loader2,
+  LogOut,
+  User as UserIcon,
 } from 'lucide-react';
 
 import { useSchoolConfig } from '@/context/school-config-context';
@@ -36,10 +38,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
+import { useUserSession } from '@/context/user-session-context';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 
-const navItems = [
+const allNavItems = [
   { href: '/dashboard', label: 'ড্যাসবোর্ড', icon: LayoutGrid },
   { href: '/students', label: 'শিক্ষার্থীর তথ্য', icon: GraduationCap },
   { href: '/add-student', label: 'নতুন শিক্ষার্থী যোগ', icon: UserPlus },
@@ -57,6 +63,14 @@ const navItems = [
 export function AppHeader() {
   const pathname = usePathname();
   const { config, loading: isConfigLoading } = useSchoolConfig();
+  const { session } = useUserSession();
+
+  const navItems = React.useMemo(() => {
+    if (!session) return [];
+    if (session.role === 'admin') return allNavItems;
+    // Filter nav items based on teacher permissions
+    return allNavItems.filter(item => session.permissions.includes(item.label));
+  }, [session]);
 
   const primaryNavItems = navItems.slice(0, 7);
   const secondaryNavItems = navItems.slice(7);
@@ -69,10 +83,26 @@ export function AppHeader() {
               <SheetTrigger asChild>
                 <Button variant="outline" size="icon" className="mr-4">
                   <Menu className="h-5 w-5" />
-                  <span className="sr-only">Open menu</span>
+                  <span className="sr-only">মেনু খুলুন</span>
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col pt-10">
+                 <SheetClose asChild>
+                    <Link href="/dashboard" className="mb-6 flex items-center gap-3">
+                      <Image
+                        src={config.logo}
+                        alt="School Logo"
+                        width={32}
+                        height={32}
+                        className="rounded-lg object-contain"
+                        data-ai-hint="school logo"
+                      />
+                      <span className="font-headline text-base font-bold text-primary">
+                        {config.name}
+                      </span>
+                    </Link>
+                  </SheetClose>
+
                 <nav className="grid gap-2 text-base font-medium mt-4">
                   {navItems.map((item) => (
                     <SheetClose asChild key={item.href}>
@@ -137,9 +167,40 @@ export function AppHeader() {
           </nav>
         
         <div className="ml-auto">
-          {/* User Menu removed as login system is disabled */}
+          {session && (
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="flex items-center gap-2">
+                        <Avatar className="h-8 w-8">
+                            <AvatarImage src={session.photo} alt={session.name} />
+                            <AvatarFallback>
+                                <UserIcon />
+                            </AvatarFallback>
+                        </Avatar>
+                        <span className="hidden md:inline">{session.name}</span>
+                        <ChevronDown className="ml-1 h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                     <DropdownMenuLabel>
+                        <p className="font-semibold">{session.name}</p>
+                        <p className="text-xs text-muted-foreground font-normal">{session.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক'}</p>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                        <Link href="/settings"><Settings className="mr-2"/> সেটিং</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                         <Link href="/logout"><LogOut className="mr-2"/> লগ আউট</Link>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
     </header>
   );
 }
+
+  

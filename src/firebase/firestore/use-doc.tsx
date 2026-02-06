@@ -1,4 +1,3 @@
-
 'use client';
     
 import { useState, useEffect, useRef } from 'react';
@@ -49,10 +48,10 @@ export function useDoc<T = any>(
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
-  const { session } = useUserSession();
+  const { session, isLoggingOut } = useUserSession();
 
   useEffect(() => {
-    if (!memoizedDocRef || !session) {
+    if (!memoizedDocRef || !session || isLoggingOut) {
       setData(null);
       setIsLoading(false);
       setError(null);
@@ -74,6 +73,14 @@ export function useDoc<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
+        // If we get an error while logging out, it's expected, so we can ignore it.
+        if (isLoggingOut) {
+            setData(null);
+            setIsLoading(false);
+            setError(null);
+            return;
+        }
+        
         const contextualError = new FirestorePermissionError({
           operation: 'get',
           path: memoizedDocRef.path,
@@ -88,7 +95,9 @@ export function useDoc<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedDocRef, session]);
+  }, [memoizedDocRef, session, isLoggingOut]);
 
   return { data, isLoading, error };
 }
+
+  

@@ -2,10 +2,59 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      // Since the login system is removed, all reads and writes are allowed.
-      // This is not secure for a production application but is suitable for a no-login demo.
-      allow read, write: if true;
+  
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function getUserRole() {
+      return get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+
+    // Allow login credential checks for anyone.
+    match /configs/main {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /staff/{staffId} {
+       allow read: if true;
+       allow write: if isAdmin();
+    }
+    
+    // User can create their own mapping upon login, and delete it upon logout.
+    match /user_mappings/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Teachers and Admins can read most data
+    match /(students|collections|attendance|results|holidays|routines)/{docId} {
+        allow read: if isAuthenticated();
+    }
+
+    // Write permissions
+    match /students/{studentId} {
+        allow write: if isAdmin();
+    }
+    match /collections/{collectionId} {
+        allow write: if isAuthenticated(); // Teachers can add fee collections
+    }
+    match /attendance/{attendanceId} {
+        allow write: if isAuthenticated(); // Teachers need to take attendance
+    }
+    match /results/{resultId} {
+        allow write: if isAuthenticated(); // Teachers need to input marks
+    }
+    match /routines/{routineId} {
+        allow write: if isAdmin();
+    }
+    match /holidays/{holidayId} {
+        allow write: if isAdmin();
     }
   }
 }
+
+  

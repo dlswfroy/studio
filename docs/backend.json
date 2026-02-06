@@ -1,5 +1,33 @@
 {
   "entities": {
+    "UserMapping": {
+      "title": "User Mapping",
+      "description": "Maps a Firebase Auth UID to a staff member or admin role.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Same as the Firebase Auth UID."
+        },
+        "staffId": {
+          "type": "string",
+          "description": "The ID of the staff member from the 'staff' collection. 'admin' for the admin user."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user.",
+          "enum": [
+            "admin",
+            "teacher"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "staffId",
+        "role"
+      ]
+    },
     "Student": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Student",
@@ -237,66 +265,162 @@
       "type": "object",
       "description": "Represents the marks for a single subject.",
       "properties": {
-          "written": { "type": "number" },
-          "mcq": { "type": "number" },
-          "practical": { "type": "number" },
-          "total": { "type": "number" },
-          "grade": { "type": "string" },
-          "point": { "type": "number" }
+        "written": {
+          "type": "number"
+        },
+        "mcq": {
+          "type": "number"
+        },
+        "practical": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "grade": {
+          "type": "string"
+        },
+        "point": {
+          "type": "number"
+        }
       },
-      "required": ["total", "grade", "point"]
+      "required": [
+        "total",
+        "grade",
+        "point"
+      ]
     },
     "Result": {
-        "title": "Result",
-        "type": "object",
-        "description": "Represents a student's result for a specific exam.",
-        "properties": {
-            "id": { "type": "string" },
-            "studentId": { "type": "string" },
-            "classId": { "type": "string" },
-            "roll": { "type": "string" },
-            "studentName": { "type": "string" },
-            "examType": { "type": "string" },
-            "group": { "type": "string", "enum": ["প্রযোজ্য নয়", "বিজ্ঞান", "মানবিক"] },
-            "subjects": {
-                "type": "object",
-                "additionalProperties": { "$ref": "#/backend/entities/Mark" }
-            },
-            "totalMarks": { "type": "number" },
-            "gpa": { "type": "number" },
-            "finalGrade": { "type": "string" },
-            "status": { "type": "string", "enum": ["পাস", "ফেল"] },
-            "meritPosition": { "type": ["number", "string"] }
+      "title": "Result",
+      "type": "object",
+      "description": "Represents a student's result for a specific exam.",
+      "properties": {
+        "id": {
+          "type": "string"
         },
-        "required": ["id", "studentId", "classId", "roll", "studentName", "examType", "group", "subjects"]
+        "studentId": {
+          "type": "string"
+        },
+        "classId": {
+          "type": "string"
+        },
+        "roll": {
+          "type": "string"
+        },
+        "studentName": {
+          "type": "string"
+        },
+        "examType": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "প্রযোজ্য নয়",
+            "বিজ্ঞান",
+            "মানবিক"
+          ]
+        },
+        "subjects": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/backend/entities/Mark"
+          }
+        },
+        "totalMarks": {
+          "type": "number"
+        },
+        "gpa": {
+          "type": "number"
+        },
+        "finalGrade": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "পাস",
+            "ফেল"
+          ]
+        },
+        "meritPosition": {
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "classId",
+        "roll",
+        "studentName",
+        "examType",
+        "group",
+        "subjects"
+      ]
     },
     "Attendance": {
       "title": "Attendance",
       "type": "object",
       "description": "Stores daily attendance for a class.",
       "properties": {
-          "id": { "type": "string" },
-          "date": { "type": "string", "format": "date" },
-          "classId": { "type": "string" },
-          "studentStatus": {
-              "type": "object",
-              "additionalProperties": { "type": "string", "enum": ["present", "absent"] }
-          },
-          "takenById": { "type": "string" },
-          "takenByName": { "type": "string" }
+        "id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "classId": {
+          "type": "string"
+        },
+        "studentStatus": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "present",
+              "absent"
+            ]
+          }
+        },
+        "takenById": {
+          "type": "string"
+        },
+        "takenByName": {
+          "type": "string"
+        }
       },
-      "required": ["id", "date", "classId", "studentStatus"]
+      "required": [
+        "id",
+        "date",
+        "classId",
+        "studentStatus"
+      ]
     },
     "Holiday": {
       "title": "Holiday",
       "type": "object",
       "description": "Stores a single holiday record.",
       "properties": {
-          "id": { "type": "string" },
-          "date": { "type": "string", "format": "date" },
-          "reason": { "type": "string" }
+        "id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "reason": {
+          "type": "string"
+        }
       },
-      "required": ["id", "date", "reason"]
+      "required": [
+        "id",
+        "date",
+        "reason"
+      ]
     },
     "Config": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -404,6 +528,11 @@
       ]
     }
   },
+  "auth": {
+    "providers": [
+      "anonymous"
+    ]
+  },
   "firestore": {
     "structure": [
       {
@@ -485,8 +614,19 @@
           },
           "description": "Stores class routine information."
         }
+      },
+      {
+        "path": "/user_mappings/{userId}",
+        "definition": {
+          "entityName": "UserMapping",
+          "schema": {
+            "$ref": "#/backend/entities/UserMapping"
+          },
+          "description": "Stores mappings from Firebase Auth UIDs to internal user roles and IDs."
+        }
       }
     ],
     "reasoning": "The Firestore structure is designed with top-level collections for each major entity to ensure clear separation of concerns and simplify security rules. Collections like `students`, `staff`, `collections` (for fees), `attendance`, `results`, `holidays`, `sessions`, and `configs` are all at the root level. This flat structure avoids complex nested queries and allows for straightforward, independent security rules for each data type, enhancing security and maintainability. For instance, student data access can be managed in `/students` without affecting rules for `/staff`."
   }
 }
+  

@@ -61,10 +61,10 @@ export function useCollection<T = any>(
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
-  const { session } = useUserSession();
+  const { session, isLoggingOut } = useUserSession();
 
   useEffect(() => {
-    if (!memoizedTargetRefOrQuery || !session) {
+    if (!memoizedTargetRefOrQuery || !session || isLoggingOut) {
       setData(null);
       setIsLoading(false);
       setError(null);
@@ -86,6 +86,14 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
+        // If we get an error while logging out, it's expected, so we can ignore it.
+        if (isLoggingOut) {
+            setData(null);
+            setIsLoading(false);
+            setError(null);
+            return;
+        }
+
         const path: string =
           memoizedTargetRefOrQuery.type === 'collection'
             ? (memoizedTargetRefOrQuery as CollectionReference).path
@@ -105,10 +113,12 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery, session]);
+  }, [memoizedTargetRefOrQuery, session, isLoggingOut]);
   
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
   }
   return { data, isLoading, error };
 }
+
+  
