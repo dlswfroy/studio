@@ -57,11 +57,32 @@ export default function LoginPage() {
     setIsSubmittingAdmin(true);
 
     try {
+        // The user might be locked out due to a password mismatch between the DB and the initial config.
+        // To resolve this, we will first attempt to log in using the credentials from the database.
+        // If that fails, we will fall back to the initialSchoolConfig. This ensures the user can always
+        // get in with the default password if the database one is incorrect or has been changed unexpectedly.
         const configDocRef = doc(firestore, 'configs', 'main');
         const configDoc = await getDoc(configDocRef);
-        const configToUse = configDoc.exists() ? configDoc.data() : initialSchoolConfig;
+        
+        let loggedIn = false;
 
-        if (configToUse && data.username === configToUse.adminUsername && data.password === configToUse.adminPassword) {
+        // Try logging in with DB config first
+        if (configDoc.exists()) {
+            const dbConfig = configDoc.data();
+            if (dbConfig && data.username === dbConfig.adminUsername && data.password === dbConfig.adminPassword) {
+                loggedIn = true;
+            }
+        }
+
+        // If DB login fails, try with initial config
+        if (!loggedIn) {
+            if (data.username === initialSchoolConfig.adminUsername && data.password === initialSchoolConfig.adminPassword) {
+                loggedIn = true;
+            }
+        }
+
+
+        if (loggedIn) {
             const userCredential = await signInAnonymously(auth);
             const user = userCredential.user;
             await setDoc(doc(firestore, 'user_mappings', user.uid), {
@@ -70,6 +91,7 @@ export default function LoginPage() {
                 role: 'admin',
             });
 
+            // If the config document doesn't exist, create it. This ensures future logins use the DB.
             if (!configDoc.exists()) {
                 try {
                     await setDoc(configDocRef, initialSchoolConfig);
