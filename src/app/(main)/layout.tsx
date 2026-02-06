@@ -22,8 +22,9 @@ export default function MainLayout({
   }, [isLoading, session, router]);
 
 
-  // While the session is loading or if there is no session (and redirection is in progress),
-  // show a loader. This prevents any child components from rendering and attempting to fetch data.
+  // While the session is loading or if there is no session (which will trigger a redirect),
+  // show a loader. This prevents any child components from rendering and attempting to fetch data
+  // before the session state is definitively resolved.
   if (isLoading || !session) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
