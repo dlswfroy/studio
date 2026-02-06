@@ -23,6 +23,8 @@ import { signInAnonymously } from 'firebase/auth';
 import { Loader2 } from 'lucide-react';
 import { useSchoolConfig } from '@/context/school-config-context';
 import Image from 'next/image';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 
 const loginSchema = z.object({
   username: z.string().min(1, 'ইউজারনেম আবশ্যক'),
@@ -35,25 +37,29 @@ export default function LoginPage() {
   const { toast } = useToast();
   const router = useRouter();
   const { config, loading: configLoading } = useSchoolConfig();
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmittingAdmin, setIsSubmittingAdmin] = useState(false);
+  const [isSubmittingTeacher, setIsSubmittingTeacher] = useState(false);
   const auth = useAuth();
   const firestore = useFirestore();
 
-  const form = useForm<LoginFormValues>({
+  const adminForm = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { username: '', password: '' },
   });
 
-  const onSubmit = async (data: LoginFormValues) => {
-    setIsLoading(true);
+  const teacherForm = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { username: '', password: '' },
+  });
+
+  const handleAdminLogin = async (data: LoginFormValues) => {
+    setIsSubmittingAdmin(true);
 
     try {
-        // Directly fetch the latest config for admin credential verification
         const configDocRef = doc(firestore, 'configs', 'main');
         const configDoc = await getDoc(configDocRef);
         const liveConfig = configDoc.exists() ? configDoc.data() : null;
 
-        // Step 1: Check for Admin
         if (liveConfig && data.username === liveConfig.adminUsername && data.password === liveConfig.adminPassword) {
             const userCredential = await signInAnonymously(auth);
             const user = userCredential.user;
@@ -66,8 +72,21 @@ export default function LoginPage() {
             router.push('/dashboard');
             return;
         }
+        
+        toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'অ্যাডমিন ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়।' });
 
-        // Step 2: Check for Staff
+    } catch (error: any) {
+        console.error('Admin login error:', error);
+        toast({ variant: 'destructive', title: 'একটি সমস্যা হয়েছে', description: error.message });
+    } finally {
+        setIsSubmittingAdmin(false);
+    }
+  };
+
+  const handleTeacherLogin = async (data: LoginFormValues) => {
+    setIsSubmittingTeacher(true);
+
+     try {
         const staffQuery = query(
             collection(firestore, 'staff'),
             where('username', '==', data.username),
@@ -81,7 +100,7 @@ export default function LoginPage() {
 
             if (!staffData.isVerified) {
                 toast({ variant: 'destructive', title: 'অ্যাকাউন্ট ভেরিফাই করা হয়নি', description: 'আপনার অ্যাকাউন্টটি এখনও ভেরিফাই করা হয়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।' });
-                setIsLoading(false);
+                setIsSubmittingTeacher(false);
                 return;
             }
 
@@ -97,16 +116,16 @@ export default function LoginPage() {
             return;
         }
         
-        // Step 3: No match found
         toast({ variant: 'destructive', title: 'লগইন ব্যর্থ', description: 'ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়।' });
 
     } catch (error: any) {
-        console.error('Login error:', error);
+        console.error('Teacher login error:', error);
         toast({ variant: 'destructive', title: 'একটি সমস্যা হয়েছে', description: error.message });
     } finally {
-        setIsLoading(false);
+        setIsSubmittingTeacher(false);
     }
   };
+
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -123,43 +142,87 @@ export default function LoginPage() {
                     />
                  }
                 <CardTitle className="mt-4 font-headline text-2xl">{config.name}</CardTitle>
-                <CardDescription>আপনার ইউজারনেম ও পাসওয়ার্ড দিয়ে লগইন করুন</CardDescription>
+                <CardDescription>আপনার পরিচয় অনুযায়ী লগইন করুন</CardDescription>
             </CardHeader>
             <CardContent>
-                <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                    <FormField
-                    control={form.control}
-                    name="username"
-                    render={({ field }) => (
-                        <FormItem>
-                        <Label htmlFor="username">ইউজারনেম</Label>
-                        <FormControl>
-                            <Input id="username" placeholder="আপনার ইউজারনেম" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                        <FormItem>
-                        <Label htmlFor="password">পাসওয়ার্ড</Label>
-                        <FormControl>
-                            <Input id="password" type="password" placeholder="আপনার পাসওয়ার্ড" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <Button type="submit" className="w-full" disabled={isLoading || configLoading}>
-                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                     লগইন করুন
-                    </Button>
-                </form>
-                </Form>
+                <Tabs defaultValue="teacher" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="teacher">শিক্ষক লগইন</TabsTrigger>
+                        <TabsTrigger value="admin">অ্যাডমিন লগইন</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="teacher">
+                        <Form {...teacherForm}>
+                        <form onSubmit={teacherForm.handleSubmit(handleTeacherLogin)} className="space-y-4 pt-4">
+                            <FormField
+                            control={teacherForm.control}
+                            name="username"
+                            render={({ field }) => (
+                                <FormItem>
+                                <Label htmlFor="teacher-username">ইউজারনেম</Label>
+                                <FormControl>
+                                    <Input id="teacher-username" placeholder="আপনার ইউজারনেম" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <FormField
+                            control={teacherForm.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem>
+                                <Label htmlFor="teacher-password">পাসওয়ার্ড</Label>
+                                <FormControl>
+                                    <Input id="teacher-password" type="password" placeholder="আপনার পাসওয়ার্ড" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <Button type="submit" className="w-full" disabled={isSubmittingTeacher || configLoading}>
+                            {isSubmittingTeacher && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            লগইন করুন
+                            </Button>
+                        </form>
+                        </Form>
+                    </TabsContent>
+                    <TabsContent value="admin">
+                         <Form {...adminForm}>
+                        <form onSubmit={adminForm.handleSubmit(handleAdminLogin)} className="space-y-4 pt-4">
+                            <FormField
+                            control={adminForm.control}
+                            name="username"
+                            render={({ field }) => (
+                                <FormItem>
+                                <Label htmlFor="admin-username">অ্যাডমিন ইউজারনেম</Label>
+                                <FormControl>
+                                    <Input id="admin-username" placeholder="অ্যাডমিন ইউজারনেম" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <FormField
+                            control={adminForm.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem>
+                                <Label htmlFor="admin-password">অ্যাডমিন পাসওয়ার্ড</Label>
+                                <FormControl>
+                                    <Input id="admin-password" type="password" placeholder="অ্যাডমিন পাসওয়ার্ড" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <Button type="submit" className="w-full" disabled={isSubmittingAdmin || configLoading}>
+                            {isSubmittingAdmin && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            অ্যাডমিন হিসাবে লগইন করুন
+                            </Button>
+                        </form>
+                        </Form>
+                    </TabsContent>
+                </Tabs>
             </CardContent>
         </Card>
     </div>
