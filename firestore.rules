@@ -2,73 +2,69 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // --- Helper Functions ---
+
+    // This function checks if the user is authenticated.
     function isAuthenticated() {
       return request.auth != null;
     }
-    
-    // Safely get the user's role from the user_mappings collection.
-    // Returns the role string or null if not found or on error.
-    function getUserRole() {
-      let userMappingDoc = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
-      if (userMappingDoc.data != null && userMappingDoc.data.role != null) {
-        return userMappingDoc.data.role;
-      }
-      return null;
-    }
-    
-    // Check if the current user has the 'admin' role.
+
+    // This function checks if the authenticated user has the 'admin' role.
+    // It safely checks if the user_mappings document exists before accessing its data.
     function isAdmin() {
-      return isAuthenticated() && getUserRole() == 'admin';
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Global Rules ---
+    // --- AUTHENTICATION SUPPORT RULES ---
+    // These are needed for the login system to work correctly.
 
-    // Config is readable by anyone for login, writable only by admin
+    // Allow anyone to read the school config and staff list for the login page.
+    // Only admins can change them.
     match /configs/{configId} {
       allow read: if true;
       allow write: if isAdmin();
     }
-
-    // Staff list is readable by anyone to check credentials for login. Writable by admin.
     match /staff/{staffId} {
        allow read: if true;
        allow write: if isAdmin();
     }
-    
-    // Users can manage their own mapping document.
+
+    // A user can create and update their own user_mappings document upon login/logout.
+    // This is essential for the role-based system to work.
     match /user_mappings/{userId} {
       allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
 
-    // --- Data Collection Rules ---
+
+    // --- APPLICATION DATA RULES ---
+    // All authenticated users (admin or teacher) can read data.
 
     match /students/{studentId} {
-        allow read: if isAuthenticated();
-        allow write: if isAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
-    
+
     match /collections/{collectionId} {
-        allow read, write: if isAuthenticated();
+      allow read, write: if isAuthenticated();
     }
-    
+
     match /attendance/{attendanceId} {
-        allow read, write: if isAuthenticated();
+      allow read, write: if isAuthenticated();
     }
-    
+
     match /results/{resultId} {
-        allow read, write: if isAuthenticated();
+      allow read, write: if isAuthenticated();
     }
-    
+
     match /routines/{routineId} {
-        allow read: if isAuthenticated();
-        allow write: if isAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
-    
+
     match /holidays/{holidayId} {
-        allow read: if isAuthenticated();
-        allow write: if isAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
     }
   }
 }
