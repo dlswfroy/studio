@@ -15,11 +15,6 @@ interface UserSessionContextType {
     initiateLogout: () => void;
 }
 
-export let isLoggingOutGlobal = false;
-export function setLoggingOut(status: boolean) {
-    isLoggingOutGlobal = status;
-}
-
 const UserSessionContext = createContext<UserSessionContextType | undefined>(undefined);
 
 const allPermissions = [ 'ড্যাসবোর্ড', 'শিক্ষার্থীর তথ্য', 'নতুন শিক্ষার্থী যোগ', 'ডিজিটাল হাজিরা', 'ক্লাস রুটিন', 'শিক্ষক ও কর্মচারী', 'হিসাব', 'ফলাফল', 'আইডি কার্ড তৈরি', 'মেসেজ', 'রিপোর্ট', 'সেটিং' ];
@@ -32,7 +27,6 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
 
     const initiateLogout = useCallback(() => {
-        setLoggingOut(true);
         setIsLoggingOut(true);
     }, []);
 
@@ -83,7 +77,6 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
                     setSession(newSession);
                     if (newSession) {
                         setIsLoggingOut(false);
-                        setLoggingOut(false); // Also reset global flag on new session
                     }
                 } else {
                     setSession(null);
