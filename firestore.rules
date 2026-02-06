@@ -3,47 +3,56 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // --- Helper Functions ---
+    function isAuth() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return request.auth != null &&
+      return isAuth() &&
              exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- AUTH SUPPORT ---
+    // --- Global Read Access for Authenticated Users ---
+    // Any authenticated user can read from any collection. This simplifies things greatly.
+    match /{document=**} {
+        allow read: if isAuth();
+    }
+
+    // --- Specific Write Rules ---
+
+    // Admins can write to these collections
+    match /students/{studentId} {
+      allow write: if isAdmin();
+    }
+    match /staff/{staffId} {
+      allow write: if isAdmin();
+    }
+    match /routines/{routineId} {
+      allow write: if isAdmin();
+    }
+    match /holidays/{holidayId} {
+      allow write: if isAdmin();
+    }
     match /configs/{configId} {
-      allow read: if true;
       allow write: if isAdmin();
     }
+
+    // Any authenticated user can write to these collections
+    match /collections/{collectionId} {
+      allow write: if isAuth();
+    }
+    match /attendance/{attendanceId} {
+      allow write: if isAuth();
+    }
+    match /results/{resultId} {
+      allow write: if isAuth();
+    }
+
+    // User can only write to their own mapping
     match /user_mappings/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    // --- DATA COLLECTIONS ---
-
-    match /students/{docId} {
-      allow get, list: if request.auth != null;
-      allow write: if isAdmin();
-    }
-    match /staff/{docId} {
-      allow get, list: if request.auth != null;
-      allow write: if isAdmin();
-    }
-    match /routines/{docId} {
-      allow get, list: if request.auth != null;
-      allow write: if isAdmin();
-    }
-    match /holidays/{docId} {
-      allow get, list: if request.auth != null;
-      allow write: if isAdmin();
-    }
-    match /collections/{docId} {
-      allow get, list, write: if request.auth != null;
-    }
-    match /attendance/{docId} {
-      allow get, list, write: if request.auth != null;
-    }
-    match /results/{docId} {
-      allow get, list, write: if request.auth != null;
+      allow write: if isAuth() && request.auth.uid == userId;
     }
   }
 }
