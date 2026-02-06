@@ -65,14 +65,6 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   const { session } = useUserSession();
 
-  // Create a ref to hold the session object. This allows us to access the latest
-  // session value inside the onSnapshot closure without re-subscribing.
-  const sessionRef = useRef(session);
-  useEffect(() => {
-    sessionRef.current = session;
-  }, [session]);
-
-
   useEffect(() => {
     if (!memoizedTargetRefOrQuery || !session) {
       setData(null);
@@ -98,8 +90,7 @@ export function useCollection<T = any>(
       (error: FirestoreError) => {
         // This is the race condition guard.
         // If a permission error occurs, we check if it happened during a logout process.
-        // We check EITHER the global logout flag OR if the session has just become null.
-        if (error.code === 'permission-denied' && (isLogoutInProgress() || !sessionRef.current)) {
+        if (error.code === 'permission-denied' && isLogoutInProgress()) {
           console.warn("Suppressed Firestore permission error during logout race condition.");
           setData(null);
           setError(null);
