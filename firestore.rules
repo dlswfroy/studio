@@ -16,72 +16,49 @@ service cloud.firestore {
     }
 
     // --- AUTH SUPPORT ---
+    // Config can be read by anyone to get school name/logo on login page
     match /configs/{configId} {
-      allow get: if true;
-      allow list: if true;
+      allow read: if true;
       allow write: if isAdmin();
     }
-    match /staff/{staffId} {
-       allow get: if true;
-       allow list: if true;
-       allow write: if isAdmin();
-    }
+    // Users can only manage their own mapping document
     match /user_mappings/{userId} {
       allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
 
-    // --- STUDENTS ---
+    // --- MAIN DATA COLLECTIONS ---
+    // Any authenticated user (admin/teacher) can read data. Only admin can write.
+    match /staff/{staffId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
     match /students/{studentId} {
-      allow get: if isAuthenticated();
+      allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
-     match /students {
-      allow list: if isAuthenticated();
-    }
 
-    // --- COLLECTIONS (Fees) ---
-    match /collections/{collectionId} {
-      allow get: if isAuthenticated();
-      allow write: if isAuthenticated();
-    }
-    match /collections {
-      allow list: if request.auth != null;
-    }
-
-    // --- ATTENDANCE ---
-    match /attendance/{attendanceId} {
-      allow get: if isAuthenticated();
-      allow write: if isAuthenticated();
-    }
-     match /attendance {
-      allow list: if isAuthenticated();
-    }
-
-    // --- RESULTS ---
-    match /results/{resultId} {
-      allow get: if isAuthenticated();
-      allow write: if isAuthenticated();
-    }
-    match /results {
-      allow list: if isAuthenticated();
-    }
-
-    // --- ROUTINES ---
     match /routines/{routineId} {
-      allow get: if isAuthenticated();
+      allow read: if isAuthenticated();
       allow write: if isAdmin();
-    }
-    match /routines {
-      allow list: if isAuthenticated();
     }
 
-    // --- HOLIDAYS ---
     match /holidays/{holidayId} {
-      allow get: if isAuthenticated();
+      allow read: if isAuthenticated();
       allow write: if isAdmin();
     }
-     match /holidays {
-      allow list: if isAuthenticated();
+
+    // Any authenticated user can read AND write to these collections
+    match /collections/{collectionId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /attendance/{attendanceId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /results/{resultId} {
+      allow read, write: if isAuthenticated();
     }
   }
 }
