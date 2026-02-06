@@ -9,33 +9,48 @@ service cloud.firestore {
     }
     
     function isAdmin() {
-      return get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role == 'admin';
+      let userMapping = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
+      return exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) && userMapping.data.role == 'admin';
     }
 
     function getStaffPermissions() {
-      let staffId = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.staffId;
-      // Check if staffId exists before trying to get the staff document
-      if (staffId == null) {
+      let userMapping = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
+      // Ensure the mapping and staffId exist before proceeding
+      if (!exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) || !('staffId' in userMapping.data)) {
         return [];
       }
-      return get(/databases/$(database)/documents/staff/$(staffId)).data.permissions;
+      let staffId = userMapping.data.staffId;
+      let staffDoc = get(/databases/$(database)/documents/staff/$(staffId));
+      if (!staffDoc.exists()) {
+        return [];
+      }
+      return staffDoc.data.permissions;
     }
     
     function hasPermission(permission) {
       if (!isStaffOrAdmin()) {
         return false;
       }
-      return isAdmin() || permission in getStaffPermissions();
+      // Admin has all permissions
+      if (isAdmin()) {
+        return true;
+      }
+      // Check for staff permissions
+      return permission in getStaffPermissions();
     }
 
     // Rules for each collection
     match /user_mappings/{uid} {
+      // Allow a user to create their own mapping, or an admin to create it.
+      // Allow a user to delete their own mapping (on logout).
       allow read, create, delete: if request.auth.uid == uid;
+      // Nobody can update a mapping; it should be deleted and recreated.
       allow update: if false; 
     }
 
     match /configs/{docId} {
       allow read: if isStaffOrAdmin();
+      // Only users with 'সেটিং' permission can write.
       allow write: if hasPermission('সেটিং');
     }
 

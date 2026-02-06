@@ -94,8 +94,8 @@ export function AppHeader() {
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col pt-10">
                  <SheetHeader className="text-left">
-                  <SheetTitle>মেনু</SheetTitle>
-                  <SheetDescription>
+                  <SheetTitle className="sr-only">মেনু</SheetTitle>
+                  <SheetDescription className="sr-only">
                     অ্যাপলিকেশনের বিভিন্ন অংশে যান।
                   </SheetDescription>
                 </SheetHeader>
@@ -191,11 +191,7 @@ export function AppHeader() {
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
-          ) : (
-            <Button asChild variant="outline">
-              <Link href="/login"><LogIn className='mr-2'/> লগইন</Link>
-            </Button>
-          )}
+          ) : null }
         </div>
       </div>
     </header>
