@@ -13,6 +13,7 @@ import {
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useUserSession } from '@/context/user-session-context';
+import { isLogoutInProgress } from '@/lib/logout-flag';
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -62,22 +63,9 @@ export function useCollection<T = any>(
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
-  const { session, isLoggingOut } = useUserSession();
-
-  const isLoggingOutRef = useRef(isLoggingOut);
-  useEffect(() => {
-      isLoggingOutRef.current = isLoggingOut;
-  }, [isLoggingOut]);
+  const { session } = useUserSession();
 
   useEffect(() => {
-    // If we are in the process of logging out, don't attempt to start a new fetch.
-    if (isLoggingOut) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
-    }
-    
     if (!memoizedTargetRefOrQuery || !session) {
       setData(null);
       setIsLoading(false);
@@ -100,12 +88,12 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        if (error.code === 'permission-denied' && isLoggingOutRef.current) {
+        if (error.code === 'permission-denied' && isLogoutInProgress()) {
           console.warn("Suppressed Firestore permission error during logout race condition.");
           setData(null);
           setError(null);
           setIsLoading(false);
-          return; // Stop processing
+          return;
         }
         
         const path: string =
@@ -127,7 +115,7 @@ export function useCollection<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery, session, isLoggingOut]);
+  }, [memoizedTargetRefOrQuery, session]);
   
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');

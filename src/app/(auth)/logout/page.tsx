@@ -9,9 +9,10 @@ import { Loader2 } from 'lucide-react';
 import { writeBatch, doc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
+import { setLogoutFlag } from '@/lib/logout-flag';
 
 export default function LogoutPage() {
-  const { session, isLoading: isSessionLoading, initiateLogout } = useUserSession();
+  const { session, isLoading: isSessionLoading } = useUserSession();
   const firestore = useFirestore();
   const auth = useAuth();
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function LogoutPage() {
 
     const performLogout = async () => {
       setIsProcessingLogout(true);
-      initiateLogout(); // Signal that logout is starting
+      setLogoutFlag(); // Signal that logout is starting
 
       const uidToClear = session.auth_uid;
 
@@ -70,7 +71,7 @@ export default function LogoutPage() {
 
     performLogout();
 
-  }, [session, isSessionLoading, auth, firestore, router, toast, isProcessingLogout, initiateLogout]);
+  }, [session, isSessionLoading, auth, firestore, router, toast, isProcessingLogout]);
 
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center gap-4">

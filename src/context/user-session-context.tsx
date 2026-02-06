@@ -11,8 +11,6 @@ import { useRouter } from 'next/navigation';
 interface UserSessionContextType {
     session: UserSession | null;
     isLoading: boolean;
-    isLoggingOut: boolean;
-    initiateLogout: () => void;
 }
 
 const UserSessionContext = createContext<UserSessionContextType | undefined>(undefined);
@@ -22,13 +20,8 @@ const allPermissions = [ 'ড্যাসবোর্ড', 'শিক্ষা�
 export function UserSessionProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<UserSession | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const auth = useAuth();
     const firestore = useFirestore();
-
-    const initiateLogout = useCallback(() => {
-        setIsLoggingOut(true);
-    }, []);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
@@ -75,9 +68,6 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
                     }
 
                     setSession(newSession);
-                    if (newSession) {
-                        setIsLoggingOut(false);
-                    }
                 } else {
                     setSession(null);
                 }
@@ -95,7 +85,7 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     }, [auth, firestore]);
 
     return (
-        <UserSessionContext.Provider value={{ session, isLoading, isLoggingOut, initiateLogout }}>
+        <UserSessionContext.Provider value={{ session, isLoading }}>
             {children}
         </UserSessionContext.Provider>
     );
