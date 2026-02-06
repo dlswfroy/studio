@@ -1,7 +1,7 @@
 
 'use client';
     
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   DocumentReference,
   onSnapshot,
@@ -51,6 +51,12 @@ export function useDoc<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
   const { isLoggingOut } = useUserSession();
 
+  // Use a ref to hold the latest value of isLoggingOut to check inside the async error callback
+  const isLoggingOutRef = useRef(isLoggingOut);
+  useEffect(() => {
+    isLoggingOutRef.current = isLoggingOut;
+  }, [isLoggingOut]);
+
   useEffect(() => {
     // If we are in the process of logging out, don't attempt to fetch data.
     if (isLoggingOut) {
@@ -83,9 +89,9 @@ export function useDoc<T = any>(
       },
       (error: FirestoreError) => {
         // A permission-denied error can still occur in a race condition.
-        // We check the isLoggingOut flag one more time here to suppress the error
+        // We check the ref for the latest value of isLoggingOut to suppress the error
         // if it's happening during logout.
-        if (error.code === 'permission-denied' && isLoggingOut) {
+        if (error.code === 'permission-denied' && isLoggingOutRef.current) {
           console.warn("Suppressed Firestore permission error during logout race condition.");
           setData(null);
           setError(null);
@@ -107,7 +113,7 @@ export function useDoc<T = any>(
     );
 
     return () => unsubscribe();
-  }, [memoizedDocRef, isLoggingOut]); // Add isLoggingOut to the dependency array
+  }, [memoizedDocRef, isLoggingOut]); // Keep isLoggingOut here to re-trigger effect on change
 
   return { data, isLoading, error };
 }
