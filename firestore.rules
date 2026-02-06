@@ -3,20 +3,30 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
+    // --- Helper Functions ---
     function isAuthenticated() {
       return request.auth != null;
     }
     
+    // Safely get the user's role from the user_mappings collection.
+    // Returns the role string or null if not found or on error.
     function getUserRole() {
-      return get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role;
+      let userMappingDoc = get(/databases/$(database)/documents/user_mappings/$(request.auth.uid));
+      if (userMappingDoc.data != null && userMappingDoc.data.role != null) {
+        return userMappingDoc.data.role;
+      }
+      return null;
     }
     
+    // Check if the current user has the 'admin' role.
     function isAdmin() {
       return isAuthenticated() && getUserRole() == 'admin';
     }
 
+    // --- Global Rules ---
+
     // Config is readable by anyone for login, writable only by admin
-    match /configs/main {
+    match /configs/{configId} {
       allow read: if true;
       allow write: if isAdmin();
     }
