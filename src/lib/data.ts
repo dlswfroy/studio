@@ -12,5 +12,5 @@ export const schoolConfig: SchoolConfig = {
   mobile: '01000000000',
   logo: schoolLogo?.imageUrl || '/school-logo.png',
   adminUsername: 'admin',
-  adminPassword: 'password',
+  adminPassword: '1234',
 };
