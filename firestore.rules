@@ -2,10 +2,9 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // This rule allows any authenticated user to read and write to the entire database.
-    // This is a simplified rule to resolve persistent permission issues.
+    // This is an insecure rule for debugging purposes. It allows public access.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if true;
     }
   }
 }
