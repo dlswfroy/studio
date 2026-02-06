@@ -3,67 +3,83 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // This function checks if the user is authenticated.
+    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // This function checks if the authenticated user has the 'admin' role.
-    // It safely checks if the user_mappings document exists before accessing its data.
     function isAdmin() {
       return isAuthenticated() &&
              exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- AUTHENTICATION SUPPORT RULES ---
-    // These are needed for the login system to work correctly.
-
-    // Allow anyone to read the school config and staff list for the login page.
-    // Only admins can change them.
+    // --- AUTH SUPPORT ---
     match /configs/{configId} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if true;
       allow write: if isAdmin();
     }
     match /staff/{staffId} {
-       allow read: if true;
+       allow get: if true;
+       allow list: if true;
        allow write: if isAdmin();
     }
-
-    // A user can create and update their own user_mappings document upon login/logout.
-    // This is essential for the role-based system to work.
     match /user_mappings/{userId} {
       allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
 
-
-    // --- APPLICATION DATA RULES ---
-    // All authenticated users (admin or teacher) can read data.
-
+    // --- STUDENTS ---
+    match /students {
+      allow list: if isAuthenticated();
+    }
     match /students/{studentId} {
-      allow read: if isAuthenticated();
+      allow get: if isAuthenticated();
       allow write: if isAdmin();
     }
 
+    // --- COLLECTIONS (Fees) ---
+    match /collections {
+      allow list: if isAuthenticated();
+    }
     match /collections/{collectionId} {
-      allow read, write: if isAuthenticated();
+      allow get: if isAuthenticated();
+      allow write: if isAuthenticated();
     }
 
+    // --- ATTENDANCE ---
+    match /attendance {
+      allow list: if isAuthenticated();
+    }
     match /attendance/{attendanceId} {
-      allow read, write: if isAuthenticated();
+      allow get: if isAuthenticated();
+      allow write: if isAuthenticated();
     }
 
+    // --- RESULTS ---
+    match /results {
+      allow list: if isAuthenticated();
+    }
     match /results/{resultId} {
-      allow read, write: if isAuthenticated();
+      allow get: if isAuthenticated();
+      allow write: if isAuthenticated();
     }
 
+    // --- ROUTINES ---
+    match /routines {
+      allow list: if isAuthenticated();
+    }
     match /routines/{routineId} {
-      allow read: if isAuthenticated();
+      allow get: if isAuthenticated();
       allow write: if isAdmin();
     }
 
+    // --- HOLIDAYS ---
+    match /holidays {
+      allow list: if isAuthenticated();
+    }
     match /holidays/{holidayId} {
-      allow read: if isAuthenticated();
+      allow get: if isAuthenticated();
       allow write: if isAdmin();
     }
   }
