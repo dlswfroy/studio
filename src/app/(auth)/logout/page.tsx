@@ -26,9 +26,13 @@ export default function LogoutPage() {
       
       const uidToClear = session?.auth_uid;
 
-      // 1. Delete session documents first. This triggers the onSnapshot in useUserSession,
-      // which sets the session to null and causes protected pages to unmount,
-      // cleaning up their listeners before the auth state changes.
+      // 1. Sign out from Firebase Auth first. This will trigger onAuthStateChanged,
+      // which will then trigger onSnapshot in useUserSession to set session to null.
+      // The protected pages will unmount, cleaning up their listeners.
+      await signOut(auth);
+
+      // 2. After auth state has changed and components have unmounted,
+      // clean up our app's session documents in the background.
       if (uidToClear) {
         try {
           const batch = writeBatch(firestore);
@@ -40,14 +44,11 @@ export default function LogoutPage() {
           
           await batch.commit();
         } catch (error) {
-          // This error is not critical for the user as they will be logged out anyway.
+          // This error is not critical for the user as they are already logged out.
           // Log it for debugging purposes.
           console.error("Error cleaning up session documents during logout:", error);
         }
       }
-
-      // 2. After cleaning up our app's session state, sign out from Firebase Auth.
-      await signOut(auth);
 
       // 3. Finally, redirect to the login page.
       router.push('/');
