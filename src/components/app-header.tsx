@@ -28,6 +28,9 @@ import { Button } from '@/components/ui/button';
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
   SheetTrigger,
   SheetClose,
 } from '@/components/ui/sheet';
@@ -85,6 +88,12 @@ export function AppHeader() {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col pt-10">
+                <SheetHeader className="sr-only">
+                  <SheetTitle>Mobile Menu</SheetTitle>
+                  <SheetDescription>
+                    A list of links to navigate the application.
+                  </SheetDescription>
+                </SheetHeader>
                 <nav className="grid gap-2 text-base font-medium">
                   {visibleNavItems.map((item) => (
                     <SheetClose asChild key={item.href}>
