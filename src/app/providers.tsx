@@ -7,9 +7,9 @@ import { UserSessionProvider } from '@/context/user-session-context';
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <FirebaseClientProvider>
-      <SchoolConfigProvider>
-        <UserSessionProvider>{children}</UserSessionProvider>
-      </SchoolConfigProvider>
+      <UserSessionProvider>
+        <SchoolConfigProvider>{children}</SchoolConfigProvider>
+      </UserSessionProvider>
     </FirebaseClientProvider>
   );
 }
