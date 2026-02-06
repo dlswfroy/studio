@@ -4,79 +4,101 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
-import { useUserSession } from '@/context/user-session-context';
 import { Loader2 } from 'lucide-react';
-import { writeBatch, doc } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
+import { doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { signOut, onAuthStateChanged, type User } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
-import { setLogoutFlag } from '@/lib/logout-flag';
+import { setLogoutFlag, clearLogoutFlag } from '@/lib/logout-flag';
 
 export default function LogoutPage() {
-  const { session, isLoading: isSessionLoading } = useUserSession();
   const firestore = useFirestore();
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const [isProcessingLogout, setIsProcessingLogout] = useState(false);
+  const [status, setStatus] = useState('starting'); // 'starting', 'deleting', 'signing_out', 'redirecting'
+  const [authUid, setAuthUid] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isProcessingLogout || isSessionLoading) {
-      return;
-    }
+    // 1. Set the flag immediately on component mount.
+    // This is the earliest possible moment and is critical for the race-condition guard.
+    setLogoutFlag();
 
-    if (!session) {
-      // Already logged out or never logged in, just redirect.
+    // 2. Get the current user's UID before doing anything else.
+    const initialUser = auth.currentUser;
+    if (initialUser) {
+      setAuthUid(initialUser.uid);
+      setStatus('deleting');
+    } else {
+      // If there's no user, we can't do anything. Just redirect.
+      clearLogoutFlag();
       router.push('/');
-      return;
     }
+  }, [auth, router]);
 
-    const performLogout = async () => {
-      setIsProcessingLogout(true);
-      setLogoutFlag(); // Signal that logout is starting
 
-      const uidToClear = session.auth_uid;
+  useEffect(() => {
+    // This effect runs once the UID is set and we're ready to delete.
+    if (status === 'deleting' && authUid) {
+      const performDeletion = async () => {
+        try {
+          const batch = writeBatch(firestore);
+          const mappingRef = doc(firestore, 'user_mappings', authUid);
+          const sessionRef = doc(firestore, 'sessions', authUid);
+          
+          batch.delete(mappingRef);
+          batch.delete(sessionRef);
+          
+          await batch.commit();
 
-      try {
-        // 1. Clean up our app's session documents in Firestore first.
-        const batch = writeBatch(firestore);
-        const mappingRef = doc(firestore, 'user_mappings', uidToClear);
-        const sessionRef = doc(firestore, 'sessions', uidToClear);
-        
-        batch.delete(mappingRef);
-        batch.delete(sessionRef);
-        
-        await batch.commit();
-
-        // 2. After Firestore cleanup, sign out from Firebase Auth.
-        await signOut(auth);
-
-        // 3. Finally, redirect to the login page.
-        toast({ title: "লগ আউট সফল", description: "আপনি সফলভাবে লগ আউট করেছেন।" });
-        router.push('/');
-
-      } catch (error) {
-        console.error("Error during logout process:", error);
-        toast({
-          variant: "destructive",
-          title: "লগ আউট ব্যর্থ হয়েছে",
-          description: "একটি সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
-        });
-        // Even if cleanup fails, try to sign the user out and redirect.
-        if (auth.currentUser) {
-          await signOut(auth).catch(() => {}); // Attempt to sign out anyway
+          // Documents deleted, now we can sign out.
+          setStatus('signing_out');
+          await signOut(auth);
+          
+          // onAuthStateChanged will handle the final redirect.
+        } catch (error) {
+          console.error("Error deleting user documents:", error);
+          toast({
+            variant: "destructive",
+            title: "লগ আউট সমস্যা",
+            description: "আপনার সেশন ডেটা মুছতে একটি সমস্যা হয়েছে।",
+          });
+          // Still try to sign out even if deletion fails.
+          await signOut(auth);
         }
-        router.push('/');
-      }
-    };
+      };
 
-    performLogout();
+      performDeletion();
+    }
+  }, [status, authUid, firestore, auth, toast]);
 
-  }, [session, isSessionLoading, auth, firestore, router, toast, isProcessingLogout]);
+
+  useEffect(() => {
+    // This effect listens for the final sign-out to complete the process.
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        if (!user && status === 'signing_out') {
+            // User is officially signed out.
+            setStatus('redirecting');
+            toast({ title: "লগ আউট সফল", description: "আপনি সফলভাবে লগ আউট করেছেন।" });
+            
+            // IMPORTANT: Clear the flag just before redirecting away from the logout flow.
+            clearLogoutFlag(); 
+            
+            router.push('/');
+        }
+    });
+
+    return () => unsubscribe();
+  }, [auth, status, router, toast]);
 
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center gap-4">
       <Loader2 className="h-10 w-10 animate-spin text-primary" />
-      <p className="text-muted-foreground">লগ আউট করা হচ্ছে...</p>
+      <p className="text-muted-foreground">
+        {status === 'starting' && 'লগ আউট শুরু হচ্ছে...'}
+        {status === 'deleting' && 'আপনার সেশন মুছে ফেলা হচ্ছে...'}
+        {status === 'signing_out' && 'সিস্টেম থেকে সাইন আউট করা হচ্ছে...'}
+        {status === 'redirecting' && 'আপনাকে লগইন পৃষ্ঠায় ফিরিয়ে নেওয়া হচ্ছে...'}
+      </p>
     </div>
   );
 }
