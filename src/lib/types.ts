@@ -58,6 +58,7 @@ export type Staff = {
   doj: string;
   photo: string;
   permissions: string[];
+  isVerified: boolean;
   createdAt: Timestamp | FieldValue;
   updatedAt: Timestamp | FieldValue;
 };

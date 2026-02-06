@@ -60,7 +60,7 @@ const navItems = [
   { href: '/id-card', label: 'আইডি কার্ড তৈরি', icon: Contact, adminOnly: false },
   { href: '/sms', label: 'মেসেজ', icon: Send, adminOnly: false },
   { href: '/report', label: 'রিপোর্ট', icon: FileText, adminOnly: false },
-  { href: '/settings', label: 'সেটিং', icon: Settings, adminOnly: true },
+  { href: '/settings', label: 'সেটিং', icon: Settings, adminOnly: false },
 ];
 
 export function AppHeader() {
@@ -93,11 +93,14 @@ export function AppHeader() {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col pt-10">
-                 <SheetHeader className="text-left">
-                  <SheetTitle className="sr-only">মেনু</SheetTitle>
-                  <SheetDescription className="sr-only">
-                    অ্যাপলিকেশনের বিভিন্ন অংশে যান।
-                  </SheetDescription>
+                <SheetHeader className="text-left border-b pb-4">
+                    <SheetTitle className="flex items-center gap-2">
+                        <User className="h-5 w-5" />
+                        <span>{session.name}</span>
+                    </SheetTitle>
+                    <SheetDescription>
+                        {session.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক'}
+                    </SheetDescription>
                 </SheetHeader>
                 <nav className="grid gap-2 text-base font-medium mt-4">
                   {visibleNavItems.map((item) => (
@@ -114,6 +117,15 @@ export function AppHeader() {
                       </Link>
                     </SheetClose>
                   ))}
+                   <SheetClose asChild>
+                      <Link
+                        href="/logout"
+                        className="flex items-center gap-4 px-3 py-2 rounded-lg text-destructive"
+                      >
+                        <LogOut className="h-5 w-5" />
+                        লগ-আউট
+                      </Link>
+                    </SheetClose>
                 </nav>
               </SheetContent>
             </Sheet>

@@ -279,7 +279,9 @@ export default function SettingsPage() {
       <Tabs defaultValue="institution" className="w-full">
         <TabsList className="grid w-full grid-cols-1 md:grid-cols-2">
           <TabsTrigger value="institution"><Building className="mr-2 h-4 w-4" />প্রতিষ্ঠান</TabsTrigger>
-          <TabsTrigger value="permissions"><Users className="mr-2 h-4 w-4" />স্টাফ পারমিশন</TabsTrigger>
+          {session?.role === 'admin' && (
+            <TabsTrigger value="permissions"><Users className="mr-2 h-4 w-4" />স্টাফ পারমিশন</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="institution">
@@ -289,15 +291,17 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="permissions">
-          <Card>
-            <CardHeader>
-              <CardTitle>ব্যবহারকারী পারমিশন টেবিল</CardTitle>
-              <CardDescription>আপনার স্টাফদের সফটওয়্যারের বিভিন্ন অংশে অ্যাক্সেস দিন বা সীমাবদ্ধ করুন।</CardDescription>
-            </CardHeader>
-            <PermissionsTable />
-          </Card>
-        </TabsContent>
+        {session?.role === 'admin' && (
+            <TabsContent value="permissions">
+            <Card>
+                <CardHeader>
+                <CardTitle>ব্যবহারকারী পারমিশন টেবিল</CardTitle>
+                <CardDescription>আপনার স্টাফদের সফটওয়্যারের বিভিন্ন অংশে অ্যাক্সেস দিন বা সীমাবদ্ধ করুন।</CardDescription>
+                </CardHeader>
+                <PermissionsTable />
+            </Card>
+            </TabsContent>
+        )}
       </Tabs>
     </div>
   );

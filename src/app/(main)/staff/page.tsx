@@ -69,6 +69,7 @@ const staffSchema = z.object({
   doj: z.string().min(1, 'যোগদানের তারিখ আবশ্যক'),
   photo: z.string().optional(),
   permissions: z.array(z.string()).optional(),
+  isVerified: z.boolean().optional(),
 });
 
 export default function StaffPage() {
@@ -102,6 +103,7 @@ export default function StaffPage() {
       doj: '',
       photo: '',
       permissions: [],
+      isVerified: true,
     },
   });
   
@@ -118,6 +120,7 @@ export default function StaffPage() {
         mobile: editingStaff.mobile || '',
         address: editingStaff.address || '',
         permissions: editingStaff.permissions || [],
+        isVerified: editingStaff.isVerified ?? true,
       });
     }
   }, [editingStaff, editForm]);
@@ -163,7 +166,8 @@ export default function StaffPage() {
         photo: data.photo || staffPhotoPlaceholder,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        permissions: [] // Start with no permissions
+        permissions: [], // Start with no permissions
+        isVerified: data.isVerified ?? true,
       };
       
       setDoc(docRef, staffDataForDb)
@@ -203,6 +207,7 @@ export default function StaffPage() {
         ...data,
         photo: data.photo || staffPhotoPlaceholder,
         updatedAt: serverTimestamp(),
+        isVerified: data.isVerified ?? true,
       };
       
       updateDoc(staffDocRef, dataToUpdate)
