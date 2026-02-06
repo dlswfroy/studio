@@ -23,10 +23,6 @@ import {
   LogOut,
   Loader2,
 } from 'lucide-react';
-import { useAuth, useFirestore } from '@/firebase';
-import { doc, deleteDoc, writeBatch } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
-
 
 import { useSchoolConfig } from '@/context/school-config-context';
 import { cn } from '@/lib/utils';
@@ -66,42 +62,12 @@ const navItems = [
 
 export function AppHeader() {
   const { session, isLoading } = useUserSession();
-  const firestore = useFirestore();
-  const auth = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const { config, loading: isConfigLoading } = useSchoolConfig();
 
-  const handleLogout = async () => {
-    if (session && firestore && auth) {
-      const uid = session.auth_uid;
-      try {
-        // Delete Firestore documents first, while the user is still authenticated.
-        // This triggers onSnapshot in the context, which will set the session to null.
-        const batch = writeBatch(firestore);
-        
-        const mappingRef = doc(firestore, 'user_mappings', uid);
-        batch.delete(mappingRef);
-
-        const sessionRef = doc(firestore, 'sessions', uid);
-        batch.delete(sessionRef);
-
-        await batch.commit();
-
-        // Then, sign out from Firebase Auth.
-        // onAuthStateChanged will fire, confirming the user is logged out.
-        await signOut(auth);
-        
-      } catch (error) {
-        console.error("Error during logout:", error);
-        // If any part of the cleanup fails, still try to sign out to prevent being stuck.
-        try {
-          await signOut(auth);
-        } catch (signOutError) {
-          console.error("Failed to force sign out:", signOutError);
-        }
-      }
-    }
+  const handleLogout = () => {
+    router.push('/logout');
   };
 
   const visibleNavItems = useMemo(() => {
