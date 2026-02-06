@@ -175,6 +175,14 @@
           "items": {
             "type": "string"
           }
+        },
+        "username": {
+          "type": "string",
+          "description": "Custom username for login."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password for login."
         }
       },
       "required": [
@@ -316,6 +324,14 @@
           "type": "string",
           "description": "URL or base64 encoded string of the school's logo.",
           "format": "uri"
+        },
+        "adminUsername": {
+          "type": "string",
+          "description": "Username for the administrator."
+        },
+        "adminPassword": {
+          "type": "string",
+          "description": "Password for the administrator."
         }
       },
       "required": [

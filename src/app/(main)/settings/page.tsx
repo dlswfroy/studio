@@ -261,6 +261,191 @@ function PermissionsTable() {
   );
 }
 
+function UserAccounts() {
+  const { config, setConfig, loading: loadingConfig } = useSchoolConfig();
+  const firestore = useFirestore();
+  const { session } = useUserSession();
+  const { toast } = useToast();
+
+  const [adminUsername, setAdminUsername] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [isSavingAdmin, setIsSavingAdmin] = useState(false);
+
+  const staffQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'staff'), orderBy('name')) : null), [firestore, session]);
+  const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
+
+  const [staffCredentials, setStaffCredentials] = useState<Record<string, { username: string, password: string }>>({});
+  const [savingStaffId, setSavingStaffId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (config) {
+      setAdminUsername(config.adminUsername || '');
+      setAdminPassword(config.adminPassword || '');
+    }
+  }, [config]);
+
+  useEffect(() => {
+    if (staffList) {
+      const credentials: Record<string, { username: string, password: string }> = {};
+      staffList.forEach(staff => {
+        credentials[staff.id] = {
+          username: staff.username || '',
+          password: staff.password || '',
+        };
+      });
+      setStaffCredentials(credentials);
+    }
+  }, [staffList]);
+
+  const handleAdminSave = async () => {
+    setIsSavingAdmin(true);
+    const success = await setConfig({ adminUsername, adminPassword });
+    if (success) {
+      toast({ title: 'সফল', description: 'অ্যাডমিনের তথ্য সেভ হয়েছে।' });
+    }
+    setIsSavingAdmin(false);
+  };
+
+  const handleStaffCredentialChange = (staffId: string, field: 'username' | 'password', value: string) => {
+    setStaffCredentials(prev => ({
+      ...prev,
+      [staffId]: {
+        ...prev[staffId],
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleStaffSave = (staffId: string) => {
+    if (!firestore) return;
+    setSavingStaffId(staffId);
+    const docRef = doc(firestore, 'staff', staffId);
+    const credentialsToSave = staffCredentials[staffId];
+
+    updateDoc(docRef, {
+      username: credentialsToSave.username,
+      password: credentialsToSave.password
+    }).then(() => {
+      toast({ title: 'সফল', description: 'স্টাফের তথ্য সেভ হয়েছে।' });
+    }).catch((serverError) => {
+      const permissionError = new FirestorePermissionError({
+        path: docRef.path,
+        operation: 'update',
+        requestResourceData: credentialsToSave,
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      toast({ variant: 'destructive', title: 'ব্যর্থ', description: 'স্টাফের তথ্য সেভ করা যায়নি।' });
+    }).finally(() => {
+      setSavingStaffId(null);
+    });
+  };
+
+  return (
+    <CardContent className="space-y-8">
+      <Card>
+        <CardHeader>
+          <CardTitle>অ্যাডমিন অ্যাকাউন্ট</CardTitle>
+          <CardDescription>প্রধান অ্যাডমিনের জন্য একটি ইউজারনেম ও পাসওয়ার্ড সেট করুন।</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div className="space-y-2">
+              <Label htmlFor="adminUsername">অ্যাডমিন ইউজারনেম</Label>
+              <Input
+                id="adminUsername"
+                value={adminUsername}
+                onChange={(e) => setAdminUsername(e.target.value)}
+                disabled={loadingConfig}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="adminPassword">অ্যাডমিন পাসওয়ার্ড</Label>
+              <Input
+                id="adminPassword"
+                type="password"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                disabled={loadingConfig}
+              />
+            </div>
+            <Button onClick={handleAdminSave} disabled={isSavingAdmin || loadingConfig}>
+              {isSavingAdmin ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              অ্যাডমিন সেভ
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>শিক্ষক ও স্টাফ অ্যাকাউন্ট</CardTitle>
+          <CardDescription>প্রতিটি স্টাফের জন্য আলাদা ইউজারনেম ও পাসওয়ার্ড সেট করুন।</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>নাম</TableHead>
+                  <TableHead>ইউজারনেম</TableHead>
+                  <TableHead>পাসওয়ার্ড</TableHead>
+                  <TableHead className="text-right">অ্যাকশন</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingStaff ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                    </TableCell>
+                  </TableRow>
+                ) : staffList && staffList.length > 0 ? (
+                  staffList.map((staff) => (
+                    <TableRow key={staff.id}>
+                      <TableCell className="font-medium">{staff.name}</TableCell>
+                      <TableCell>
+                        <Input
+                          value={staffCredentials[staff.id]?.username || ''}
+                          onChange={(e) => handleStaffCredentialChange(staff.id, 'username', e.target.value)}
+                          placeholder="ইউজারনেম দিন"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="password"
+                          value={staffCredentials[staff.id]?.password || ''}
+                          onChange={(e) => handleStaffCredentialChange(staff.id, 'password', e.target.value)}
+                          placeholder="পাসওয়ার্ড দিন"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          onClick={() => handleStaffSave(staff.id)}
+                          disabled={savingStaffId === staff.id}
+                        >
+                          {savingStaffId === staff.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                          সেভ
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                      কোনো স্টাফ পাওয়া যায়নি।
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </CardContent>
+  );
+}
+
 
 export default function SettingsPage() {
     const { session, isLoading: isSessionLoading } = useUserSession();
@@ -277,10 +462,13 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <h2 className="font-headline text-3xl font-bold text-primary">সফটওয়্যার সেটিং ও নিয়ন্ত্রণ</h2>
       <Tabs defaultValue="institution" className="w-full">
-        <TabsList className="grid w-full grid-cols-1 md:grid-cols-2">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-3">
           <TabsTrigger value="institution"><Building className="mr-2 h-4 w-4" />প্রতিষ্ঠান</TabsTrigger>
           {session?.role === 'admin' && (
-            <TabsTrigger value="permissions"><Users className="mr-2 h-4 w-4" />স্টাফ পারমিশন</TabsTrigger>
+            <>
+              <TabsTrigger value="permissions"><Users className="mr-2 h-4 w-4" />স্টাফ পারমিশন</TabsTrigger>
+              <TabsTrigger value="security"><Lock className="mr-2 h-4 w-4" />নিরাপত্তা ও ব্যবহারকারী</TabsTrigger>
+            </>
           )}
         </TabsList>
 
@@ -292,15 +480,20 @@ export default function SettingsPage() {
         </TabsContent>
 
         {session?.role === 'admin' && (
+          <>
             <TabsContent value="permissions">
-            <Card>
-                <CardHeader>
-                <CardTitle>ব্যবহারকারী পারমিশন টেবিল</CardTitle>
-                <CardDescription>আপনার স্টাফদের সফটওয়্যারের বিভিন্ন অংশে অ্যাক্সেস দিন বা সীমাবদ্ধ করুন।</CardDescription>
-                </CardHeader>
-                <PermissionsTable />
-            </Card>
+              <Card>
+                  <CardHeader>
+                  <CardTitle>ব্যবহারকারী পারমিশন টেবিল</CardTitle>
+                  <CardDescription>আপনার স্টাফদের সফটওয়্যারের বিভিন্ন অংশে অ্যাক্সেস দিন বা সীমাবদ্ধ করুন।</CardDescription>
+                  </CardHeader>
+                  <PermissionsTable />
+              </Card>
             </TabsContent>
+            <TabsContent value="security">
+                <UserAccounts />
+            </TabsContent>
+          </>
         )}
       </Tabs>
     </div>

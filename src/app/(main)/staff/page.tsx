@@ -70,6 +70,8 @@ const staffSchema = z.object({
   photo: z.string().optional(),
   permissions: z.array(z.string()).optional(),
   isVerified: z.boolean().optional(),
+  username: z.string().optional(),
+  password: z.string().optional(),
 });
 
 export default function StaffPage() {
@@ -104,6 +106,8 @@ export default function StaffPage() {
       photo: '',
       permissions: [],
       isVerified: true,
+      username: '',
+      password: '',
     },
   });
   
@@ -121,6 +125,8 @@ export default function StaffPage() {
         address: editingStaff.address || '',
         permissions: editingStaff.permissions || [],
         isVerified: editingStaff.isVerified ?? true,
+        username: editingStaff.username || '',
+        password: editingStaff.password || '',
       });
     }
   }, [editingStaff, editForm]);
@@ -168,6 +174,8 @@ export default function StaffPage() {
         updatedAt: serverTimestamp(),
         permissions: [], // Start with no permissions
         isVerified: data.isVerified ?? true,
+        username: data.username || '',
+        password: data.password || '',
       };
       
       setDoc(docRef, staffDataForDb)
@@ -208,6 +216,8 @@ export default function StaffPage() {
         photo: data.photo || staffPhotoPlaceholder,
         updatedAt: serverTimestamp(),
         isVerified: data.isVerified ?? true,
+        username: data.username || '',
+        password: data.password || '',
       };
       
       updateDoc(staffDocRef, dataToUpdate)

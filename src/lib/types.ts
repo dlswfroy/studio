@@ -8,6 +8,8 @@ export type SchoolConfig = {
   addr: string;
   mobile: string;
   logo: string;
+  adminUsername?: string;
+  adminPassword?: string;
 };
 
 export type Student = {
@@ -59,6 +61,8 @@ export type Staff = {
   photo: string;
   permissions: string[];
   isVerified: boolean;
+  username?: string;
+  password?: string;
   createdAt: Timestamp | FieldValue;
   updatedAt: Timestamp | FieldValue;
 };

@@ -11,4 +11,6 @@ export const schoolConfig: SchoolConfig = {
   addr: 'বীরগঞ্জ, দিনাজপুর',
   mobile: '01000000000',
   logo: schoolLogo?.imageUrl || '/school-logo.png',
+  adminUsername: 'admin',
+  adminPassword: 'password',
 };
