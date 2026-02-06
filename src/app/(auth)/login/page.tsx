@@ -48,8 +48,13 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
+        // Directly fetch the latest config for admin credential verification
+        const configDocRef = doc(firestore, 'configs', 'main');
+        const configDoc = await getDoc(configDocRef);
+        const liveConfig = configDoc.exists() ? configDoc.data() : null;
+
         // Step 1: Check for Admin
-        if (data.username === config.adminUsername && data.password === config.adminPassword) {
+        if (liveConfig && data.username === liveConfig.adminUsername && data.password === liveConfig.adminPassword) {
             const userCredential = await signInAnonymously(auth);
             const user = userCredential.user;
             await setDoc(doc(firestore, 'user_mappings', user.uid), {
@@ -160,4 +165,3 @@ export default function LoginPage() {
     </div>
   );
 }
-  
