@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -51,13 +50,13 @@ export default function LogoutPage() {
       await signOut(auth);
 
       // 3. Finally, redirect to the login page.
-      router.push('/login');
+      router.push('/');
     };
 
     // If there's no session, and we are not in the process of logging out,
     // it means the user landed here directly. Redirect them to login.
     if (!session) {
-      router.push('/login');
+      router.push('/');
       return;
     }
     

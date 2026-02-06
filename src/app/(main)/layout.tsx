@@ -17,7 +17,7 @@ export default function MainLayout({
   useEffect(() => {
     // This effect handles redirection based on the session state.
     if (!isLoading && !session) {
-      router.push('/login');
+      router.push('/');
     }
   }, [isLoading, session, router]);
 
