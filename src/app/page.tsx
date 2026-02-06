@@ -136,7 +136,7 @@ export default function LoginPage() {
             .then(() => {
                 clearLogoutFlag(); // Clear flag on successful login
                 toast({ title: 'লগইন সফল', description: `স্বাগতম, ${staffData.name}!` });
-                router.push('/dashboard');
+                // The UserSessionProvider will handle the redirect automatically.
             })
             .catch((serverError) => {
                 const permissionError = new FirestorePermissionError({
@@ -196,7 +196,7 @@ export default function LoginPage() {
                 .then(() => {
                     clearLogoutFlag(); // Clear flag on successful login
                     toast({ title: 'অ্যাডমিন লগইন সফল', description: 'অ্যাডমিন ড্যাশবোর্ডে স্বাগতম!' });
-                    router.push('/dashboard');
+                    // The UserSessionProvider will handle the redirect automatically.
                 })
                 .catch((serverError) => {
                     const permissionError = new FirestorePermissionError({

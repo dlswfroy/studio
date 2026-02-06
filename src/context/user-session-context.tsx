@@ -6,7 +6,9 @@ import { useAuth, useFirestore } from '@/firebase';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import type { UserSession, UserMapping, Staff } from '@/lib/types';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
+import { isLogoutInProgress } from '@/lib/logout-flag';
+
 
 interface UserSessionContextType {
     session: UserSession | null;
@@ -22,6 +24,8 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
     const [isLoading, setIsLoading] = useState(true);
     const auth = useAuth();
     const firestore = useFirestore();
+    const router = useRouter();
+    const pathname = usePathname();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
@@ -83,6 +87,25 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
 
         return () => unsubscribe();
     }, [auth, firestore]);
+    
+    useEffect(() => {
+        // This effect handles redirection based on the session state.
+        if (isLoading) {
+            return; // Don't do anything while loading.
+        }
+
+        const isAuthPage = pathname === '/' || pathname === '/login';
+
+        // If user is logged in and on an auth page, redirect to dashboard.
+        if (session && isAuthPage) {
+            router.push('/dashboard');
+        } 
+        // If user is not logged in and on a protected page, redirect to login.
+        else if (!session && !isAuthPage && !isLogoutInProgress()) {
+             router.push('/');
+        }
+
+    }, [session, isLoading, router, pathname]);
 
     return (
         <UserSessionContext.Provider value={{ session, isLoading }}>
