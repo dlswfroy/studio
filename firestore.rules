@@ -9,6 +9,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // Check for existence before getting data to avoid errors on non-existent docs
       return isAuthenticated() &&
              exists(/databases/$(database)/documents/user_mappings/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/user_mappings/$(request.auth.uid)).data.role == 'admin';
@@ -44,7 +45,7 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
     match /collections {
-      allow list: if isAuthenticated();
+      allow list: if request.auth != null;
     }
 
     // --- ATTENDANCE ---
