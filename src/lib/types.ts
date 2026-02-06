@@ -10,13 +10,6 @@ export type SchoolConfig = {
   logo: string;
 };
 
-export type SystemConfig = {
-  id: string;
-  isLocked: boolean;
-  adminId: string;
-  adminPass: string;
-};
-
 export type Student = {
   id: string;
   roll: string;
@@ -53,8 +46,6 @@ export type Address = {
 
 export type Staff = {
   id: string; // This is the Firestore document ID
-  userId: string; // The user ID for login
-  password: string; // The password for login (insecurely stored)
   name: string;
   f_name_bn?: string;
   m_name_bn?: string;
@@ -67,7 +58,6 @@ export type Staff = {
   doj: string;
   photo: string;
   permissions: string[];
-  isVerified?: boolean; // Added for verification status
   createdAt: Timestamp | FieldValue;
   updatedAt: Timestamp | FieldValue;
 };
@@ -142,15 +132,6 @@ export type Result = {
     meritPosition?: number | 'N/A';
 };
 
-export type Session = {
-  id: string; // doc id, same as userId
-  userId: string;
-  userName: string;
-  userPhoto: string;
-  loginTime: Timestamp | FieldValue;
-  lastSeen: Timestamp | FieldValue;
-};
-
 export interface UserSession {
     id: string; // staff document id or admin id
     name: string;
@@ -159,11 +140,6 @@ export interface UserSession {
     role: 'admin' | 'teacher';
     auth_uid: string; // Firebase Auth UID
 }
-
-export type UserMapping = {
-    staffId?: string;
-    role?: 'admin';
-};
 
 export type Routine = {
   id: string;

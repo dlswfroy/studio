@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "Student": {
@@ -170,22 +169,6 @@
           "description": "URL or base64 encoded string of the staff member's photo.",
           "format": "uri"
         },
-        "type": {
-          "type": "string",
-          "description": "Type of staff member (e.g., 'teacher', 'admin')."
-        },
-        "userId": {
-          "type": "string",
-          "description": "User ID for system login."
-        },
-        "password": {
-          "type": "string",
-          "description": "Password for system login."
-        },
-        "isVerified": {
-          "type": "boolean",
-          "description": "Indicates whether the staff member's account is verified."
-        },
         "permissions": {
           "type": "array",
           "description": "List of permissions granted to the staff member.",
@@ -307,32 +290,6 @@
       },
       "required": ["id", "date", "reason"]
     },
-    "Session": {
-      "title": "Session",
-      "type": "object",
-      "description": "Stores an active user session.",
-      "properties": {
-          "id": { "type": "string" },
-          "userId": { "type": "string" },
-          "userName": { "type": "string" },
-          "userPhoto": { "type": "string", "format": "uri" },
-          "loginTime": { "type": "string", "format": "date-time" },
-          "lastSeen": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "userId", "userName", "loginTime", "lastSeen"]
-    },
-    "SystemConfig": {
-      "title": "SystemConfig",
-      "type": "object",
-      "description": "Stores system-wide configuration, like admin credentials and software lock status.",
-      "properties": {
-          "id": { "type": "string" },
-          "isLocked": { "type": "boolean" },
-          "adminId": { "type": "string" },
-          "adminPass": { "type": "string" }
-      },
-      "required": ["id", "isLocked", "adminId", "adminPass"]
-    },
     "Config": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Config",
@@ -367,22 +324,6 @@
         "code",
         "addr"
       ]
-    },
-    "UserMapping": {
-      "title": "UserMapping",
-      "type": "object",
-      "description": "Maps an anonymous Firebase Auth UID to a staff document or admin role.",
-      "properties": {
-        "staffId": {
-          "type": "string",
-          "description": "The document ID of the staff member in the /staff collection."
-        },
-        "role": {
-          "type": "string",
-          "enum": ["admin"],
-          "description": "A special role, currently only 'admin'."
-        }
-      }
     },
     "Routine": {
       "title": "Routine",
@@ -446,12 +387,6 @@
         "teacherName"
       ]
     }
-  },
-  "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
   },
   "firestore": {
     "structure": [
@@ -523,36 +458,6 @@
             "$ref": "#/backend/entities/Holiday"
           },
           "description": "Stores holiday information."
-        }
-      },
-      {
-        "path": "/sessions/{sessionId}",
-        "definition": {
-          "entityName": "Session",
-          "schema": {
-            "$ref": "#/backend/entities/Session"
-          },
-          "description": "Stores active user sessions."
-        }
-      },
-      {
-        "path": "/systemConfig/{configId}",
-        "definition": {
-          "entityName": "SystemConfig",
-          "schema": {
-            "$ref": "#/backend/entities/SystemConfig"
-          },
-          "description": "Stores system-wide configurations."
-        }
-      },
-      {
-        "path": "/user_mappings/{userId}",
-        "definition": {
-          "entityName": "UserMapping",
-          "schema": {
-            "$ref": "#/backend/entities/UserMapping"
-          },
-          "description": "Maps anonymous Firebase Auth UIDs to staff documents or admin roles."
         }
       },
       {

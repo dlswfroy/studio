@@ -13,7 +13,6 @@ import {
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useUserSession } from '@/context/user-session-context';
-import { isLogoutInProgress } from '@/lib/logout-flag';
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -88,16 +87,6 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // This is the race condition guard.
-        // If a permission error occurs, we check if it happened during a logout process.
-        if (error.code === 'permission-denied' && isLogoutInProgress()) {
-          console.warn("Suppressed Firestore permission error during logout race condition.");
-          setData(null);
-          setError(null);
-          setIsLoading(false);
-          return; // Suppress the error
-        }
-        
         const path: string =
           memoizedTargetRefOrQuery.type === 'collection'
             ? (memoizedTargetRefOrQuery as CollectionReference).path

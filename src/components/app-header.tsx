@@ -19,8 +19,6 @@ import {
   FileText,
   Settings,
   ChevronDown,
-  User,
-  LogOut,
   Loader2,
 } from 'lucide-react';
 
@@ -37,11 +35,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUserSession } from '@/context/user-session-context';
 
 
@@ -61,14 +56,9 @@ const navItems = [
 ];
 
 export function AppHeader() {
-  const { session, isLoading } = useUserSession();
-  const router = useRouter();
+  const { session } = useUserSession();
   const pathname = usePathname();
   const { config, loading: isConfigLoading } = useSchoolConfig();
-
-  const handleLogout = () => {
-    router.push('/logout');
-  };
 
   const visibleNavItems = useMemo(() => {
     if (!session) return [];
@@ -160,35 +150,6 @@ export function AppHeader() {
               )}
           </nav>
         )}
-
-        <div className="flex items-center ml-auto gap-4">
-            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : session ? (
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="flex items-center gap-2 p-1 h-auto">
-                            <Avatar className="h-8 w-8">
-                                <AvatarImage src={session.photo || ''} alt={session.name} />
-                                <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
-                            </Avatar>
-                            <span className="hidden sm:inline text-sm font-medium text-foreground">{session.name}</span>
-                            <ChevronDown className="h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                         <DropdownMenuLabel>{session.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক'}</DropdownMenuLabel>
-                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={handleLogout}>
-                            <LogOut className="mr-2 h-4 w-4" />
-                            <span>লগ আউট</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            ) : pathname !== '/login' && (
-                 <Button asChild>
-                    <Link href="/login">লগইন</Link>
-                </Button>
-            )}
-        </div>
       </div>
     </header>
   );
