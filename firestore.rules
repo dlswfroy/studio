@@ -15,46 +15,53 @@ service cloud.firestore {
       return isAuthenticated() && getUserRole() == 'admin';
     }
 
-    // Allow login credential checks for anyone.
+    // Config is readable by anyone for login, writable only by admin
     match /configs/main {
       allow read: if true;
       allow write: if isAdmin();
     }
+
+    // Staff list is readable by anyone to check credentials for login. Writable by admin.
     match /staff/{staffId} {
        allow read: if true;
        allow write: if isAdmin();
     }
     
-    // User can create their own mapping upon login, and delete it upon logout.
+    // Users can manage their own mapping document.
     match /user_mappings/{userId} {
       allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Teachers and Admins can read most data
-    match /(students|collections|attendance|results|holidays|routines)/{docId} {
-        allow read: if isAuthenticated();
-    }
+    // --- Data Collection Rules ---
 
-    // Write permissions
     match /students/{studentId} {
+        allow read: if isAuthenticated();
         allow write: if isAdmin();
     }
+    
     match /collections/{collectionId} {
-        allow write: if isAuthenticated(); // Teachers can add fee collections
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated(); // Teachers and Admins can add fee collections
     }
+    
     match /attendance/{attendanceId} {
-        allow write: if isAuthenticated(); // Teachers need to take attendance
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated(); // Teachers and Admins need to take attendance
     }
+    
     match /results/{resultId} {
-        allow write: if isAuthenticated(); // Teachers need to input marks
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated(); // Teachers and Admins need to input marks
     }
+    
     match /routines/{routineId} {
+        allow read: if isAuthenticated();
         allow write: if isAdmin();
     }
+    
     match /holidays/{holidayId} {
+        allow read: if isAuthenticated();
         allow write: if isAdmin();
     }
   }
 }
-
-  
