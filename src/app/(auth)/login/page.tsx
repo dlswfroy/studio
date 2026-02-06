@@ -63,11 +63,15 @@ export default function LoginPage() {
         }
       } else {
         // Staff login check (using mobile number as user ID and password for simplicity)
-        const staffQuery = query(collection(firestore, 'staff'), where('mobile', '==', data.userId));
+        const staffQuery = query(
+          collection(firestore, 'staff'),
+          where('mobile', '==', data.userId),
+          where('isVerified', '==', true) // Ensure the staff member is verified
+        );
         const staffSnapshot = await getDocs(staffQuery);
 
         if (staffSnapshot.empty) {
-          throw new Error('এই মোবাইল নম্বর দিয়ে কোনো স্টাফকে খুঁজে পাওয়া যায়নি।');
+          throw new Error('এই মোবাইল নম্বর দিয়ে কোনো ভেরিফাইড স্টাফকে খুঁজে পাওয়া যায়নি।');
         }
 
         const staffDoc = staffSnapshot.docs[0];

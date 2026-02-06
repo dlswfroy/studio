@@ -55,8 +55,10 @@ service cloud.firestore {
     }
 
     match /staff/{staffId} {
-      allow read: if hasPermission('শিক্ষক ও কর্মচারী');
-      // Only admin can write to prevent self-permission-escalation
+      // Allow any authenticated user (including anonymous users trying to log in)
+      // to read the staff list to verify credentials.
+      allow read: if request.auth != null;
+      // Only admin can write to prevent self-permission-escalation.
       allow write: if isAdmin();
     }
 
