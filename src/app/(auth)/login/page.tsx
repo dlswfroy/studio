@@ -24,6 +24,7 @@ import { Loader2 } from 'lucide-react';
 import { useSchoolConfig } from '@/context/school-config-context';
 import Image from 'next/image';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { schoolConfig as initialSchoolConfig } from '@/lib/data';
 
 
 const loginSchema = z.object({
@@ -58,9 +59,9 @@ export default function LoginPage() {
     try {
         const configDocRef = doc(firestore, 'configs', 'main');
         const configDoc = await getDoc(configDocRef);
-        const liveConfig = configDoc.exists() ? configDoc.data() : null;
+        const configToUse = configDoc.exists() ? configDoc.data() : initialSchoolConfig;
 
-        if (liveConfig && data.username === liveConfig.adminUsername && data.password === liveConfig.adminPassword) {
+        if (configToUse && data.username === configToUse.adminUsername && data.password === configToUse.adminPassword) {
             const userCredential = await signInAnonymously(auth);
             const user = userCredential.user;
             await setDoc(doc(firestore, 'user_mappings', user.uid), {
@@ -68,6 +69,15 @@ export default function LoginPage() {
                 staffId: 'admin',
                 role: 'admin',
             });
+
+            if (!configDoc.exists()) {
+                try {
+                    await setDoc(configDocRef, initialSchoolConfig);
+                } catch (e) {
+                    console.error("Failed to create initial config doc on first login:", e);
+                }
+            }
+            
             toast({ title: 'অ্যাডমিন লগইন সফল হয়েছে' });
             router.push('/dashboard');
             return;
