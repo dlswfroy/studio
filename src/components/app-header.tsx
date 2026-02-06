@@ -19,6 +19,8 @@ import {
   FileText,
   Settings,
   ChevronDown,
+  LogOut,
+  User,
   Loader2,
 } from 'lucide-react';
 
@@ -39,8 +41,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { useUserSession } from '@/context/user-session-context';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 
 const navItems = [
@@ -59,7 +64,7 @@ const navItems = [
 ];
 
 export function AppHeader() {
-  const { session } = useUserSession();
+  const { session, isLoading: isSessionLoading } = useUserSession();
   const pathname = usePathname();
   const { config, loading: isConfigLoading } = useSchoolConfig();
 
@@ -88,13 +93,13 @@ export function AppHeader() {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col pt-10">
-                <SheetHeader className="sr-only">
-                  <SheetTitle>Mobile Menu</SheetTitle>
+                 <SheetHeader className="text-left">
+                  <SheetTitle>মেনু</SheetTitle>
                   <SheetDescription>
-                    A list of links to navigate the application.
+                    অ্যাপলিকেশনের বিভিন্ন অংশে যান।
                   </SheetDescription>
                 </SheetHeader>
-                <nav className="grid gap-2 text-base font-medium">
+                <nav className="grid gap-2 text-base font-medium mt-4">
                   {visibleNavItems.map((item) => (
                     <SheetClose asChild key={item.href}>
                       <Link
@@ -133,7 +138,7 @@ export function AppHeader() {
         </Link>
         
         {session && (
-          <nav className="hidden items-center gap-1 md:flex flex-1">
+          <nav className="hidden items-center gap-1 md:flex">
               {primaryNavItems.map((item) => (
                   <Button asChild variant={pathname === item.href ? "secondary" : "ghost"} size="sm" key={item.href}>
                       <Link href={item.href} className="text-sm font-medium">
@@ -159,6 +164,39 @@ export function AppHeader() {
               )}
           </nav>
         )}
+        
+        <div className="ml-auto">
+          {isSessionLoading ? (
+            <Loader2 className="h-6 w-6 animate-spin" />
+          ) : session ? (
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                    <Avatar>
+                        <AvatarImage src={session.photo} alt={session.name} />
+                        <AvatarFallback>
+                            <User />
+                        </AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel className='text-center'>{session.name}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                        <Link href="/logout">
+                            <LogOut className="mr-2" />
+                            লগ-আউট
+                        </Link>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button asChild variant="outline">
+              <Link href="/login"><LogIn className='mr-2'/> লগইন</Link>
+            </Button>
+          )}
+        </div>
       </div>
     </header>
   );

@@ -12,8 +12,16 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   const { session, isLoading } = useUserSession();
+  const router = useRouter();
 
-  if (isLoading) {
+  useEffect(() => {
+    // If loading is finished and there is no session, redirect to login.
+    if (!isLoading && !session) {
+      router.replace('/login');
+    }
+  }, [session, isLoading, router]);
+
+  if (isLoading || !session) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
