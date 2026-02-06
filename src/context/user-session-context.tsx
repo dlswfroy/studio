@@ -3,8 +3,8 @@
 import { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore } from '@/firebase';
-import { Auth, User, onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc, deleteDoc, setDoc } from 'firebase/firestore';
+import { Auth, User, onAuthStateChanged, signOut, type Unsubscribe } from 'firebase/auth';
+import { doc, getDoc, deleteDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import type { Staff, UserSession, SchoolConfig } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -47,9 +47,16 @@ export function UserSessionProvider({ children }: { children: React.ReactNode })
     const pathname = usePathname();
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (user: User | null) => {
+        let staffListenerUnsubscribe: Unsubscribe | null = null;
+
+        const authUnsubscribe = onAuthStateChanged(auth, async (user: User | null) => {
+            // Clean up previous staff listener if it exists
+            if (staffListenerUnsubscribe) {
+                staffListenerUnsubscribe();
+                staffListenerUnsubscribe = null;
+            }
+            
             if (user) {
-                // User is signed in via Firebase Auth (anonymously in our case)
                 const mappingDocRef = doc(firestore, 'user_mappings', user.uid);
                 try {
                     const mappingDoc = await getDoc(mappingDocRef);
@@ -63,43 +70,59 @@ export function UserSessionProvider({ children }: { children: React.ReactNode })
                             setSession({
                                 id: 'admin',
                                 name: configData?.adminUsername || 'প্রধান অ্যাডমিন',
-                                permissions: allNavItems.map(item => item.label), // Grant all permissions to admin
+                                permissions: allNavItems.map(item => item.label),
                                 photo: staffPhotoPlaceholder,
                                 role: 'admin',
                                 auth_uid: user.uid,
                             });
+                             setIsLoading(false);
                         } else {
                             const staffDocRef = doc(firestore, 'staff', mappingData.staffId);
-                            const staffDoc = await getDoc(staffDocRef);
-                            if (staffDoc.exists()) {
-                                const staffData = staffDoc.data() as Staff;
-                                setSession({
-                                    id: staffData.id,
-                                    name: staffData.name,
-                                    permissions: staffData.permissions || [],
-                                    photo: staffData.photo || staffPhotoPlaceholder,
-                                    role: 'teacher',
-                                    auth_uid: user.uid,
-                                });
-                            } else {
-                                await signOut(auth);
-                            }
+                            
+                            staffListenerUnsubscribe = onSnapshot(staffDocRef, (staffDoc) => {
+                                if (staffDoc.exists()) {
+                                    const staffData = staffDoc.data() as Staff;
+                                    setSession({
+                                        id: staffData.id,
+                                        name: staffData.name,
+                                        permissions: staffData.permissions || [],
+                                        photo: staffData.photo || staffPhotoPlaceholder,
+                                        role: 'teacher',
+                                        auth_uid: user.uid,
+                                    });
+                                } else {
+                                    // Staff document was deleted, so log out.
+                                    signOut(auth);
+                                }
+                                setIsLoading(false);
+                            }, (error) => {
+                                console.error("Error listening to staff document:", error);
+                                signOut(auth);
+                                setIsLoading(false);
+                            });
                         }
                     } else {
                         await signOut(auth);
+                        setIsLoading(false);
                     }
                 } catch (error) {
                     console.error("Error fetching user session:", error);
                     await signOut(auth);
+                    setIsLoading(false);
                 }
             } else {
                 setSession(null);
+                setIsLoading(false);
             }
-            setIsLoading(false);
             setIsLoggingOut(false);
         });
 
-        return () => unsubscribe();
+        return () => {
+            authUnsubscribe();
+            if (staffListenerUnsubscribe) {
+                staffListenerUnsubscribe();
+            }
+        };
     }, [auth, firestore]);
     
     const logout = useCallback(async () => {
@@ -113,14 +136,12 @@ export function UserSessionProvider({ children }: { children: React.ReactNode })
             }
         }
         await signOut(auth);
-        // The onAuthStateChanged listener will handle setting session to null
         router.push('/login');
     }, [auth, firestore, router, session]);
     
 
     const contextValue = { session, isLoading, isLoggingOut, logout };
 
-    // Render children immediately if on a public path
     if (pathname === '/login') {
         return (
              <UserSessionContext.Provider value={contextValue}>
@@ -147,5 +168,3 @@ export function useUserSession() {
     }
     return context;
 }
-
-  
