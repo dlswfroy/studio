@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -10,7 +11,7 @@ import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LogoutPage() {
-  const { session } = useUserSession();
+  const { session, isLoading: isSessionLoading } = useUserSession();
   const firestore = useFirestore();
   const auth = useAuth();
   const router = useRouter();
@@ -18,46 +19,51 @@ export default function LogoutPage() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
-    // This effect runs to perform the logout operation.
-    // The isLoggingOut flag prevents it from running multiple times during re-renders.
-    if (isLoggingOut) return;
+    // Prevent re-entry and wait for session to be loaded.
+    if (isLoggingOut || isSessionLoading) return;
 
     const performLogout = async () => {
       setIsLoggingOut(true);
+      
+      // Capture the UID before the session is destroyed.
+      const uidToClear = session?.auth_uid;
 
-      // If there's a valid session, clean up its associated Firestore documents.
-      if (session?.auth_uid) {
+      // 1. Sign out from Firebase Auth first. This detaches listeners on protected pages.
+      await signOut(auth);
+
+      // 2. After sign-out, clean up the associated Firestore documents.
+      if (uidToClear) {
         try {
           const batch = writeBatch(firestore);
-          const mappingRef = doc(firestore, 'user_mappings', session.auth_uid);
-          const sessionRef = doc(firestore, 'sessions', session.auth_uid);
+          const mappingRef = doc(firestore, 'user_mappings', uidToClear);
+          const sessionRef = doc(firestore, 'sessions', uidToClear);
           
           batch.delete(mappingRef);
           batch.delete(sessionRef);
           
           await batch.commit();
         } catch (error) {
-          console.error("Error cleaning up session documents:", error);
-          toast({
-            variant: 'destructive',
-            title: 'লগ-আউট ত্রুটি',
-            description: 'সেশন পরিষ্কার করার সময় একটি সমস্যা হয়েছে।',
-          });
+          // This error is not critical for the user as they are already logged out.
+          // Log it for debugging purposes.
+          console.error("Error cleaning up session documents after logout:", error);
         }
       }
 
-      // Always sign out from Firebase Auth.
-      // The onAuthStateChanged listener in UserSessionProvider will detect this,
-      // set the session to null, and the main layout guard will redirect to /login.
-      await signOut(auth);
-      
-      // As a final fallback, manually redirect to login page.
+      // 3. Finally, redirect to login page. The session is already null.
       router.push('/login');
     };
 
+    // If there's no session, and we are not in the process of logging out,
+    // it means the user landed here directly. Redirect them to login.
+    if (!session) {
+      router.push('/login');
+      return;
+    }
+    
+    // If there is a session, start the logout process.
     performLogout();
 
-  }, [session, auth, firestore, router, toast, isLoggingOut]);
+  }, [session, isSessionLoading, auth, firestore, router, toast, isLoggingOut]);
 
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center gap-4">
