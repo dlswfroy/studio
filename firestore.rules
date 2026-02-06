@@ -30,57 +30,57 @@ service cloud.firestore {
     }
 
     // --- STUDENTS ---
-    match /students {
-      allow list: if isAuthenticated();
-    }
     match /students/{studentId} {
       allow get: if isAuthenticated();
       allow write: if isAdmin();
     }
-
-    // --- COLLECTIONS (Fees) ---
-    match /collections {
+     match /students {
       allow list: if isAuthenticated();
     }
+
+    // --- COLLECTIONS (Fees) ---
     match /collections/{collectionId} {
       allow get: if isAuthenticated();
       allow write: if isAuthenticated();
     }
-
-    // --- ATTENDANCE ---
-    match /attendance {
+    match /collections {
       allow list: if isAuthenticated();
     }
+
+    // --- ATTENDANCE ---
     match /attendance/{attendanceId} {
       allow get: if isAuthenticated();
       allow write: if isAuthenticated();
     }
-
-    // --- RESULTS ---
-    match /results {
+     match /attendance {
       allow list: if isAuthenticated();
     }
+
+    // --- RESULTS ---
     match /results/{resultId} {
       allow get: if isAuthenticated();
       allow write: if isAuthenticated();
     }
-
-    // --- ROUTINES ---
-    match /routines {
+    match /results {
       allow list: if isAuthenticated();
     }
+
+    // --- ROUTINES ---
     match /routines/{routineId} {
       allow get: if isAuthenticated();
       allow write: if isAdmin();
     }
-
-    // --- HOLIDAYS ---
-    match /holidays {
+    match /routines {
       allow list: if isAuthenticated();
     }
+
+    // --- HOLIDAYS ---
     match /holidays/{holidayId} {
       allow get: if isAuthenticated();
       allow write: if isAdmin();
+    }
+     match /holidays {
+      allow list: if isAuthenticated();
     }
   }
 }
