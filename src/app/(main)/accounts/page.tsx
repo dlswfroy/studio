@@ -178,9 +178,10 @@ export default function AccountsPage() {
             toast({ title: 'শিক্ষার্থী পাওয়া গেছে', description: `নাম: ${student.name_bn}` });
 
             setIsLedgerLoading(true);
-            const collectionsQuery = query(collection(firestore, 'collections'), where('studentId', '==', student.id), orderBy('date', 'asc'));
+            const collectionsQuery = query(collection(firestore, 'collections'), where('studentId', '==', student.id));
             const collectionsSnapshot = await getDocs(collectionsQuery);
-            const collections = collectionsSnapshot.docs.map(doc => ({...doc.data(), id: doc.id } as Collection));
+            const collections = collectionsSnapshot.docs.map(doc => ({...doc.data(), id: doc.id } as Collection))
+                .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
             const currentYear = new Date().getFullYear();
             const yearCollections = collections.filter(c => new Date(c.date).getFullYear() === currentYear);
             setStudentCollections(yearCollections);
@@ -580,7 +581,16 @@ export default function AccountsPage() {
       </Dialog>
       
       <Card>
-          <CardHeader className="flex flex-row items-center justify-between"><div><CardTitle>আদায়কৃত ফি-এর তালিকা</CardTitle><CardDescription>এখানে সকল আদায়কৃত ফি-এর তথ্য দেখুন।</CardDescription></div><Select value={historyClassFilter} onValueChange={setHistoryClassFilter}><SelectTrigger className="w-[180px]"><SelectValue placeholder="শ্রেণি ফিল্টার" /></SelectTrigger><SelectContent><SelectItem value="all">সকল শ্রেণি</SelectItem>{classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select></CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div><CardTitle>আদায়কৃত ফি-এর তালিকা</CardTitle><CardDescription>এখানে সকল আদায়কৃত ফি-এর তথ্য দেখুন।</CardDescription></div>
+            <Select value={historyClassFilter} onValueChange={setHistoryClassFilter}>
+              <SelectTrigger className="w-[180px]"><SelectValue placeholder="শ্রেণি ফিল্টার" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">সকল শ্রেণি</SelectItem>
+                {classOptions.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </CardHeader>
           <CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>রোল</TableHead><TableHead>নাম</TableHead><TableHead>তারিখ</TableHead><TableHead>বিবরণ</TableHead><TableHead className="font-bold text-right">মোট</TableHead><TableHead>আদায়কারী</TableHead><TableHead className="text-right">অ্যাকশন</TableHead></TableRow></TableHeader>
                       <TableBody>
                         {loadingCollections && ( <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></TableCell></TableRow> )}
