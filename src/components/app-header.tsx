@@ -47,7 +47,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const allNavItems = [
   { href: '/dashboard', label: 'ড্যাসবোর্ড', icon: LayoutGrid },
-  { href: '/students', label: 'শিক্ষার্থীর তথ্য', icon: GraduationCap },
   { href: '/add-student', label: 'নতুন শিক্ষার্থী যোগ', icon: UserPlus },
   { href: '/attendance', label: 'ডিজিটাল হাজিরা', icon: Clock },
   { href: '/routine', label: 'ক্লাস রুটিন', icon: BookOpenCheck },
@@ -202,5 +201,3 @@ export function AppHeader() {
     </header>
   );
 }
-
-  

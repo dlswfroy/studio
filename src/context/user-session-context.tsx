@@ -23,7 +23,6 @@ const staffPhotoPlaceholder = PlaceHolderImages.find(p => p.id === 'staff_photo_
 // Dummy nav items for permission check
 const allNavItems = [
   { href: '/dashboard', label: 'ড্যাসবোর্ড' },
-  { href: '/students', label: 'শিক্ষার্থীর তথ্য' },
   { href: '/add-student', label: 'নতুন শিক্ষার্থী যোগ' },
   { href: '/attendance', label: 'ডিজিটাল হাজিরা' },
   { href: '/routine', label: 'ক্লাস রুটিন' },
@@ -37,7 +36,7 @@ const allNavItems = [
 ];
 
 
-export function UserSessionProvider({ children }: { children: React.ReactNode }) {
+export function UserSessionProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<UserSession | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
