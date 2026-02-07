@@ -128,8 +128,8 @@ export default function DashboardPage() {
 
         if (todaysAttendance && students) {
             const studentCountByClass: {[key: string]: number} = {};
-            students.forEach(s => {
-                studentCountByClass[s.class] = (studentCountByClass[s.class] || 0) + 1;
+            todaysAttendance.forEach(record => {
+                studentCountByClass[record.classId] = Object.keys(record.studentStatus).length;
             });
 
             todaysAttendance.forEach(record => {
@@ -173,9 +173,14 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="font-headline text-3xl font-bold text-primary">
-        ড্যাসবোর্ড
-      </h2>
+      <div className="space-y-1">
+        <h2 className="font-headline text-3xl font-bold text-primary">
+          {session ? `স্বাগতম, ${session.name}` : 'ড্যাসবোর্ড'}
+        </h2>
+        <p className="text-lg text-muted-foreground">
+          বীরগঞ্জ পৌর উচ্চ বিদ্যালয়ের অনলাইন ম্যানেজম্যান্ট সিস্টেমে আপনাকে স্বাগতম।
+        </p>
+      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         
         <Card>
