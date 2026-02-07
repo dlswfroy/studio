@@ -174,7 +174,7 @@ export default function LoginPage() {
                     />
                  }
                 <CardTitle className="mt-4 font-headline text-2xl">{config.name}</CardTitle>
-                <CardDescription className="!font-headline !pt-2 !text-xl !font-bold !text-primary">
+                <CardDescription className="pt-2 text-base text-primary">
                     বীরগঞ্জ পৌর উচ্চ বিদ্যালয়ের অনলাইন ম্যানেজম্যান্ট সিষ্টেমে আপনাকে স্বাগতম।
                 </CardDescription>
                 <p className="text-sm text-muted-foreground">
