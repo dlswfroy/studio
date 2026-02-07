@@ -159,7 +159,7 @@ export default function StudentProfilePage() {
                                 <div className="space-y-1 sm:col-span-2 pt-2 border-t mt-2"><Label className="text-muted-foreground">মাতার নাম (বাংলা)</Label><p className="font-semibold">{student.m_name_bn}</p></div>
                                 <div className="space-y-1 sm:col-span-2"><Label className="text-muted-foreground">মাতার নাম (ইংরেজি)</Label><p className="font-semibold">{student.m_name_en}</p></div>
 
-                                <div className="space-y-1 pt-2 border-t mt-2"><Label className="text-muted-foreground">জন্ম তারিখ</Label><p className="font-semibold">{student.dob ? format(new Date(student.dob), 'dd/MM/yyyy') : 'N/A'}</p></div>
+                                <div className="space-y-1 pt-2 border-t mt-2"><Label className="text-muted-foreground">জন্ম তারিখ</Label><p className="font-semibold">{student.dob && !isNaN(new Date(student.dob).getTime()) ? format(new Date(student.dob), 'dd/MM/yyyy') : (student.dob || 'N/A')}</p></div>
                                 <div className="space-y-1 pt-2 border-t mt-2"><Label className="text-muted-foreground">জন্ম নিবন্ধন নম্বর</Label><p className="font-semibold">{student.brn || 'N/A'}</p></div>
                                 
                                 <div className="space-y-1"><Label className="text-muted-foreground">লিঙ্গ</Label><p className="font-semibold">{student.gender}</p></div>
