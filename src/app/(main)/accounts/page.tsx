@@ -154,6 +154,12 @@ export default function AccountsPage() {
 
   useEffect(() => { if (editingCollection) { editForm.reset(editingCollection); } }, [editingCollection, editForm]);
 
+  useEffect(() => {
+    if (session && showCollectionForm) {
+      form.setValue('collectorId', session.id);
+    }
+  }, [session, showCollectionForm, form]);
+
   const handleSearchStudent = async () => {
     if (!searchClass || !searchRoll || !firestore) {
       toast({ variant: 'destructive', title: 'ত্রুটি', description: 'অনুগ্রহ করে শ্রেণি ও রোল নম্বর দিন।' });
@@ -290,18 +296,20 @@ export default function AccountsPage() {
 
   const onSubmit = (data: CollectionFormData) => {
     const collectionsCollection = firestore ? collection(firestore, 'collections') : null;
-    if (!collectionsCollection || !firestore) return;
+    if (!collectionsCollection || !firestore || !session) {
+        toast({ variant: 'destructive', title: 'ত্রুটি', description: 'আদায়কারী সেশন পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।' });
+        return;
+    }
     if (totalFee <= 0) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'মোট আদায়ের পরিমাণ শূন্য হতে পারে না।' });
         return;
     }
-
-    const selectedStaff = staffList?.find(s => s.id === data.collectorId);
     
     const docData = {
         ...data,
         studentName: selectedStudent?.name_bn,
-        collectorName: selectedStaff?.name || 'Unknown',
+        collectorId: session.id,
+        collectorName: session.name,
         total: totalFee,
         date: new Date().toISOString(),
         createdAt: serverTimestamp(),
@@ -556,7 +564,10 @@ export default function AccountsPage() {
                     </div>
                     <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3 items-end">
                         <div className="space-y-2"><Label>আদায়ের তারিখ</Label><Input value={format(new Date(), 'dd/MM/yyyy')} readOnly disabled /></div>
-                        <Controller control={form.control} name="collectorId" render={({ field }) => ( <div className="space-y-2"><Label>আদায়কারী</Label><Select onValueChange={field.onChange} defaultValue={field.value}><SelectTrigger><SelectValue placeholder="আদায়কারীর নাম" /></SelectTrigger><SelectContent>{loadingStaff ? <SelectItem value="loading" disabled>লোড হচ্ছে...</SelectItem> : staffList && staffList.length > 0 ? staffList.map(staff => (<SelectItem key={staff.id} value={staff.id}>{staff.name}</SelectItem>)) : <SelectItem value="no-staff" disabled>কোনো স্টাফ পাওয়া যায়নি</SelectItem>}</SelectContent></Select></div> )}/>
+                        <div className="space-y-2">
+                          <Label>আদায়কারী</Label>
+                          <Input value={session?.name || ''} readOnly disabled />
+                        </div>
                         <div className="space-y-2"><Label className="text-lg">সর্বমোট আদায়</Label><div className="text-2xl font-bold text-primary p-2 border rounded-md bg-muted">৳ {new Intl.NumberFormat('bn-BD').format(totalFee)}</div></div>
                     </div>
                     <CardFooter className="justify-end px-0 pt-6"><Button type="submit" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <Save />} আদায় সেভ করুন</Button></CardFooter>
