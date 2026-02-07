@@ -39,7 +39,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Search, Save, Printer, Edit, Trash2, Loader2, PlusCircle } from 'lucide-react';
 import type { Collection, Staff, Student } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, serverTimestamp, query, where, getDocs, deleteDoc, doc, orderBy, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, where, getDocs, deleteDoc, doc, updateDoc, type Timestamp } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -131,7 +131,7 @@ export default function AccountsPage() {
   const staffQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'staff') : null), [firestore, session]);
   const { data: staffList, loading: loadingStaff } = useCollection<Staff>(staffQuery);
 
-  const collectionsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'collections'), orderBy('createdAt', 'desc')) : null), [firestore, session]);
+  const collectionsQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'collections')) : null), [firestore, session]);
   const { data: collectionHistory, loading: loadingCollections } = useCollection<Collection>(collectionsQuery);
 
 
@@ -344,8 +344,16 @@ export default function AccountsPage() {
   };
 
   const filteredHistory = useMemo(() => {
-    if (historyClassFilter === 'all') return collectionHistory;
-    return collectionHistory?.filter(item => item.class === historyClassFilter);
+    const sortedHistory = collectionHistory 
+      ? [...collectionHistory].sort((a, b) => {
+          const dateA = (a.createdAt as Timestamp)?.toDate() || new Date(a.date);
+          const dateB = (b.createdAt as Timestamp)?.toDate() || new Date(b.date);
+          return dateB.getTime() - dateA.getTime();
+        })
+      : [];
+
+    if (historyClassFilter === 'all') return sortedHistory;
+    return sortedHistory.filter(item => item.class === historyClassFilter);
   }, [collectionHistory, historyClassFilter]);
 
   const handleReceiptClick = (collectionItem: Collection) => { setReceiptData(collectionItem); setIsReceiptDialogOpen(true); };
@@ -597,7 +605,20 @@ export default function AccountsPage() {
                         {!loadingCollections && filteredHistory?.length === 0 ? ( <TableRow><TableCell colSpan={7} className="h-24 text-center text-muted-foreground">কোনো আদায়ের তথ্য পাওয়া যায়নি।</TableCell></TableRow> ) : (
                             filteredHistory?.map((item) => {
                                 const descriptions = [
-                                    item.monthly_fee_current && `মাসিক বেতন (${item.monthly_fee_month}): ৳${item.monthly_fee_current}`, item.monthly_fee_due && `বকেয়া: ৳${item.monthly_fee_due}`, item.monthly_fee_fine && `জরিমানা: ৳${item.monthly_fee_fine}`, item.exam_fee_half_yearly && `অর্ধ-বার্ষিক ফি: ৳${item.exam_fee_half_yearly}`, item.exam_fee_annual && `বার্ষিক ফি: ৳${item.exam_fee_annual}`, item.exam_fee_pre_test && `প্রাক-নির্বাচনী ফি: ৳${item.exam_fee_pre_test}`, item.exam_fee_test && `নির্বাচনী ফি: ৳${item.exam_fee_test}`, item.admission_fee && `ভর্তি ফি: ৳${item.admission_fee}`, item.session_fee && `সেশন ফি: ৳${item.session_fee}`, item.scout_fee && `স্কাউট ফি: ৳${item.scout_fee}`, item.development_fee && `উন্নয়ন ফি: ৳${item.development_fee}`, item.library_fee && `লাইব্রেরি ফি: ৳${item.library_fee}`, item.tiffin_fee && `টিফিন ফি: ৳${item.tiffin_fee}`, item.others_fee && `বিবিধ: ৳${item.others_fee}`,
+                                    item.monthly_fee_current > 0 && `মাসিক বেতন (${item.monthly_fee_month}): ৳${item.monthly_fee_current}`,
+                                    item.monthly_fee_due > 0 && `বকেয়া: ৳${item.monthly_fee_due}`,
+                                    item.monthly_fee_fine > 0 && `জরিমানা: ৳${item.monthly_fee_fine}`,
+                                    item.exam_fee_half_yearly > 0 && `অর্ধ-বার্ষিক ফি: ৳${item.exam_fee_half_yearly}`,
+                                    item.exam_fee_annual > 0 && `বার্ষিক ফি: ৳${item.exam_fee_annual}`,
+                                    item.exam_fee_pre_test > 0 && `প্রাক-নির্বাচনী ফি: ৳${item.exam_fee_pre_test}`,
+                                    item.exam_fee_test > 0 && `নির্বাচনী ফি: ৳${item.exam_fee_test}`,
+                                    item.admission_fee > 0 && `ভর্তি ফি: ৳${item.admission_fee}`,
+                                    item.session_fee > 0 && `সেশন ফি: ৳${item.session_fee}`,
+                                    item.scout_fee > 0 && `স্কাউট ফি: ৳${item.scout_fee}`,
+                                    item.development_fee > 0 && `উন্নয়ন ফি: ৳${item.development_fee}`,
+                                    item.library_fee > 0 && `লাইব্রেরি ফি: ৳${item.library_fee}`,
+                                    item.tiffin_fee > 0 && `টিফিন ফি: ৳${item.tiffin_fee}`,
+                                    item.others_fee > 0 && `বিবিধ: ৳${item.others_fee}`,
                                 ].filter(Boolean).join(', ');
 
                                 return (
@@ -630,20 +651,20 @@ export default function AccountsPage() {
                         <Table className="mt-2 text-sm">
                             <TableHeader><TableRow><TableHead>বিবরণ</TableHead><TableHead className="text-right">পরিমাণ (৳)</TableHead></TableRow></TableHeader>
                             <TableBody>
-                                {receiptData?.monthly_fee_current && receiptData?.monthly_fee_current > 0 && ( <TableRow><TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_current)}</TableCell></TableRow> )}
-                                {receiptData?.monthly_fee_due && receiptData?.monthly_fee_due > 0 && ( <TableRow><TableCell>বকেয়া বেতন</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_due)}</TableCell></TableRow> )}
-                                {receiptData?.monthly_fee_fine && receiptData?.monthly_fee_fine > 0 && ( <TableRow><TableCell>জরিমানা</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_fine)}</TableCell></TableRow> )}
-                                {receiptData?.exam_fee_half_yearly && receiptData?.exam_fee_half_yearly > 0 && ( <TableRow><TableCell>অর্ধ-বার্ষিক ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_half_yearly)}</TableCell></TableRow> )}
-                                {receiptData?.exam_fee_annual && receiptData?.exam_fee_annual > 0 && ( <TableRow><TableCell>বার্ষিক ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_annual)}</TableCell></TableRow> )}
-                                {receiptData?.exam_fee_pre_test && receiptData?.exam_fee_pre_test > 0 && ( <TableRow><TableCell>প্রাক-নির্বাচনী ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_pre_test)}</TableCell></TableRow> )}
-                                {receiptData?.exam_fee_test && receiptData?.exam_fee_test > 0 && ( <TableRow><TableCell>নির্বাচনী ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_test)}</TableCell></TableRow> )}
-                                {receiptData?.admission_fee && receiptData?.admission_fee > 0 && ( <TableRow><TableCell>ভর্তি ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell></TableRow> )}
-                                {receiptData?.session_fee && receiptData?.session_fee > 0 && ( <TableRow><TableCell>সেশন ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_fee)}</TableCell></TableRow> )}
-                                {receiptData?.scout_fee && receiptData?.scout_fee > 0 && ( <TableRow><TableCell>স্কাউট ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.scout_fee)}</TableCell></TableRow> )}
-                                {receiptData?.development_fee && receiptData?.development_fee > 0 && ( <TableRow><TableCell>উন্নয়ন ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.development_fee)}</TableCell></TableRow> )}
-                                {receiptData?.library_fee && receiptData?.library_fee > 0 && ( <TableRow><TableCell>লাইব্রেরি ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.library_fee)}</TableCell></TableRow> )}
-                                {receiptData?.tiffin_fee && receiptData?.tiffin_fee > 0 && ( <TableRow><TableCell>টিফিন ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.tiffin_fee)}</TableCell></TableRow> )}
-                                {receiptData?.others_fee && receiptData?.others_fee > 0 && ( <TableRow><TableCell>বিবিধ</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell></TableRow> )}
+                                {receiptData?.monthly_fee_current > 0 && ( <TableRow><TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_current)}</TableCell></TableRow> )}
+                                {receiptData?.monthly_fee_due > 0 && ( <TableRow><TableCell>বকেয়া বেতন</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_due)}</TableCell></TableRow> )}
+                                {receiptData?.monthly_fee_fine > 0 && ( <TableRow><TableCell>জরিমানা</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_fine)}</TableCell></TableRow> )}
+                                {receiptData?.exam_fee_half_yearly > 0 && ( <TableRow><TableCell>অর্ধ-বার্ষিক ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_half_yearly)}</TableCell></TableRow> )}
+                                {receiptData?.exam_fee_annual > 0 && ( <TableRow><TableCell>বার্ষিক ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_annual)}</TableCell></TableRow> )}
+                                {receiptData?.exam_fee_pre_test > 0 && ( <TableRow><TableCell>প্রাক-নির্বাচনী ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_pre_test)}</TableCell></TableRow> )}
+                                {receiptData?.exam_fee_test > 0 && ( <TableRow><TableCell>নির্বাচনী ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_test)}</TableCell></TableRow> )}
+                                {receiptData?.admission_fee > 0 && ( <TableRow><TableCell>ভর্তি ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell></TableRow> )}
+                                {receiptData?.session_fee > 0 && ( <TableRow><TableCell>সেশন ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_fee)}</TableCell></TableRow> )}
+                                {receiptData?.scout_fee > 0 && ( <TableRow><TableCell>স্কাউট ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.scout_fee)}</TableCell></TableRow> )}
+                                {receiptData?.development_fee > 0 && ( <TableRow><TableCell>উন্নয়ন ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.development_fee)}</TableCell></TableRow> )}
+                                {receiptData?.library_fee > 0 && ( <TableRow><TableCell>লাইব্রেরি ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.library_fee)}</TableCell></TableRow> )}
+                                {receiptData?.tiffin_fee > 0 && ( <TableRow><TableCell>টিফিন ফি</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.tiffin_fee)}</TableCell></TableRow> )}
+                                {receiptData?.others_fee > 0 && ( <TableRow><TableCell>বিবিধ</TableCell><TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell></TableRow> )}
                             </TableBody>
                             <TableFooter><TableRow className="font-bold text-base"><TableCell>সর্বমোট</TableCell><TableCell className="text-right">৳ {receiptData ? new Intl.NumberFormat('bn-BD').format(receiptData.total) : '0'}</TableCell></TableRow></TableFooter>
                         </Table>
@@ -657,3 +678,5 @@ export default function AccountsPage() {
     </div>
   );
 }
+
+    
