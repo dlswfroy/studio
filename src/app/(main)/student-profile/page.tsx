@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Loader2, Search, Printer, UserFind } from 'lucide-react';
+import { Loader2, Search, Printer, User } from 'lucide-react';
 import type { Student } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useSchoolConfig } from '@/context/school-config-context';
@@ -188,7 +188,7 @@ export default function StudentProfilePage() {
                 </Card>
             ) : (
                 <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-64 rounded-lg border border-dashed">
-                    <UserFind className="w-16 h-16 mb-4" />
+                    <User className="w-16 h-16 mb-4" />
                     <h3 className="font-semibold text-lg">শিক্ষার্থীর তথ্য এখানে প্রদর্শিত হবে</h3>
                     <p className="text-sm">অনুগ্রহ করে শ্রেণি ও রোল নম্বর দিয়ে অনুসন্ধান করুন।</p>
                 </div>
