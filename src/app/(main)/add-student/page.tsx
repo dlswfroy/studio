@@ -827,7 +827,7 @@ export default function AddStudentPage() {
                 setEditingStudent(null);
             }
         }}>
-        <DialogContent className="sm:max-w-[800px]">
+        <DialogContent className="sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>শিক্ষার্থীর তথ্য সম্পাদনা করুন</DialogTitle>
             <DialogDescription>
@@ -861,7 +861,7 @@ export default function AddStudentPage() {
                     <FormField control={editForm.control} name="class" render={({ field }) => (
                         <FormItem>
                             <FormLabel>শ্রেণি</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                                 <SelectContent>
                                     <SelectItem value="6">ষষ্ঠ</SelectItem>
@@ -914,6 +914,69 @@ export default function AddStudentPage() {
                     <FormField control={editForm.control} name="m_nid" render={({ field }) => (
                         <FormItem><FormLabel>মাতার NID</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                     )}/>
+                    <FormField control={editForm.control} name="gender" render={({ field }) => (
+                        <FormItem className="space-y-3 pt-2"><FormLabel>লিঙ্গ</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center space-x-4">
+                        <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="পুরুষ" /></FormControl><FormLabel className="font-normal">পুরুষ</FormLabel></FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="মহিলা" /></FormControl><FormLabel className="font-normal">মহিলা</FormLabel></FormItem>
+                        </RadioGroup></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="religion" render={({ field }) => (
+                        <FormItem><FormLabel>ধর্ম</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="ধর্ম নির্বাচন করুন" /></SelectTrigger></FormControl><SelectContent>
+                            <SelectItem value="ইসলাম">ইসলাম</SelectItem>
+                            <SelectItem value="হিন্দু">হিন্দু</SelectItem>
+                            <SelectItem value="খ্রিষ্টান">খ্রিষ্টান</SelectItem>
+                        </SelectContent></Select><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={editForm.control} name="group" render={({ field }) => (
+                        <FormItem><FormLabel>গ্রুপ</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="গ্রুপ নির্বাচন করুন" /></SelectTrigger></FormControl><SelectContent>
+                            <SelectItem value="প্রযোজ্য নয়">প্রযোজ্য নয়</SelectItem>
+                            <SelectItem value="বিজ্ঞান">বিজ্ঞান</SelectItem>
+                            <SelectItem value="মানবিক">মানবিক</SelectItem>
+                        </SelectContent></Select><FormMessage /></FormItem>
+                    )}/>
+                </div>
+                 <div className="space-y-4 pt-4 border-t">
+                    <div>
+                        <h4 className="font-semibold mb-2">বর্তমান ঠিকানা</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 border p-4 rounded-md">
+                            <FormField control={editForm.control} name="cur_addr.vill" render={({ field }) => (
+                                <FormItem><FormLabel>গ্রাম/ওয়ার্ড</FormLabel><FormControl><Input placeholder="গ্রাম/ওয়ার্ড" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="cur_addr.uni" render={({ field }) => (
+                                <FormItem><FormLabel>ইউনিয়ন/পৌরসভা</FormLabel><FormControl><Input placeholder="ইউনিয়ন/পৌরসভা" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="cur_addr.post" render={({ field }) => (
+                                <FormItem><FormLabel>ডাকঘর</FormLabel><FormControl><Input placeholder="ডাকঘর" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="cur_addr.upz" render={({ field }) => (
+                                <FormItem><FormLabel>উপজেলা</FormLabel><FormControl><Input placeholder="উপজেলা" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="cur_addr.dist" render={({ field }) => (
+                                <FormItem><FormLabel>জেলা</FormLabel><FormControl><Input placeholder="জেলা" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 className="font-semibold mb-2">স্থায়ী ঠিকানা</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 border p-4 rounded-md">
+                            <FormField control={editForm.control} name="per_addr.vill" render={({ field }) => (
+                                <FormItem><FormLabel>গ্রাম/ওয়ার্ড</FormLabel><FormControl><Input placeholder="গ্রাম/ওয়ার্ড" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="per_addr.uni" render={({ field }) => (
+                                <FormItem><FormLabel>ইউনিয়ন/পৌরসভা</FormLabel><FormControl><Input placeholder="ইউনিয়ন/পৌরসভা" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="per_addr.post" render={({ field }) => (
+                                <FormItem><FormLabel>ডাকঘর</FormLabel><FormControl><Input placeholder="ডাকঘর" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="per_addr.upz" render={({ field }) => (
+                                <FormItem><FormLabel>উপজেলা</FormLabel><FormControl><Input placeholder="উপজেলা" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                            <FormField control={editForm.control} name="per_addr.dist" render={({ field }) => (
+                                <FormItem><FormLabel>জেলা</FormLabel><FormControl><Input placeholder="জেলা" {...field} /></FormControl><FormMessage /></FormItem>
+                            )}/>
+                        </div>
+                    </div>
                 </div>
                  <DialogFooter className="pt-4">
                     <DialogClose asChild>
