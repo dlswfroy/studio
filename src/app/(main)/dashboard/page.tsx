@@ -2,11 +2,11 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid, LabelList } from 'recharts';
-import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2, TrendingUp, Clock } from 'lucide-react';
+import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2, TrendingUp, Clock, CalendarX } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import type { Student, Staff, Collection, Attendance, Routine } from '@/lib/types';
+import type { Student, Staff, Collection, Attendance, Routine, Holiday } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { useUserSession } from '@/context/user-session-context';
@@ -36,6 +36,9 @@ export default function DashboardPage() {
 
     const routinesQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'routines') : null), [firestore, session]);
     const { data: routines, loading: loadingRoutines } = useCollection<Routine>(routinesQuery);
+    
+    const holidaysQuery = useMemoFirebase(() => (firestore && session ? collection(firestore, 'holidays') : null), [firestore, session]);
+    const { data: holidays, loading: loadingHolidays } = useCollection<Holiday>(holidaysQuery);
 
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
@@ -62,33 +65,45 @@ export default function DashboardPage() {
 
     }, [monthlyCollections, today]);
 
-    const { currentPeriod, runningClasses } = useMemo(() => {
+    const { currentPeriod, runningClasses, isHoliday, holidayReason } = useMemo(() => {
         if (!currentTime || !routines) {
-            return { currentPeriod: null, runningClasses: [] };
+            return { currentPeriod: null, runningClasses: [], isHoliday: false, holidayReason: null };
         }
-
+    
+        const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+        const currentDayName = daysOfWeek[currentTime.getDay()];
+        const isWeekend = currentTime.getDay() === 5 || currentTime.getDay() === 6; // Friday & Saturday
+    
+        const formattedDate = format(currentTime, 'yyyy-MM-dd');
+        const holidayRecord = holidays?.find(h => h.date === formattedDate);
+    
+        if (isWeekend || holidayRecord) {
+            return { 
+                currentPeriod: null, 
+                runningClasses: [], 
+                isHoliday: true, 
+                holidayReason: holidayRecord?.reason || 'সাপ্তাহিক ছুটি' 
+            };
+        }
+    
         const periodTimes = [
             { period: '১ম', start: '10:30', end: '11:20' },
             { period: '২য়', start: '11:20', end: '12:10' },
             { period: '৩য়', start: '12:10', end: '13:00' },
-            // Break from 13:00 to 13:50
             { period: '৪র্থ', start: '13:50', end: '14:40' },
             { period: '৫ম', start: '14:40', end: '15:30' },
             { period: '৬ষ্ঠ', start: '15:30', end: '16:20' },
         ];
         
-        const daysOfWeek = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
-        const currentDayName = daysOfWeek[currentTime.getDay()];
-
         const now = currentTime.getHours() * 60 + currentTime.getMinutes();
-
+    
         let activePeriod: string | null = null;
         for (const p of periodTimes) {
             const [startH, startM] = p.start.split(':').map(Number);
             const [endH, endM] = p.end.split(':').map(Number);
             const startTime = startH * 60 + startM;
             const endTime = endH * 60 + endM;
-
+    
             if (now >= startTime && now < endTime) {
                 activePeriod = p.period;
                 break;
@@ -96,9 +111,9 @@ export default function DashboardPage() {
         }
         
         if (!activePeriod) {
-            return { currentPeriod: null, runningClasses: [] };
+            return { currentPeriod: null, runningClasses: [], isHoliday: false, holidayReason: null };
         }
-
+    
         const activeClasses = routines.filter(r => r.day === currentDayName && r.period === activePeriod);
         
         const classOptions = [
@@ -114,11 +129,11 @@ export default function DashboardPage() {
             ...r,
             className: classMap.get(r.classId) || r.classId,
         })).sort((a, b) => a.classId.localeCompare(b.classId));
-
-
-        return { currentPeriod: activePeriod, runningClasses: runningClassesWithNames };
-
-    }, [currentTime, routines]);
+    
+    
+        return { currentPeriod: activePeriod, runningClasses: runningClassesWithNames, isHoliday: false, holidayReason: null };
+    
+    }, [currentTime, routines, holidays]);
 
 
     const { chartData, totalPresent, totalAbsent, attendancePercentage } = useMemo(() => {
@@ -263,17 +278,25 @@ export default function DashboardPage() {
             <div>
                 <CardTitle>লাইভ ক্লাস মনিটর</CardTitle>
                 <CardDescription>
-                    {currentTime ? 
-                        `এখন ${currentTime.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}। ${currentPeriod ? `${currentPeriod} পিরিয়ড চলছে।` : 'এখন কোনো ক্লাস চলছে না বা বিরতি চলছে।'}` 
-                        : 'সময় লোড হচ্ছে...'
+                    {isHoliday
+                        ? `আজ ${holidayReason} উপলক্ষে ছুটি।`
+                        : (currentTime ? 
+                            `এখন ${currentTime.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}। ${currentPeriod ? `${currentPeriod} পিরিয়ড চলছে।` : 'এখন কোনো ক্লাস চলছে না বা বিরতি চলছে।'}` 
+                            : 'সময় লোড হচ্ছে...'
+                        )
                     }
                 </CardDescription>
             </div>
         </CardHeader>
         <CardContent>
-            {(loadingRoutines || !currentTime) ? (
+            {(loadingRoutines || !currentTime || loadingHolidays) ? (
                 <div className="flex h-24 items-center justify-center">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            ) : isHoliday ? (
+                <div className="flex h-24 items-center justify-center text-muted-foreground gap-2">
+                    <CalendarX className="h-6 w-6"/>
+                    <p>আজ কোনো নির্ধারিত ক্লাস নেই।</p>
                 </div>
             ) : runningClasses.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
