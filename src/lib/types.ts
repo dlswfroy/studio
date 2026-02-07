@@ -1,3 +1,4 @@
+
 import type { FieldValue, Timestamp } from 'firebase/firestore';
 
 export type SchoolConfig = {
@@ -77,15 +78,30 @@ export type Collection = {
   collectorId: string;
   collectorName: string;
   total: number;
-  monthly_fee_month: string;
-  monthly_fee: number;
-  exam_fee_type: string;
-  exam_fee: number;
-  admission_fee: number;
-  session_charge: number;
-  others_fee: number;
   createdAt?: Timestamp | FieldValue;
+
+  // Monthly Fee
+  monthly_fee_month?: string;
+  monthly_fee_current?: number;
+  monthly_fee_due?: number;
+  monthly_fee_fine?: number;
+  
+  // Exam Fee
+  exam_fee_half_yearly?: number;
+  exam_fee_annual?: number;
+  exam_fee_pre_test?: number;
+  exam_fee_test?: number;
+  
+  // Other Fees
+  session_fee?: number;
+  admission_fee?: number;
+  scout_fee?: number;
+  development_fee?: number;
+  library_fee?: number;
+  tiffin_fee?: number;
+  others_fee?: number; // Keep for misc
 };
+
 
 export type Attendance = {
   id: string;

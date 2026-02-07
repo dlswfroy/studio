@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -35,7 +36,7 @@ import {
   TableFooter,
 } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Search, Save, Printer, Download, Edit, Trash2, Loader2 } from 'lucide-react';
+import { Search, Save, Printer, Edit, Trash2, Loader2 } from 'lucide-react';
 import type { Collection, Staff, Student } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, addDoc, serverTimestamp, query, where, getDocs, deleteDoc, doc, orderBy, updateDoc } from 'firebase/firestore';
@@ -71,18 +72,30 @@ const collectionSchema = z.object({
   class: z.string().min(1, "শ্রেণি আবশ্যক"),
   roll: z.string().min(1, "রোল আবশ্যক"),
   
+  // Monthly Fee
   monthly_fee_month: z.string().optional(),
-  monthly_fee: z.coerce.number().min(0).default(0),
-
-  exam_fee_type: z.string().optional(),
-  exam_fee: z.coerce.number().min(0).default(0),
+  monthly_fee_current: z.coerce.number().min(0).default(0),
+  monthly_fee_due: z.coerce.number().min(0).default(0),
+  monthly_fee_fine: z.coerce.number().min(0).default(0),
   
+  // Exam Fee
+  exam_fee_half_yearly: z.coerce.number().min(0).default(0),
+  exam_fee_annual: z.coerce.number().min(0).default(0),
+  exam_fee_pre_test: z.coerce.number().min(0).default(0),
+  exam_fee_test: z.coerce.number().min(0).default(0),
+
+  // Other Fees
+  session_fee: z.coerce.number().min(0).default(0),
   admission_fee: z.coerce.number().min(0).default(0),
-  session_charge: z.coerce.number().min(0).default(0),
+  scout_fee: z.coerce.number().min(0).default(0),
+  development_fee: z.coerce.number().min(0).default(0),
+  library_fee: z.coerce.number().min(0).default(0),
+  tiffin_fee: z.coerce.number().min(0).default(0),
   others_fee: z.coerce.number().min(0).default(0),
 
   collectorId: z.string().min(1, "আদায়কারী নির্বাচন করুন"),
 });
+
 
 type CollectionFormData = z.infer<typeof collectionSchema>;
 
@@ -122,20 +135,37 @@ export default function AccountsPage() {
     resolver: zodResolver(collectionSchema),
     defaultValues: {
       monthly_fee_month: '',
-      monthly_fee: 0,
-      exam_fee_type: '',
-      exam_fee: 0,
+      monthly_fee_current: 0,
+      monthly_fee_due: 0,
+      monthly_fee_fine: 0,
+      exam_fee_half_yearly: 0,
+      exam_fee_annual: 0,
+      exam_fee_pre_test: 0,
+      exam_fee_test: 0,
+      session_fee: 0,
       admission_fee: 0,
-      session_charge: 0,
+      scout_fee: 0,
+      development_fee: 0,
+      library_fee: 0,
+      tiffin_fee: 0,
       others_fee: 0,
     },
   });
 
   const feeValues = form.watch([
-    'monthly_fee',
-    'exam_fee',
+    'monthly_fee_current',
+    'monthly_fee_due',
+    'monthly_fee_fine',
+    'exam_fee_half_yearly',
+    'exam_fee_annual',
+    'exam_fee_pre_test',
+    'exam_fee_test',
+    'session_fee',
     'admission_fee',
-    'session_charge',
+    'scout_fee',
+    'development_fee',
+    'library_fee',
+    'tiffin_fee',
     'others_fee',
   ]);
 
@@ -148,10 +178,19 @@ export default function AccountsPage() {
   });
 
   const editFeeValues = editForm.watch([
-    'monthly_fee',
-    'exam_fee',
+    'monthly_fee_current',
+    'monthly_fee_due',
+    'monthly_fee_fine',
+    'exam_fee_half_yearly',
+    'exam_fee_annual',
+    'exam_fee_pre_test',
+    'exam_fee_test',
+    'session_fee',
     'admission_fee',
-    'session_charge',
+    'scout_fee',
+    'development_fee',
+    'library_fee',
+    'tiffin_fee',
     'others_fee',
   ]);
 
@@ -256,7 +295,8 @@ export default function AccountsPage() {
   const handleUpdateCollection = (data: CollectionFormData) => {
     if (!firestore || !editingCollection) return;
 
-    const totalFee = (data.monthly_fee || 0) + (data.exam_fee || 0) + (data.admission_fee || 0) + (data.session_charge || 0) + (data.others_fee || 0);
+    const totalFee = editFeeValues.reduce((acc, current) => acc + (current || 0), 0);
+
     if (totalFee <= 0) {
         toast({ variant: 'destructive', title: 'ত্রুটি', description: 'মোট আদায়ের পরিমাণ শূন্য হতে পারে না।' });
         return;
@@ -359,118 +399,99 @@ export default function AccountsPage() {
 
           {studentName && (
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-               <div className="grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-3">
-                 {/* Date (Auto) */}
-                 <div className="space-y-2">
-                    <Label>আদায়ের তারিখ</Label>
-                    <Input value={format(new Date(), 'dd/MM/yyyy')} readOnly disabled />
-                 </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                {/* Monthly Fee */}
+                <Card className="md:col-span-1">
+                  <CardHeader><CardTitle className="text-lg">মাসিক বেতন আদায়</CardTitle></CardHeader>
+                  <CardContent className="space-y-4">
+                    <Controller
+                        control={form.control}
+                        name="monthly_fee_month"
+                        render={({ field }) => (
+                            <div className="space-y-2">
+                                <Label>মাস</Label>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <SelectTrigger><SelectValue placeholder="মাস নির্বাচন করুন" /></SelectTrigger>
+                                    <SelectContent>
+                                        {['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'].map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+                    />
+                     <Controller
+                        control={form.control}
+                        name="monthly_fee_current"
+                        render={({ field }) => (
+                            <div className="space-y-2">
+                                <Label>চলতি বেতন</Label>
+                                <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                            </div>
+                        )}
+                     />
+                      <Controller
+                        control={form.control}
+                        name="monthly_fee_due"
+                        render={({ field }) => (
+                            <div className="space-y-2">
+                                <Label>বকেয়া বেতন</Label>
+                                <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                            </div>
+                        )}
+                     />
+                     <Controller
+                        control={form.control}
+                        name="monthly_fee_fine"
+                        render={({ field }) => (
+                            <div className="space-y-2">
+                                <Label>জরিমানা</Label>
+                                <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                            </div>
+                        )}
+                     />
+                  </CardContent>
+                </Card>
 
-                 {/* Monthly Fee */}
-                 <Controller
-                    control={form.control}
-                    name="monthly_fee_month"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>মাসিক বেতন</Label>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <SelectTrigger><SelectValue placeholder="মাস নির্বাচন করুন" /></SelectTrigger>
-                                <SelectContent>
-                                    {['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'].map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                         </div>
-                    )}
-                 />
-                 <Controller
-                    control={form.control}
-                    name="monthly_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>মাসিক বেতনের পরিমাণ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
+                {/* Exam & Other Fees */}
+                <div className="md:col-span-2 space-y-6">
+                    <Card>
+                        <CardHeader><CardTitle className="text-lg">পরীক্ষার ফি আদায়</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-2 gap-4">
+                            <Controller control={form.control} name="exam_fee_half_yearly" render={({ field }) => ( <div className="space-y-2"><Label>অর্ধ-বার্ষিক</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="exam_fee_annual" render={({ field }) => ( <div className="space-y-2"><Label>বার্ষিক</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="exam_fee_pre_test" render={({ field }) => ( <div className="space-y-2"><Label>প্রাক-নির্বাচনী</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="exam_fee_test" render={({ field }) => ( <div className="space-y-2"><Label>নির্বাচনী</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader><CardTitle className="text-lg">অন্যান্য ফি</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                            <Controller control={form.control} name="admission_fee" render={({ field }) => ( <div className="space-y-2"><Label>ভর্তি ফি</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="session_fee" render={({ field }) => ( <div className="space-y-2"><Label>সেশন ফি</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="scout_fee" render={({ field }) => ( <div className="space-y-2"><Label>স্কাউট ফি</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="development_fee" render={({ field }) => ( <div className="space-y-2"><Label>উন্নয়ন ফি</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="library_fee" render={({ field }) => ( <div className="space-y-2"><Label>লাইব্রেরি ফি</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="tiffin_fee" render={({ field }) => ( <div className="space-y-2"><Label>টিফিন ফি</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={form.control} name="others_fee" render={({ field }) => ( <div className="space-y-2"><Label>বিবিধ</Label><Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                        </CardContent>
+                    </Card>
+                </div>
 
-                 {/* Exam Fee */}
-                 <Controller
-                    control={form.control}
-                    name="exam_fee_type"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>পরীক্ষার ফি</Label>
-                             <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <SelectTrigger><SelectValue placeholder="পরীক্ষার ধরন" /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="অর্ধ-বার্ষিক">অর্ধ-বার্ষিক পরীক্ষা</SelectItem>
-                                    <SelectItem value="বার্ষিক">বার্ষিক পরীক্ষা</SelectItem>
-                                    <SelectItem value="প্রাক-নির্বাচনী">প্রাক-নির্বাচনী পরীক্ষা</SelectItem>
-                                    <SelectItem value="নির্বাচনী">নির্বাচনী পরীক্ষা</SelectItem>
-                                </SelectContent>
-                            </Select>
-                         </div>
-                    )}
-                 />
-                  <Controller
-                    control={form.control}
-                    name="exam_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                             <Label>পরীক্ষার ফি-এর পরিমাণ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-                 <div></div>
+              </div>
 
-                 {/* Other fees */}
-                 <Controller
-                    control={form.control}
-                    name="admission_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>ভর্তি ফি</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-                 <Controller
-                    control={form.control}
-                    name="session_charge"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>সেশন চার্জ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-                 <Controller
-                    control={form.control}
-                    name="others_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>অন্যান্য ফি</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-               </div>
+                <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3 items-end">
+                     <div className="space-y-2">
+                        <Label>আদায়ের তারিখ</Label>
+                        <Input value={format(new Date(), 'dd/MM/yyyy')} readOnly disabled />
+                     </div>
 
-                <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
-                    {/* Total */}
-                    <div className="space-y-2">
-                        <Label className="text-lg">সর্বমোট আদায়</Label>
-                        <div className="text-2xl font-bold text-primary p-2 border rounded-md bg-muted">৳ {new Intl.NumberFormat('bn-BD').format(totalFee)}</div>
-                    </div>
-
-                    {/* Collector */}
                      <Controller
                         control={form.control}
                         name="collectorId"
                         render={({ field }) => (
                              <div className="space-y-2">
-                                <Label className="text-lg">আদায়কারী</Label>
+                                <Label>আদায়কারী</Label>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                     <SelectTrigger><SelectValue placeholder="আদায়কারীর নাম" /></SelectTrigger>
                                     <SelectContent>
@@ -483,6 +504,11 @@ export default function AccountsPage() {
                              </div>
                         )}
                      />
+
+                    <div className="space-y-2">
+                        <Label className="text-lg">সর্বমোট আদায়</Label>
+                        <div className="text-2xl font-bold text-primary p-2 border rounded-md bg-muted">৳ {new Intl.NumberFormat('bn-BD').format(totalFee)}</div>
+                    </div>
                 </div>
 
                 <CardFooter className="justify-end px-0 pt-6">
@@ -506,104 +532,46 @@ export default function AccountsPage() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={editForm.handleSubmit(handleUpdateCollection)} className="space-y-8 max-h-[70vh] overflow-y-auto p-2">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-3">
-                 <div className="space-y-2">
-                    <Label>আদায়ের তারিখ</Label>
-                    <Input value={editingCollection ? format(new Date(editingCollection.date), 'dd/MM/yyyy') : ''} readOnly disabled />
-                 </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <Card className="md:col-span-1">
+                  <CardHeader><CardTitle className="text-lg">মাসিক বেতন</CardTitle></CardHeader>
+                  <CardContent className="space-y-4">
+                    <Controller control={editForm.control} name="monthly_fee_month" render={({ field }) => ( <div className="space-y-2"><Label>মাস</Label><Select onValueChange={field.onChange} value={field.value}><SelectTrigger><SelectValue placeholder="মাস" /></SelectTrigger><SelectContent>{['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'].map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent></Select></div> )}/>
+                    <Controller control={editForm.control} name="monthly_fee_current" render={({ field }) => ( <div className="space-y-2"><Label>চলতি বেতন</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                    <Controller control={editForm.control} name="monthly_fee_due" render={({ field }) => ( <div className="space-y-2"><Label>বকেয়া</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                    <Controller control={editForm.control} name="monthly_fee_fine" render={({ field }) => ( <div className="space-y-2"><Label>জরিমানা</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                  </CardContent>
+                </Card>
 
-                 <Controller
-                    control={editForm.control}
-                    name="monthly_fee_month"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>মাসিক বেতন</Label>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger><SelectValue placeholder="মাস নির্বাচন করুন" /></SelectTrigger>
-                                <SelectContent>
-                                    {['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'].map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                         </div>
-                    )}
-                 />
-                 <Controller
-                    control={editForm.control}
-                    name="monthly_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>মাসিক বেতনের পরিমাণ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
+                <div className="md:col-span-2 space-y-6">
+                    <Card>
+                        <CardHeader><CardTitle className="text-lg">পরীক্ষার ফি</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-2 gap-4">
+                           <Controller control={editForm.control} name="exam_fee_half_yearly" render={({ field }) => ( <div className="space-y-2"><Label>অর্ধ-বার্ষিক</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="exam_fee_annual" render={({ field }) => ( <div className="space-y-2"><Label>বার্ষিক</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="exam_fee_pre_test" render={({ field }) => ( <div className="space-y-2"><Label>প্রাক-নির্বাচনী</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="exam_fee_test" render={({ field }) => ( <div className="space-y-2"><Label>নির্বাচনী</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                        </CardContent>
+                    </Card>
+                     <Card>
+                        <CardHeader><CardTitle className="text-lg">অন্যান্য ফি</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                           <Controller control={editForm.control} name="admission_fee" render={({ field }) => ( <div className="space-y-2"><Label>ভর্তি ফি</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="session_fee" render={({ field }) => ( <div className="space-y-2"><Label>সেশন ফি</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="scout_fee" render={({ field }) => ( <div className="space-y-2"><Label>স্কাউট ফি</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="development_fee" render={({ field }) => ( <div className="space-y-2"><Label>উন্নয়ন ফি</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="library_fee" render={({ field }) => ( <div className="space-y-2"><Label>লাইব্রেরি ফি</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="tiffin_fee" render={({ field }) => ( <div className="space-y-2"><Label>টিফিন ফি</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                            <Controller control={editForm.control} name="others_fee" render={({ field }) => ( <div className="space-y-2"><Label>বিবিধ</Label><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></div> )}/>
+                        </CardContent>
+                    </Card>
+                </div>
+              </div>
 
-                 <Controller
-                    control={editForm.control}
-                    name="exam_fee_type"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>পরীক্ষার ফি</Label>
-                             <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger><SelectValue placeholder="পরীক্ষার ধরন" /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="অর্ধ-বার্ষিক">অর্ধ-বার্ষিক পরীক্ষা</SelectItem>
-                                    <SelectItem value="বার্ষিক">বার্ষিক পরীক্ষা</SelectItem>
-                                    <SelectItem value="প্রাক-নির্বাচনী">প্রাক-নির্বাচনী পরীক্ষা</SelectItem>
-                                    <SelectItem value="নির্বাচনী">নির্বাচনী পরীক্ষা</SelectItem>
-                                </SelectContent>
-                            </Select>
-                         </div>
-                    )}
-                 />
-                  <Controller
-                    control={editForm.control}
-                    name="exam_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                             <Label>পরীক্ষার ফি-এর পরিমাণ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-                 <div></div>
-
-                 <Controller
-                    control={editForm.control}
-                    name="admission_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>ভর্তি ফি</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-                 <Controller
-                    control={editForm.control}
-                    name="session_charge"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>সেশন চার্জ</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-                 <Controller
-                    control={editForm.control}
-                    name="others_fee"
-                    render={({ field }) => (
-                         <div className="space-y-2">
-                            <Label>অন্যান্য ফি</Label>
-                            <Input type="number" placeholder="পরিমাণ" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
-                         </div>
-                    )}
-                 />
-               </div>
-
-                <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+                <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3 items-end">
                     <div className="space-y-2">
-                        <Label className="text-lg">সর্বমোট আদায়</Label>
-                        <div className="text-2xl font-bold text-primary p-2 border rounded-md bg-muted">৳ {new Intl.NumberFormat('bn-BD').format(editTotalFee)}</div>
+                        <Label>আদায়ের তারিখ</Label>
+                        <Input value={editingCollection ? format(new Date(editingCollection.date), 'dd/MM/yyyy') : ''} readOnly disabled />
                     </div>
 
                      <Controller
@@ -624,6 +592,10 @@ export default function AccountsPage() {
                              </div>
                         )}
                      />
+                    <div className="space-y-2">
+                        <Label className="text-lg">সর্বমোট আদায়</Label>
+                        <div className="text-2xl font-bold text-primary p-2 border rounded-md bg-muted">৳ {new Intl.NumberFormat('bn-BD').format(editTotalFee)}</div>
+                    </div>
                 </div>
             <DialogFooterComponent className="justify-end px-0 pt-6">
                 <DialogClose asChild>
@@ -682,11 +654,20 @@ export default function AccountsPage() {
                         ) : (
                             filteredHistory?.map((item) => {
                                 const descriptions = [
-                                    item.monthly_fee > 0 && `মাসিক বেতন (${item.monthly_fee_month}): ৳${item.monthly_fee}`,
-                                    item.exam_fee > 0 && `পরীক্ষার ফি (${item.exam_fee_type}): ৳${item.exam_fee}`,
-                                    item.admission_fee > 0 && `ভর্তি ফি: ৳${item.admission_fee}`,
-                                    item.session_charge > 0 && `সেশন চার্জ: ৳${item.session_charge}`,
-                                    item.others_fee > 0 && `অন্যান্য: ৳${item.others_fee}`,
+                                    item.monthly_fee_current && `মাসিক বেতন (${item.monthly_fee_month}): ৳${item.monthly_fee_current}`,
+                                    item.monthly_fee_due && `বকেয়া: ৳${item.monthly_fee_due}`,
+                                    item.monthly_fee_fine && `জরিমানা: ৳${item.monthly_fee_fine}`,
+                                    item.exam_fee_half_yearly && `অর্ধ-বার্ষিক ফি: ৳${item.exam_fee_half_yearly}`,
+                                    item.exam_fee_annual && `বার্ষিক ফি: ৳${item.exam_fee_annual}`,
+                                    item.exam_fee_pre_test && `প্রাক-নির্বাচনী ফি: ৳${item.exam_fee_pre_test}`,
+                                    item.exam_fee_test && `নির্বাচনী ফি: ৳${item.exam_fee_test}`,
+                                    item.admission_fee && `ভর্তি ফি: ৳${item.admission_fee}`,
+                                    item.session_fee && `সেশন ফি: ৳${item.session_fee}`,
+                                    item.scout_fee && `স্কাউট ফি: ৳${item.scout_fee}`,
+                                    item.development_fee && `উন্নয়ন ফি: ৳${item.development_fee}`,
+                                    item.library_fee && `লাইব্রেরি ফি: ৳${item.library_fee}`,
+                                    item.tiffin_fee && `টিফিন ফি: ৳${item.tiffin_fee}`,
+                                    item.others_fee && `বিবিধ: ৳${item.others_fee}`,
                                 ].filter(Boolean).join(', ');
 
                                 return (
@@ -771,33 +752,87 @@ export default function AccountsPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {receiptData?.monthly_fee > 0 && (
+                                {receiptData?.monthly_fee_current && receiptData.monthly_fee_current > 0 && (
                                     <TableRow>
                                         <TableCell>মাসিক বেতন ({receiptData.monthly_fee_month})</TableCell>
-                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee)}</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_current)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.exam_fee > 0 && (
+                                 {receiptData?.monthly_fee_due && receiptData.monthly_fee_due > 0 && (
                                     <TableRow>
-                                        <TableCell>পরীক্ষার ফি ({receiptData.exam_fee_type})</TableCell>
-                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee)}</TableCell>
+                                        <TableCell>বকেয়া বেতন</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_due)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.admission_fee > 0 && (
+                                 {receiptData?.monthly_fee_fine && receiptData.monthly_fee_fine > 0 && (
+                                    <TableRow>
+                                        <TableCell>জরিমানা</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.monthly_fee_fine)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.exam_fee_half_yearly && receiptData.exam_fee_half_yearly > 0 && (
+                                    <TableRow>
+                                        <TableCell>অর্ধ-বার্ষিক ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_half_yearly)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.exam_fee_annual && receiptData.exam_fee_annual > 0 && (
+                                    <TableRow>
+                                        <TableCell>বার্ষিক ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_annual)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.exam_fee_pre_test && receiptData.exam_fee_pre_test > 0 && (
+                                    <TableRow>
+                                        <TableCell>প্রাক-নির্বাচনী ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_pre_test)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.exam_fee_test && receiptData.exam_fee_test > 0 && (
+                                    <TableRow>
+                                        <TableCell>নির্বাচনী ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.exam_fee_test)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.admission_fee && receiptData.admission_fee > 0 && (
                                     <TableRow>
                                         <TableCell>ভর্তি ফি</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.admission_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.session_charge > 0 && (
+                                {receiptData?.session_fee && receiptData.session_fee > 0 && (
                                     <TableRow>
-                                        <TableCell>সেশন চার্জ</TableCell>
-                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_charge)}</TableCell>
+                                        <TableCell>সেশন ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.session_fee)}</TableCell>
                                     </TableRow>
                                 )}
-                                {receiptData?.others_fee > 0 && (
+                                {receiptData?.scout_fee && receiptData.scout_fee > 0 && (
                                     <TableRow>
-                                        <TableCell>অন্যান্য ফি</TableCell>
+                                        <TableCell>স্কাউট ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.scout_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.development_fee && receiptData.development_fee > 0 && (
+                                    <TableRow>
+                                        <TableCell>উন্নয়ন ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.development_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.library_fee && receiptData.library_fee > 0 && (
+                                    <TableRow>
+                                        <TableCell>লাইব্রেরি ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.library_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.tiffin_fee && receiptData.tiffin_fee > 0 && (
+                                    <TableRow>
+                                        <TableCell>টিফিন ফি</TableCell>
+                                        <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.tiffin_fee)}</TableCell>
+                                    </TableRow>
+                                )}
+                                {receiptData?.others_fee && receiptData.others_fee > 0 && (
+                                    <TableRow>
+                                        <TableCell>বিবিধ</TableCell>
                                         <TableCell className="text-right">{new Intl.NumberFormat('bn-BD').format(receiptData.others_fee)}</TableCell>
                                     </TableRow>
                                 )}
