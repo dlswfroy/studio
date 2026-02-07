@@ -2,11 +2,11 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid, LabelList } from 'recharts';
-import { Users, UserCheck, UserX, Banknote, Briefcase, ArrowRight, Loader2, TrendingUp, Clock, CalendarX } from 'lucide-react';
+import { Users, UserCheck, UserX, Briefcase, ArrowRight, Loader2, TrendingUp, Clock, CalendarX } from 'lucide-react';
 import Link from 'next/link';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import type { Student, Staff, Collection, Attendance, Routine, Holiday } from '@/lib/types';
+import type { Student, Staff, Attendance, Routine, Holiday } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { useUserSession } from '@/context/user-session-context';
@@ -22,13 +22,6 @@ export default function DashboardPage() {
     const { data: staff, loading: loadingStaff } = useCollection<Staff>(staffQuery);
     
     const today = useMemo(() => new Date(), []);
-    const startOfMonthISO = useMemo(() => new Date(today.getFullYear(), today.getMonth(), 1).toISOString(), [today]);
-
-    const monthlyCollectionsQuery = useMemoFirebase(() => (
-        firestore && session ? query(collection(firestore, 'collections'), where('date', '>=', startOfMonthISO)) : null
-    ), [firestore, session, startOfMonthISO]);
-    
-    const { data: monthlyCollections, loading: loadingCollections } = useCollection<Collection>(monthlyCollectionsQuery);
 
     const todayISOForAttendance = useMemo(() => format(today, 'yyyy-MM-dd'), [today]);
     const attendanceQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'attendance'), where('date', '==', todayISOForAttendance)) : null), [firestore, session, todayISOForAttendance]);
@@ -47,23 +40,6 @@ export default function DashboardPage() {
         const timerId = setInterval(() => setCurrentTime(new Date()), 60000); // update every minute
         return () => clearInterval(timerId);
     }, []);
-
-    const { todaysCollection, monthlyCollection } = useMemo(() => {
-        if (!monthlyCollections) return { todaysCollection: 0, monthlyCollection: 0 };
-        
-        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-
-        let todaysSum = 0;
-        const monthlySum = monthlyCollections.reduce((acc, col) => {
-            if (new Date(col.date) >= startOfToday) {
-                todaysSum += col.total;
-            }
-            return acc + col.total;
-        }, 0);
-
-        return { todaysCollection: todaysSum, monthlyCollection: monthlySum };
-
-    }, [monthlyCollections, today]);
 
     const { currentPeriod, runningClasses, isHoliday, holidayReason } = useMemo(() => {
         if (!currentTime || !routines) {
@@ -200,7 +176,7 @@ export default function DashboardPage() {
       <h2 className="font-headline text-3xl font-bold text-primary">
         ড্যাসবোর্ড
       </h2>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -234,23 +210,6 @@ export default function DashboardPage() {
                     {(loadingStudents || loadingAttendance) ? <Loader2 className="h-6 w-6 animate-spin" /> : <span className="text-2xl font-bold">{attendancePercentage.toFixed(0)}%</span>}
                 </div>
                 <p className="text-center text-xs text-muted-foreground">আজকের মোট উপস্থিতির হার</p>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium uppercase text-green-600">
-              আদায়ের চিত্র (লাইভ)
-            </CardTitle>
-            <Banknote className="h-5 w-5 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-             {loadingCollections ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">৳ {new Intl.NumberFormat('bn-BD').format(todaysCollection)}</div>}
-            <p className="text-xs text-muted-foreground">আজকের আদায়</p>
-            <div className="mt-4">
-                {loadingCollections ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">৳ {new Intl.NumberFormat('bn-BD').format(monthlyCollection)}</div>}
-                <p className="text-xs text-muted-foreground">মাসিক মোট আদায়</p>
             </div>
           </CardContent>
         </Card>
