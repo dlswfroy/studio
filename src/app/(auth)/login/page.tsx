@@ -174,7 +174,11 @@ export default function LoginPage() {
                     />
                  }
                 <CardTitle className="mt-4 font-headline text-2xl">{config.name}</CardTitle>
-                <CardDescription>আপনার পরিচয় অনুযায়ী লগইন করুন</CardDescription>
+                <CardDescription>
+                  বীরগঞ্জ পৌর উচ্চ বিদ্যালয়ের অনলাইন ম্যানেজম্যান্ট সিষ্টেমে আপনাকে স্বাগতম।
+                  <br />
+                  আপনার পরিচয় অনুযায়ী লগইন করুন।
+                </CardDescription>
             </CardHeader>
             <CardContent>
                 <Tabs defaultValue="teacher" className="w-full">
@@ -255,6 +259,9 @@ export default function LoginPage() {
                         </Form>
                     </TabsContent>
                 </Tabs>
+                <p className="mt-6 text-center text-sm text-muted-foreground">
+                    লগইন করতে সমস্যা হলে কর্তৃপক্ষের সাথে যোগাযোগ করুন।
+                </p>
             </CardContent>
         </Card>
     </div>
