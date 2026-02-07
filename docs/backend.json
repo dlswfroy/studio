@@ -456,6 +456,23 @@
         "adminPassword": {
           "type": "string",
           "description": "Password for the administrator."
+        },
+        "adminName": {
+          "type": "string",
+          "description": "Name of the administrator."
+        },
+        "adminDesig": {
+          "type": "string",
+          "description": "Designation of the administrator."
+        },
+        "adminMobile": {
+          "type": "string",
+          "description": "Mobile number of the administrator."
+        },
+        "adminPhoto": {
+          "type": "string",
+          "description": "Photo URL of the administrator.",
+          "format": "uri"
         }
       },
       "required": [

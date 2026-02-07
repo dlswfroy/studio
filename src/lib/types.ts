@@ -11,6 +11,10 @@ export type SchoolConfig = {
   logo: string;
   adminUsername?: string;
   adminPassword?: string;
+  adminName?: string;
+  adminDesig?: string;
+  adminMobile?: string;
+  adminPhoto?: string;
 };
 
 export type Student = {

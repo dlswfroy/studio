@@ -68,9 +68,9 @@ export function UserSessionProvider({ children }: { children: ReactNode }) {
                             const configData = configDoc.data() as SchoolConfig;
                             setSession({
                                 id: 'admin',
-                                name: configData?.adminUsername || 'প্রধান অ্যাডমিন',
+                                name: configData?.adminName || 'প্রধান অ্যাডমিন',
                                 permissions: allNavItems.map(item => item.label),
-                                photo: staffPhotoPlaceholder,
+                                photo: configData?.adminPhoto || staffPhotoPlaceholder,
                                 role: 'admin',
                                 auth_uid: user.uid,
                             });

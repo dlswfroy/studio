@@ -269,6 +269,11 @@ function UserAccounts() {
 
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
+  const [adminName, setAdminName] = useState('');
+  const [adminDesig, setAdminDesig] = useState('');
+  const [adminMobile, setAdminMobile] = useState('');
+  const [adminPhoto, setAdminPhoto] = useState('');
+  const [adminPhotoPreview, setAdminPhotoPreview] = useState<string | null>(null);
   const [isSavingAdmin, setIsSavingAdmin] = useState(false);
 
   const staffQuery = useMemoFirebase(() => (firestore && session ? query(collection(firestore, 'staff'), orderBy('name')) : null), [firestore, session]);
@@ -281,6 +286,11 @@ function UserAccounts() {
     if (config) {
       setAdminUsername(config.adminUsername || '');
       setAdminPassword(config.adminPassword || '');
+      setAdminName(config.adminName || 'প্রধান অ্যাডমিন');
+      setAdminDesig(config.adminDesig || 'প্রধান শিক্ষক');
+      setAdminMobile(config.adminMobile || '');
+      setAdminPhoto(config.adminPhoto || '');
+      setAdminPhotoPreview(config.adminPhoto || null);
     }
   }, [config]);
 
@@ -297,9 +307,28 @@ function UserAccounts() {
     }
   }, [staffList]);
 
+  const handleAdminPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = reader.result as string;
+          setAdminPhoto(dataUrl);
+          setAdminPhotoPreview(dataUrl);
+        };
+        reader.readAsDataURL(e.target.files[0]);
+    }
+  };
+
   const handleAdminSave = async () => {
     setIsSavingAdmin(true);
-    const success = await setConfig({ adminUsername, adminPassword });
+    const success = await setConfig({ 
+      adminUsername, 
+      adminPassword,
+      adminName,
+      adminDesig,
+      adminMobile,
+      adminPhoto,
+    });
     if (success) {
       toast({ title: 'সফল', description: 'অ্যাডমিনের তথ্য সেভ হয়েছে।' });
     }
@@ -344,35 +373,56 @@ function UserAccounts() {
     <CardContent className="space-y-8">
       <Card>
         <CardHeader>
-          <CardTitle>অ্যাডমিন অ্যাকাউন্ট</CardTitle>
-          <CardDescription>প্রধান অ্যাডমিনের জন্য একটি ইউজারনেম ও পাসওয়ার্ড সেট করুন।</CardDescription>
+          <CardTitle>অ্যাডমিন প্রোফাইল ও অ্যাকাউন্ট</CardTitle>
+          <CardDescription>প্রধান অ্যাডমিনের প্রোফাইল তথ্য এবং লগইন করার জন্য ইউজারনেম ও পাসওয়ার্ড সেট করুন।</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div className="space-y-2">
-              <Label htmlFor="adminUsername">অ্যাডমিন ইউজারনেম</Label>
-              <Input
-                id="adminUsername"
-                value={adminUsername}
-                onChange={(e) => setAdminUsername(e.target.value)}
-                disabled={loadingConfig}
-              />
+        <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div className="md:col-span-1 flex flex-col items-center gap-4">
+                    <div className="relative w-32 h-40 rounded-lg border-2 border-dashed bg-muted flex items-center justify-center">
+                        {adminPhotoPreview ? (
+                            <Image src={adminPhotoPreview} alt="Admin" layout="fill" objectFit="cover" className="rounded-lg" data-ai-hint="professional portrait" />
+                        ) : (
+                            <span className="text-xs text-muted-foreground p-2 text-center">অ্যাডমিন ছবি</span>
+                        )}
+                    </div>
+                    <Button type="button" size="sm" variant="outline" asChild>
+                        <label htmlFor="admin-photo-upload" className="cursor-pointer">
+                        <UserPlus className="mr-2 h-4 w-4" /> ছবি পরিবর্তন
+                        </label>
+                    </Button>
+                    <Input id="admin-photo-upload" type="file" className="hidden" accept="image/*" onChange={handleAdminPhotoChange} />
+                </div>
+                <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="adminName">নাম</Label>
+                        <Input id="adminName" value={adminName} onChange={(e) => setAdminName(e.target.value)} disabled={loadingConfig} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="adminDesig">পদবী</Label>
+                        <Input id="adminDesig" value={adminDesig} onChange={(e) => setAdminDesig(e.target.value)} disabled={loadingConfig} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="adminMobile">মোবাইল নম্বর</Label>
+                        <Input id="adminMobile" value={adminMobile} onChange={(e) => setAdminMobile(e.target.value)} disabled={loadingConfig} />
+                    </div>
+                    <div />
+                    <div className="space-y-2">
+                        <Label htmlFor="adminUsername">ইউজারনেম</Label>
+                        <Input id="adminUsername" value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)} disabled={loadingConfig} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="adminPassword">পাসওয়ার্ড</Label>
+                        <Input id="adminPassword" type="password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} disabled={loadingConfig} />
+                    </div>
+                </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="adminPassword">অ্যাডমিন পাসওয়ার্ড</Label>
-              <Input
-                id="adminPassword"
-                type="password"
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                disabled={loadingConfig}
-              />
+            <div className="flex justify-end">
+              <Button onClick={handleAdminSave} disabled={isSavingAdmin || loadingConfig}>
+                {isSavingAdmin ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                অ্যাডমিন তথ্য সেভ করুন
+              </Button>
             </div>
-            <Button onClick={handleAdminSave} disabled={isSavingAdmin || loadingConfig}>
-              {isSavingAdmin ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-              অ্যাডমিন সেভ
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
